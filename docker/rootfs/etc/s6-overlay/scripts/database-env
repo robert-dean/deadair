@@ -7,7 +7,18 @@ if [ "${WITH_DB:-0}" = "1" ]; then
     DATABASE_HOST="${DATABASE_HOST:-127.0.0.1}"
     DATABASE_PORT="${DATABASE_PORT:-5432}"
     DATABASE_USER="${DATABASE_USER:-deadair}"
-    DATABASE_PASSWORD="${DATABASE_PASSWORD:-deadair}"
+    # The password `init-database` made when the operator set none. A cluster made before it did
+    # that was made with `deadair`, and has no file, so that is still the answer for one: it keeps
+    # booting exactly as it did. `init-database` runs before anything that sources this (`migrate`
+    # depends on it), and writes the file before the cluster exists, so no boot reads the fallback
+    # for a cluster that was made with a generated password.
+    if [ -z "${DATABASE_PASSWORD:-}" ]; then
+        if [ -s "${DATA_DIR:-/data}/secrets/DATABASE_PASSWORD" ]; then
+            DATABASE_PASSWORD="$(cat "${DATA_DIR:-/data}/secrets/DATABASE_PASSWORD")"
+        else
+            DATABASE_PASSWORD=deadair
+        fi
+    fi
     DATABASE_NAME="${DATABASE_NAME:-deadair}"
     export DATABASE_HOST DATABASE_PORT DATABASE_USER DATABASE_PASSWORD DATABASE_NAME
 

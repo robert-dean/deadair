@@ -56,6 +56,8 @@ docker compose up -d
 | `icecast` | `127.0.0.1:8000` | The stream server |
 | `liquidsoap` | `127.0.0.1:3679`, harbor `8005` | The mixing chain |
 
+Every port is bound to `127.0.0.1`, so nothing on the rest of your network can reach the database, Redis or the sign-in inbox. To use one from another machine, change its mapping in `docker-compose.yml` on your own copy.
+
 ## 4. Apply the schema
 
 ```bash

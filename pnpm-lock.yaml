@@ -101,8 +101,8 @@ importers:
         specifier: ^1.1.10
         version: 1.1.10
       '@maroonedsoftware/mcp':
-        specifier: ^0.9.0
-        version: 0.9.0(@maroonedsoftware/cache@0.6.1(ioredis@6.0.0))(ioredis@6.0.0)(zod@4.6.7)
+        specifier: ^0.10.0
+        version: 0.10.0(@maroonedsoftware/cache@0.6.1(ioredis@6.0.0))(ioredis@6.0.0)(zod@4.6.7)
       '@maroonedsoftware/multipart':
         specifier: ^1.3.9
         version: 1.3.9
@@ -3482,8 +3482,8 @@ packages:
     resolution: {integrity: sha512-y6QCxLNEOpSUgzCNAzzyJoRqlUCZ2ksBAqjZq7/zPBmO6pR7j3EWp/SBNsjznjdxchq9/JevfuVaZzxGnPiVbw==}
     engines: {node: '>=22'}
 
-  '@maroonedsoftware/mcp@0.9.0':
-    resolution: {integrity: sha512-JABXVvtJXk7gVkBrT0S43fNkt+yTzk9noLwnj9wsUwFANsf6GRo5vE0qeXDYU5RR4bFmPKSrbE5SDcPgnSrF7g==}
+  '@maroonedsoftware/mcp@0.10.0':
+    resolution: {integrity: sha512-hJi8NXrdxg2SXCBz30EW3znvDsETuEBztLgtBsFuFfhwEayu2b0NNAe5K4oYjjZJhzeqQ4O19lb96YpNNEkJcg==}
     engines: {node: '>=22'}
     peerDependencies:
       '@maroonedsoftware/cache': 0.6.1
@@ -14694,7 +14694,7 @@ snapshots:
     dependencies:
       injectkit: 1.7.1
 
-  '@maroonedsoftware/mcp@0.9.0(@maroonedsoftware/cache@0.6.1(ioredis@6.0.0))(ioredis@6.0.0)(zod@4.6.7)':
+  '@maroonedsoftware/mcp@0.10.0(@maroonedsoftware/cache@0.6.1(ioredis@6.0.0))(ioredis@6.0.0)(zod@4.6.7)':
     dependencies:
       '@maroonedsoftware/authentication': 6.8.1(ioredis@6.0.0)
       '@maroonedsoftware/errors': 1.9.2

@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.106.3] — 2026-11-30
+
+- Plan on the desk now takes a brief of up to 500 characters when it starts a new show. A brief longer than about 200 characters used to be refused, because the console sent it as the show's name as well, and a name is held to 200. The station now names a show started from a brief after the brief itself, cut at a word to fit.
+
 ## [0.106.2] — 2026-11-27
 
 - The stream no longer fails to start in a browser that holds a lot of cookies for the station's address. The station's web server used to pass every cookie the browser sent on to Icecast, which drops any request whose headers come to more than about 4 KB, so the player got a 502 and stayed silent. Cookies set by other apps on the same hostname or its parent domain count towards that, which is why the same stream played in a fresh browser profile or a command-line client and not in an everyday browser. Icecast never reads a cookie, so none is sent to it now. Nothing changes for players that were already working.
@@ -2151,7 +2155,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.106.2...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.106.3...HEAD
+[0.106.3]: https://github.com/robert-dean/deadair/compare/v0.106.2...v0.106.3
 [0.106.2]: https://github.com/robert-dean/deadair/compare/v0.106.1...v0.106.2
 [0.106.1]: https://github.com/robert-dean/deadair/compare/v0.106.0...v0.106.1
 [0.106.0]: https://github.com/robert-dean/deadair/compare/v0.105.4...v0.106.0

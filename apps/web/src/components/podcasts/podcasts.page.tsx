@@ -22,6 +22,7 @@ import { PageHeader } from '../shared/page.header';
 import { PageSkeleton } from '../shared/page.skeleton';
 import { severityColor, type StatusTone } from '../shared/status';
 import { StatusLamp } from '../shared/status.lamp';
+import { externalHref } from '../shared/external.href';
 
 /** The show filter at rest. */
 const EVERY_SHOW = 'all';
@@ -216,7 +217,7 @@ function Episode({ episode, asking, onFetch }: { episode: StationEpisode; asking
                     ) : undefined}
 
                     {episode.url === undefined ? undefined : (
-                        <Anchor href={episode.url} target="_blank" rel="noreferrer noopener" size="xs">
+                        <Anchor href={externalHref(episode.url)} target="_blank" rel="noreferrer noopener" size="xs">
                             {t('episode.page')}
                         </Anchor>
                     )}

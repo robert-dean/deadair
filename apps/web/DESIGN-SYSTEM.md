@@ -452,6 +452,12 @@ fails to load falls back to the same placeholder.
 `TrackLink`, `ArtistLink`, `AlbumLink` and `ScriptLink` take an optional `id` and `TextProps`. An
 absent id draws plain text instead of a link that would 404.
 
+#### `externalHref` (`external.href.ts`)
+
+Every link whose URL arrived as data (a story's page, a fact's source, an episode, a release, a
+plugin's authorize URL) passes through it: an absolute `http:` or `https:` URL comes back, and
+anything else answers `undefined`, so the anchor draws as text with nowhere to go.
+
 #### `MarkdownView` (`markdown.view.tsx`)
 
 Markdown in the console's own type, from the safe subset in `markdown.parse.ts` (no HTML path). Every

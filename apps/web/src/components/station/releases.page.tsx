@@ -15,6 +15,7 @@ import { PageSkeleton } from '../shared/page.skeleton';
 import { QueryView } from '../shared/query.view';
 import { formatLocale, hourCycle } from '../../i18n/format.locale';
 import { i18n } from '../../i18n/i18n.setup';
+import { externalHref } from '../shared/external.href';
 
 /**
  * How many releases are drawn before the rest are asked for.
@@ -219,7 +220,7 @@ function ReleaseCard({ release, state }: { release: StationRelease; state?: 'run
                         </Badge>
                     )}
                     {release.url !== undefined && (
-                        <Anchor size="sm" href={release.url} target="_blank" rel="noreferrer">
+                        <Anchor size="sm" href={externalHref(release.url)} target="_blank" rel="noreferrer">
                             {t('releases.releasePage')}
                         </Anchor>
                     )}

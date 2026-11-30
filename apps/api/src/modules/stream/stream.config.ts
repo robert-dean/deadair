@@ -503,7 +503,7 @@ export function writeStreamConfig({
             `MUSIC_DIR=${shell(musicDir)}`,
             // The harbor port carries the /control/* endpoints the app drives playout through.
             // HARBOR_PASSWORD is the live input's credential (LIVE_PORT, below), so it gets the
-            // seeded password rather than the committed dev default.
+            // seeded password; the committed radio.default.env leaves it empty, which refuses every encoder.
             `HARBOR_PORT=${shell(harborPort)}`,
             `HARBOR_PASSWORD=${shell(settings.harborPassword ?? '')}`,
             // Materialized here rather than set on the container so the track shim inherits

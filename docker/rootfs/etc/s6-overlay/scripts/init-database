@@ -3,6 +3,13 @@
 #
 # Everything here is skipped once the cluster exists, so this is a first-boot script that runs on
 # every boot and does nothing on all but one of them.
+#
+# `migrate` depends on this, in every variant, because it reads the password this makes. Where the
+# variant brings no database there is nothing to make, and this says so by doing nothing.
+[ "${WITH_DB:-0}" = "1" ] || exit 0
+
+# shellcheck source=/dev/null
+. /etc/s6-overlay/scripts/secret-file
 
 DATA="${DATA_DIR:-/data}"
 CLUSTER="$DATA/db"
@@ -20,19 +27,41 @@ fi
 
 echo "init-database: no cluster yet; creating one"
 
-password="${DATABASE_PASSWORD:-deadair}"
-printf '%s' "$password" > /tmp/pgpass
-chown 99:100 /tmp/pgpass
-chmod 0600 /tmp/pgpass
+# The owner's password. The operator's, when they set one; otherwise made here, once, and kept in the
+# volume where `database-env` reads it back on every boot after. It used to default to `deadair`,
+# which made the one credential that owns this database a word printed in the README.
+#
+# The file is made BEFORE the cluster and the cluster is made from the file, so no boot can see a
+# cluster whose password is anything but what the file says: a first boot interrupted between the
+# two leaves the file and no cluster, and the next one makes the cluster from the same file.
+if [ -n "${DATABASE_PASSWORD:-}" ]; then
+    pwfile=/tmp/pgpass
+    printf '%s' "$DATABASE_PASSWORD" > "$pwfile"
+    chown 99:100 "$pwfile"
+    chmod 0600 "$pwfile"
+else
+    make_secret DATABASE_PASSWORD "$RANDOM_PASSWORD_SCRIPT"
+    pwfile="$SECRETS/DATABASE_PASSWORD"
+fi
+PGPASSWORD="$(cat "$pwfile")"
+export PGPASSWORD
 
 # Passwords hashed rather than stored: this cluster only ever answers on loopback, but a password
 # written in the clear into a volume an operator backs up is a password that leaves the machine.
+#
+# The socket asks for the password too. It used to trust every local connection, which let anything
+# in this container that could reach `/run/postgresql` be the superuser without knowing any password
+# at all, and that made the password beside it decoration. Clusters made before this keep the socket
+# and the `deadair` password they were made with. Changing either on a running station means
+# rewriting a live cluster's credentials at boot, where a write lost halfway leaves the station
+# unable to reach its own database; and changing the password alone would close nothing while that
+# socket still trusts every local caller.
 s6-setuidgid deadair "$PGBIN/initdb" \
     --pgdata="$CLUSTER" \
     --username="${DATABASE_USER:-deadair}" \
-    --auth-local=trust \
+    --auth-local=scram-sha-256 \
     --auth-host=scram-sha-256 \
-    --pwfile=/tmp/pgpass \
+    --pwfile="$pwfile" \
     --encoding=UTF8 >&2
 
 rm -f /tmp/pgpass
@@ -68,5 +97,6 @@ s6-setuidgid deadair "$PGBIN/psql" --host=/run/postgresql --username="${DATABASE
     --command="ALTER ROLE \"${DATABASE_USER:-deadair}\" SET search_path TO public" >&2
 
 s6-setuidgid deadair "$PGBIN/pg_ctl" --pgdata="$CLUSTER" --wait stop >&2
+unset PGPASSWORD
 
 echo "init-database: cluster ready"

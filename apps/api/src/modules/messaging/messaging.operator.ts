@@ -15,8 +15,22 @@ import {
 import { PlayoutService } from '#modules/playout/playout.service.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { inScope } from '#modules/shared/scoped.work.js';
+import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { hashLinkCode } from './messaging.link.code.js';
 import { MessagingRepository } from './messaging.repository.js';
+
+/** How many wrong codes one chat account may send in {@link LINK_GUESS_WINDOW_S} before /link stops listening to it. */
+export const LINK_GUESSES = 5;
+const LINK_GUESS_WINDOW_S = 10 * 60;
+
+/**
+ * Wrong codes, per chat account. A code is about forty bits and lives ten minutes, so guessing one was
+ * never practical, but nothing bounded the attempts either, and a code matches whichever account minted
+ * it. Five a code's lifetime is far more than a person mistyping needs. In memory, because the station is
+ * one process and a restart forgiving somebody is harmless. Checked BEFORE the code is looked up, so a
+ * sender who is out of attempts cannot spend somebody's real code by guessing it.
+ */
+const linkGuesses = new RateLimiterMemory({ points: LINK_GUESSES, duration: LINK_GUESS_WINDOW_S });
 
 /** What a linked operator can do from a chat. */
 export type OperatorVerb = 'skip' | 'onair' | 'offair';
@@ -63,10 +77,20 @@ export class MessagingOperator {
             return 'Link codes only work in a direct message to me. Everybody here has seen that one, so it no longer works: get a new one from the console.';
         }
 
+        const guesser = `${pluginId}:${message.sender.id}`;
+        const spent = await linkGuesses.get(guesser);
+        if (spent !== null && spent.remainingPoints <= 0) {
+            this.logger.warn('messaging: a chat account sent too many wrong link codes', { pluginId });
+            return 'Too many codes that did not work. Wait ten minutes, then get a new code from the console.';
+        }
+
         return inScope(this.container, async scope => {
             const repository = scope.get(MessagingRepository);
             const actorId = await repository.consumeLinkCode(hash);
-            if (actorId === undefined) return 'That code does not work. A code lasts ten minutes and works once: get a new one from the console.';
+            if (actorId === undefined) {
+                await linkGuesses.consume(guesser).catch(() => undefined);
+                return 'That code does not work. A code lasts ten minutes and works once: get a new one from the console.';
+            }
 
             await repository.link(pluginId, message.sender.id, actorId, message.sender.displayName);
             this.logger.info('messaging: a chat account was linked to a station account', { pluginId, actorId });

@@ -122,7 +122,7 @@ jobs:
             # is `git rev-list --count HEAD`, and a shallow checkout answers 1. Publishing from one
             # would upload version code 1 and every later release would be rejected as lower.
             - name: Checkout
-              uses: actions/checkout@v7
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
                   fetch-depth: 0
@@ -155,7 +155,7 @@ jobs:
                   echo "Publishing $version to $TRACK."
 
             - name: Setup Java
-              uses: actions/setup-java@v6
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
               with:
                   distribution: temurin
                   java-version: 21
@@ -246,12 +246,12 @@ jobs:
 
         steps:
             - name: Checkout
-              uses: actions/checkout@v7
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
 
             - name: Setup Python
-              uses: actions/setup-python@v7
+              uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
               with:
                   python-version: '3.13'
 

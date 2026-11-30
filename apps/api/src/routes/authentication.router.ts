@@ -108,9 +108,10 @@ AuthenticationRouter.get('/auth/login/oidc/callback', async ctx => {
     const query = await parseAndValidate(ctx.query, OidcLoginCallback.strict());
 
     const service = ctx.container.get(AuthenticationService);
-    const result: string = await service.handleOidcCallback(query);
+    const result: { body: string; headers: { contentSecurityPolicy: string } } = await service.handleOidcCallback(query);
 
     ctx.status = 200;
+    ctx.set('content-security-policy', String(result.headers['contentSecurityPolicy']));
     ctx.type = 'text/html';
-    ctx.body = result;
+    ctx.body = result.body;
 });

@@ -147,6 +147,28 @@ describe('parseFeed', () => {
         expect(first).toBe('https://example.com/second');
     });
 
+    it.each(['javascript:alert(1)', 'data:text/html,hi', '/relative/page'])('offers no page for a link of %s, and keeps it as the id', link => {
+        const feed = parseFeed(`<rss><channel><link>${link}</link><item><title>Odd link</title><link>${link}</link></item></channel></rss>`);
+
+        expect(feed.homeUrl).toBeUndefined();
+        expect(feed.items[0]?.url).toBeUndefined();
+        // The id is the identity the station has already stored; only the page a reader is sent to changes.
+        expect(feed.items[0]?.id).toBe(link);
+    });
+
+    it('offers no page for an Atom entry whose alternate link is not a web address', () => {
+        const feed = parseFeed(
+            ATOM.replace('href="https://example.org/" rel="alternate"', 'href="javascript:alert(1)" rel="alternate"').replace(
+                'rel="alternate" href="https://example.org/council"',
+                'rel="alternate" href="javascript:alert(2)"',
+            ),
+        );
+
+        expect(feed.homeUrl).toBeUndefined();
+        expect(feed.items[0]?.url).toBeUndefined();
+        expect(feed.items[0]?.id).toBe('tag:example.org,2026:1');
+    });
+
     it('hashes the title and date when the feed supplies no identifier at all', () => {
         const bare = `<rss><channel><item><title>No id anywhere</title><pubDate>Tue, 03 Jun 2008 11:05:30 GMT</pubDate></item></channel></rss>`;
 

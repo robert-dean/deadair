@@ -83,6 +83,8 @@ export function isPrivateAddress(hostname: string): boolean {
     // unique-local / link-local prefixes.
     if (host === '::1' || host === '::') return true;
     if (/^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host)) return true;
+    // Multicast, ff00::/8.
+    if (/^ff[0-9a-f]{2}:/.test(host)) return true;
     // An IPv4 address written as an IPv6 one reaches the same place. Two spellings, because the
     // WHATWG parser serialises `http://[::ffff:127.0.0.1]/` as `::ffff:7f00:1` — the hex form, which
     // for as long as only the dotted one was read here was a loopback address this let through.
@@ -105,6 +107,12 @@ export function isPrivateAddress(hostname: string): boolean {
     // Carrier-grade NAT, which is where a router's own admin interface lives on
     // a fair number of home connections.
     if (first === 100 && second >= 64 && second <= 127) return true;
+    // IETF protocol assignments (192.0.0.0/24) and the benchmarking range (198.18.0.0/15), which some
+    // networks route internally, and multicast plus everything reserved above it (224.0.0.0 and up,
+    // the broadcast address included). None of them is a public web server.
+    if (first === 192 && second === 0 && Number(octets[3]) === 0) return true;
+    if (first === 198 && (second === 18 || second === 19)) return true;
+    if (first >= 224) return true;
 
     return false;
 }

@@ -9,7 +9,7 @@ import type { Logger } from '@maroonedsoftware/logger';
 import { httpError } from '@maroonedsoftware/errors';
 import type { InboundMessage } from '@deadair/plugin-sdk';
 
-import { MessagingOperator, NOT_AN_OPERATOR } from '../../../src/modules/messaging/messaging.operator.js';
+import { LINK_GUESSES, MessagingOperator, NOT_AN_OPERATOR } from '../../../src/modules/messaging/messaging.operator.js';
 import { MessagingRepository } from '../../../src/modules/messaging/messaging.repository.js';
 import { hashLinkCode, newLinkCode, normaliseLinkCode, LINK_CODE_LENGTH } from '../../../src/modules/messaging/messaging.link.code.js';
 import { ActorsRepository } from '../../../src/modules/authentication/repositories/actors.repository.js';
@@ -107,6 +107,21 @@ describe('linking', () => {
 
         expect(await operator.link('p', message(), 'WRONG999')).toContain('does not work');
         expect(repository.link).not.toHaveBeenCalled();
+    });
+
+    it('stops listening to an account that keeps sending wrong codes, without spending the real one', async () => {
+        const { operator, repository } = build(world);
+        const guesser: InboundMessage = { ...message(), sender: { id: 'tg-guesser', displayName: 'Guess' } };
+
+        for (let attempt = 0; attempt < LINK_GUESSES; attempt += 1) {
+            expect(await operator.link('p', guesser, `WRONG${attempt}99`)).toContain('does not work');
+        }
+        expect(await operator.link('p', guesser, 'ABCD2345')).toContain('Too many codes');
+
+        expect(repository.consumeLinkCode).toHaveBeenCalledTimes(LINK_GUESSES);
+        expect(repository.link).not.toHaveBeenCalled();
+        // Nobody else is held to that account's mistakes, and the real code still works for its owner.
+        expect(await operator.link('p', message(), 'ABCD2345')).toContain('Linked');
     });
 
     it('burns a code sent to a group, since everybody there has now seen it', async () => {

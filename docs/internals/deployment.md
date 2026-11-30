@@ -59,6 +59,28 @@ same reason: without it, a role named `deadair` resolves dbmate's bookkeeping ta
 moment the first migration creates it, and that migration is applied on every boot forever. The bundled cluster
 also pins its role's path in `scripts/init-database`, but the URL is what covers a database the operator brought.
 
+**The bundled database has no known password, and requests do not run as its owner.** It used to default the
+owner's password to `deadair`, trust every connection on its socket, and run the API as that superuser, so
+anything in the container had the whole database through a word printed in the README or through no password at
+all. Now `init-database` makes the owner's password into `/data/secrets/DATABASE_PASSWORD` (through
+`scripts/secret-file`, the helper `init-secrets` uses) BEFORE initdb and makes the cluster from the file, so an
+interrupted first boot leaves a file and no cluster and never the other way round; the socket asks for a password
+too. `migrate` depends on `init-database` so it never reads `database-env` before the file exists, which is why
+`init-database` exits at once on a variant with no database rather than being cut from the dependency. Then
+`database-role`, a oneshot between `migrate` and the API, gives the first migration's `app_user` a login and a
+password of its own (`DATABASE_APP_PASSWORD`, same directory) and leaves `/run/deadair-database-role`, which is
+what makes `database-env` hand the API `DATABASE_APP_USER`. The owner connection stays for dbmate and pg-boss.
+**`database-role` fails open**: no role yet, a database that does not answer, or a grant missing on any table or
+sequence in `deadair` leaves the API on the owner with the reason in the log, because nothing ran as `app_user`
+before this and the grant check is what turns a forgotten `GRANT` into one log line rather than requests failing
+one at a time. It runs every boot, which is how a cluster made by an older image moves to `app_user` on its first
+boot under a newer one. **Such a cluster keeps `deadair` and its trusting socket, deliberately**: it has no
+password file, so `database-env` still answers `deadair`, and rotating at boot would rewrite a live station's
+credentials where a write lost halfway takes it off the air, while a new password alone closes nothing behind a
+socket that still trusts every local caller. None of this contains a plugin: plugins run inside the API, which
+holds the owner's password for pg-boss, so what it buys is no default credential and a request path that cannot
+alter the schema.
+
 **`radio.env` is read as the station's user, never as root.** The audio chain's and the shim's run
 scripts source it with `.`, which makes every value shell, and the app (running as 99:100) is what
 writes it. Sourced as root, a `$(…)` that reached a setting would have run as root inside the
@@ -272,14 +294,20 @@ keeps out, and without it neither workflow builds the three variants and `releas
 website or a listener app no longer redeploys every station following `latest`. That is also the
 commit a station reports as its revision, which stays honest because it is the commit the running
 image was built from. `release.yml`'s manual trigger rebuilds and republishes everything, for when
-the image should move although the tree did not (a base image's security fix).
+the image should move although the tree did not (a rebuild after a run that failed for reasons of its
+own). A base image's security fix is not one of those: the bases are pinned by digest, so it needs
+its digest edited first, and that push releases it.
 
 **CI builds from a GHCR copy of the Docker Hub bases, and falls back to Docker Hub when the copy is
 incomplete.** Docker Hub counts every manifest a build fetches against the account's pull limit, and
 six variants a push, each fetching a few bases, the `# syntax` frontend and the BuildKit builder, ran
 it out: run 38161469967 failed all six image jobs on a 429 with the code fine. So `mirror` in
 `release.yml`, ahead of the image jobs, copies each of them to `ghcr.io/robert-dean/deadair-mirror`
-under its Docker Hub path, and only when its digest moved. It compares with HEAD requests, which Docker
+under its Docker Hub path, and only when its digest moved. Every `FROM` is pinned by digest beside
+its tag (the `# syntax` frontend still floats), so what it copies is the pinned digest, written under
+the tag alone. A base moves only when its digest is edited, and by hand for every base but the speech
+one: Dependabot skips a `FROM` with `${BASE_REGISTRY}` in it, so its `docker` entry reaches that one
+and nothing else. It compares with HEAD requests, which Docker
 Hub does not count, so a run where nothing moved costs no pulls. It warns and never fails, so a
 release is never held up by it. `images.yml` takes the bases from the mirror when it holds every one
 and from Docker Hub otherwise (a pull request bumping a base the mirror has not copied yet), never a

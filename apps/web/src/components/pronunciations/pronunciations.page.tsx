@@ -23,6 +23,7 @@ import { PhoneCard } from '../shared/phone.card';
 import { severityColor } from '../shared/status';
 import { usePhone } from '../shared/use.phone';
 import { useVoicePreview, type VoicePreview } from '../voices/voice.preview';
+import { externalHref } from '../shared/external.href';
 
 /**
  * How the station says a word.
@@ -557,7 +558,7 @@ function Evidence({ entry }: { entry: Pronunciation }) {
                 {entry.sourceQuote}
             </Text>
             {entry.sourceUrl === undefined ? undefined : (
-                <Anchor size="xs" c="dimmed" href={entry.sourceUrl} target="_blank" rel="noreferrer noopener">
+                <Anchor size="xs" c="dimmed" href={externalHref(entry.sourceUrl)} target="_blank" rel="noreferrer noopener">
                     {t('source')}
                 </Anchor>
             )}

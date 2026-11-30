@@ -53,6 +53,12 @@ ARG DBMATE_VERSION=v2.35.0
 # is written out in full (`library/` included) because the mirror keeps Docker Hub's paths:
 # `.github/scripts/base-images.sh` reads these lines to know what to copy, so one written any other
 # way is one the mirror never holds.
+#
+# Each base is pinned by DIGEST, the tag left beside it to say what the digest is, so a build is the
+# same bytes whichever registry it pulls from and whenever it runs: `golang:1` alone floats across
+# minor versions, and every tag here is a pointer its owner can move. Dependabot cannot read these
+# lines (its parser takes no `${...}` in a FROM), so a digest moves when somebody moves it: resolve the
+# tag's index digest with `docker buildx imagetools inspect <image>:<tag>` and replace it here.
 ARG BASE_REGISTRY=docker.io
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -64,7 +70,7 @@ ARG BASE_REGISTRY=docker.io
 # This stage exists to answer that: it takes the whole context and throws away everything that is
 # not a manifest, and its OUTPUT is unchanged by an ordinary commit, so the install downstream of
 # it stays cached. The copy is cheap; it is the install that is not.
-FROM ${BASE_REGISTRY}/library/node:26-trixie-slim AS manifests
+FROM ${BASE_REGISTRY}/library/node:26-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS manifests
 WORKDIR /src
 COPY . .
 # The member list is the WORKSPACE'S OWN GLOBS rather than a list of paths, on `link-peers.mjs`'s
@@ -90,7 +96,7 @@ RUN set -eux; \
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # Trixie to match the runtime, because a prod dependency with a native binding is compiled here
 # and loaded there.
-FROM ${BASE_REGISTRY}/library/node:26-trixie-slim AS workspace
+FROM ${BASE_REGISTRY}/library/node:26-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS workspace
 
 # pnpm comes from npm rather than from corepack: Node 25 and later do not ship a corepack binary
 # at all, so `corepack enable` is a command that is not there. Installed this way it still reads
@@ -155,7 +161,7 @@ RUN node docker/link-peers.mjs
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # The track shim.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-FROM ${BASE_REGISTRY}/library/golang:1-trixie AS shim
+FROM ${BASE_REGISTRY}/library/golang:1-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee AS shim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git \
  && rm -rf /var/lib/apt/lists/*
@@ -171,7 +177,7 @@ RUN cd /src && CGO_ENABLED=0 go build -v -o /out/deadair-shim ./cmd/deadair-shim
 # on 2.4 the station falls back to a once-a-minute poll, and both edges of "somebody is listening"
 # arrive up to a minute late — which for a station that only airs while somebody is there is the
 # difference between tuning in and waiting.
-FROM ${BASE_REGISTRY}/libretime/icecast:2.5.0 AS icecast
+FROM ${BASE_REGISTRY}/libretime/icecast:2.5.0@sha256:e3aef0155786a2035d7bd5db78b16a19409902f07c9b9384ac1f62e118ccc517 AS icecast
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # The station's voice, when this variant has one.
@@ -194,7 +200,7 @@ FROM tts-${WITH_TTS} AS tts
 # ─────────────────────────────────────────────────────────────────────────────────────────────
 # The station.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-FROM ${BASE_REGISTRY}/savonet/liquidsoap:v2.4.5
+FROM ${BASE_REGISTRY}/savonet/liquidsoap:v2.4.5@sha256:206664046c8cd012151928a6ea903a6ab65c20295b84c0891b33b93fbf5a8f24
 
 USER root
 ENV DEBIAN_FRONTEND=noninteractive

@@ -59,6 +59,17 @@ describe('isPrivateAddress', () => {
         '::ffff:a00:1',
         '::ffff:c0a8:101',
         '0:0:0:0:0:ffff:7f00:1',
+        // Reserved ranges that are no public web server: IETF assignments, benchmarking, multicast
+        // and everything above it.
+        '192.0.0.8',
+        '198.18.0.1',
+        '198.19.255.254',
+        '224.0.0.251',
+        '239.255.255.250',
+        '240.0.0.1',
+        '255.255.255.255',
+        'ff02::fb',
+        '::ffff:e000:fb',
     ])('refuses %s', address => {
         expect(isPrivateAddress(address)).toBe(true);
     });
@@ -73,6 +84,11 @@ describe('isPrivateAddress', () => {
         '2606:4700::1111',
         'localhost.example.com',
         '::ffff:808:808',
+        // The neighbours of the reserved ranges stay public.
+        '192.0.1.1',
+        '198.17.0.1',
+        '198.20.0.1',
+        '223.255.255.255',
     ])('allows %s', address => {
         expect(isPrivateAddress(address)).toBe(false);
     });

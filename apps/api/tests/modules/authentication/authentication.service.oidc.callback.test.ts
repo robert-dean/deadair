@@ -43,7 +43,7 @@ function build(completion: Completion, allowlist = '', started: { state?: string
     const emailFactorRepository = { createFactor: vi.fn(async () => ({})) };
     const platformRoles = { assign: vi.fn(async () => undefined) };
     const sessionActivity = { recordFactorFailure: vi.fn(async () => undefined) };
-    const htmlRedirectProvider = { getRedirectHtml: (url: URL) => ({ html: url.toString() }) };
+    const htmlRedirectProvider = { getRedirectHtml: (url: URL) => ({ html: url.toString(), nonce: 'n0nce' }) };
     const requestCookieJar = new RequestCookieJar();
     if (started.state !== undefined) requestCookieJar.setOidcState(started.state);
     const responseCookieJar = new ResponseCookieJar();
@@ -62,9 +62,10 @@ function build(completion: Completion, allowlist = '', started: { state?: string
         responseCookieJar,
     });
 
+    const page = (query: { code?: string; state?: string; error?: string } = { code: 'c', state: 's' }) => service.handleOidcCallback(query as never);
     const callback = async (query: { code?: string; state?: string; error?: string } = { code: 'c', state: 's' }) =>
-        new URL(await service.handleOidcCallback(query as never));
-    return { callback, oidcFactorService, actorsRepository, emailFactorRepository, platformRoles, sessionActivity, responseCookieJar };
+        new URL((await page(query)).body);
+    return { callback, page, oidcFactorService, actorsRepository, emailFactorRepository, platformRoles, sessionActivity, responseCookieJar };
 }
 
 const newcomer = (email: string, emailVerified = true): Completion => ({
@@ -74,6 +75,21 @@ const newcomer = (email: string, emailVerified = true): Completion => ({
 });
 
 describe('AuthenticationService.handleOidcCallback', () => {
+    // The page is served by the API, where nginx's console headers are not applied, so its own
+    // policy is the only one it has: the provider's nonce for its one script, and nothing else.
+    it.each([
+        ['a sign-in', { kind: 'signed-in', actorId: EXISTING_ACTOR, factorId: 'f' } as Completion, { code: 'c', state: 's' }],
+        ['a refusal', { kind: 'signed-in', actorId: EXISTING_ACTOR, factorId: 'f' } as Completion, { error: 'access_denied', state: 's' }],
+    ])('sends %s under a policy that runs only its own script', async (_, completion, query) => {
+        const { page } = build(completion);
+
+        const { headers } = await page(query);
+
+        expect(headers.contentSecurityPolicy).toBe(
+            "default-src 'none'; script-src 'nonce-n0nce'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        );
+    });
+
     it('signs an identity already linked to an account straight in, whatever the allowlist says', async () => {
         const h = build({ kind: 'signed-in', actorId: EXISTING_ACTOR, factorId: 'factor-1' });
 

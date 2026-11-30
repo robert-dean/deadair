@@ -1,0 +1,15 @@
+# Who must review a change to the files that decide what CI runs, what the image is built from and
+# what the database becomes. These only gate a merge once branch protection on main requires a code
+# owner's review; until then GitHub merely requests one.
+#
+# The workflows hold the release key and the registry token, the Dockerfile and its neighbours are
+# what every install runs, and a migration rewrites the live station's schema the moment it deploys.
+
+/.github/                   @robert-dean
+/Dockerfile                 @robert-dean
+/docker/                    @robert-dean
+/deploy/                    @robert-dean
+/unraid/                    @robert-dean
+/nginx/                     @robert-dean
+/stream/                    @robert-dean
+/apps/api/data/migrations/  @robert-dean

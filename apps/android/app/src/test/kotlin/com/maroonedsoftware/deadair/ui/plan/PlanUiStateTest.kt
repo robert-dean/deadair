@@ -145,7 +145,7 @@ class PlanUiStateTest {
                 .putOnAirInput()
 
         assertEquals("heavy metal hits", input.brief)
-        assertEquals("heavy metal hits", input.name)
+        assertEquals(null, input.name)
         assertEquals("p-2", input.personaId)
         assertEquals(1980L, input.eraFrom)
         assertEquals(1989L, input.eraTo)

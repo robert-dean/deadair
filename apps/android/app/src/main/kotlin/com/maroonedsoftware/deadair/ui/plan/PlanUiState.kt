@@ -109,15 +109,16 @@ data class PlanUiState(
     /**
      * A new broadcast, built from words rather than from a playlist or a chart.
      *
-     * The brief doubles as the name, because an operator who asked for heavy metal hits should read
-     * that at the top of the tab rather than "The station". Everything optional is sent only when it
-     * was chosen: an absent host is whichever persona the station has on air, an absent period is no
-     * bound, and absent phone-ins are none: the station has no setting behind them.
+     * No name is sent: the station names a briefed broadcast after its brief, cut to fit the label,
+     * so an operator who asked for heavy metal hits still reads that at the top of the tab. Sending
+     * the brief as the name too failed every brief past the name's 200 characters. Everything
+     * optional is sent only when it was chosen: an absent host is whichever persona the station has
+     * on air, an absent period is no bound, and absent phone-ins are none: the station has no
+     * setting behind them.
      */
     fun putOnAirInput(): PutOnAirInput {
         val asked = form.brief.trim()
         return PutOnAirInput(
-            name = asked,
             brief = asked,
             personaId = form.personaId,
             eraFrom = fromYear?.toLong(),

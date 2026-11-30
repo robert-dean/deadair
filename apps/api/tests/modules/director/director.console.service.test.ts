@@ -1019,6 +1019,29 @@ describe('DirectorConsoleService.putOnAir', () => {
         expect(posted()[0]).toMatchObject({ kind: 'putOnAir', tracks: [], binding: { source: 'director' } });
     });
 
+    it('names a broadcast built from words after its brief, cut to fit the label', async () => {
+        // The consoles used to send the brief as the name too, and the name's ceiling is 200 where
+        // the brief's is 500, so any brief past 200 characters was refused whole.
+        const { service, posted } = build();
+        const brief = 'a long evening of seventies soul and funk, deep cuts over hits, '.repeat(6).trim();
+
+        await service.putOnAir({ brief });
+
+        const command = posted()[0];
+        if (command?.kind !== 'putOnAir') throw new Error('expected the station to be put on air');
+        expect(command.binding.brief).toBe(brief);
+        expect(command.binding.name.length).toBeLessThanOrEqual(200);
+        expect(command.binding.name.startsWith('a long evening of seventies soul')).toBe(true);
+    });
+
+    it('names a broadcast with neither brief nor source after the station', async () => {
+        const { service, posted } = build();
+
+        await service.putOnAir({ brief: '   ' });
+
+        expect(posted()[0]).toMatchObject({ kind: 'putOnAir', binding: { name: 'The station' } });
+    });
+
     describe('an album the library holds', () => {
         const id = '00000000-0000-4000-8000-000000000002';
         const record = (trackId: string, title: string) => ({ trackId, title, artists: ['Portishead'], album: 'Dummy' });

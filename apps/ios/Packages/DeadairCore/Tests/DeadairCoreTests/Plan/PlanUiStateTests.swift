@@ -90,12 +90,12 @@ struct PlanUiStateTests {
         #expect(none.putOnAirInput().eraTo == nil)
     }
 
-    @Test func aNewShowCarriesTheWordsAsItsNameTheYearsAsNumbersAndTheShapeAsChosen() {
+    @Test func aNewShowCarriesTheWordsTheYearsAsNumbersAndTheShapeAsChosenAndLeavesTheNameToTheStation() {
         let input = state(
             scope: .new, brief: " heavy metal hits ", personaId: "p-2", eraFrom: "1980", eraTo: "1989", mode: .feature, onEnd: .stop, callins: true
         ).putOnAirInput()
         #expect(input.brief == "heavy metal hits")
-        #expect(input.name == "heavy metal hits")
+        #expect(input.name == nil)
         #expect(input.personaId == "p-2")
         #expect(input.eraFrom == 1980)
         #expect(input.eraTo == 1989)

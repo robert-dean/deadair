@@ -34,6 +34,7 @@ import { PlaylistPositionRepository } from '#modules/schedule/playlist.position.
 import { fitAirtime, lookupsFor, recordBudget } from './chart.airtime.js';
 import { DEFAULT_OVERRUN_MINUTES, OVERRUN_MINUTES_KEY, resolveOverrunMinutes } from '#modules/schedule/changeover.overrun.js';
 import { stationZone } from './clock.words.js';
+import { nameFromBrief } from './broadcast.name.js';
 import { ScheduleService } from '#modules/schedule/schedule.service.js';
 import { RouteService } from './route.service.js';
 import type { RouteLink } from './route.planner.js';
@@ -1073,7 +1074,12 @@ export class DirectorConsoleService {
         }
 
         const plugin = pluginOf(input);
-        if (plugin === undefined) return 'The station';
+        if (plugin === undefined) {
+            // "Heavy metal hits": a broadcast built from words is named for them, cut to fit the
+            // label, so a console need not send the brief twice and fail on the shorter copy.
+            const brief = input.brief?.trim();
+            return brief ? nameFromBrief(brief) : 'The station';
+        }
 
         return `From ${this.plugins.get(plugin)?.manifest?.name ?? plugin}`;
     }

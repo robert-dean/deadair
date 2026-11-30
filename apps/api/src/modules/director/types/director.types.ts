@@ -358,7 +358,7 @@ export const PutOnAirInput = z.strictObject({
         .max(200)
         .optional()
         .describe(
-            'What to call this broadcast. Absent names it after the chart, or after the plugin, since only the surface that listed the source knows its own name for it',
+            'What to call this broadcast. Absent names it after the chart, or after the plugin, since only the surface that listed the source knows its own name for it; with neither, after its brief, cut at a word to fit, and with no brief either, "The station"',
         ),
     brief: z
         .string()

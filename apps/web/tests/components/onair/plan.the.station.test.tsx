@@ -96,7 +96,9 @@ describe('PlanTheStation', () => {
         await user.type(screen.getByRole('textbox', { name: /Asked to play/ }), 'warm and unhurried');
         await user.click(screen.getByRole('button', { name: 'Go on air' }));
 
-        expect(putTheStationOnAir).toHaveBeenCalledWith(expect.objectContaining({ brief: 'warm and unhurried', name: 'warm and unhurried' }));
+        expect(putTheStationOnAir).toHaveBeenCalledWith(expect.objectContaining({ brief: 'warm and unhurried' }));
+        // The station names it after the brief; sending it as the name too failed every brief past 200 characters.
+        expect(putTheStationOnAir).toHaveBeenCalledWith(expect.not.objectContaining({ name: expect.anything() }));
         expect(replanTheRunningOrder).not.toHaveBeenCalled();
     });
 

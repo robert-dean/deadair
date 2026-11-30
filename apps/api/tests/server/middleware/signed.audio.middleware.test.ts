@@ -300,6 +300,13 @@ describe('signedAudioMiddleware against the router it guards', () => {
         '/PLAYOUT/audio/8c1c9f2e-3b6a-4d1e-9c1a-2f3b4c5d6e7f/',
         '/playout/%61udio/8c1c9f2e-3b6a-4d1e-9c1a-2f3b4c5d6e7f',
         '//playout/audio/8c1c9f2e-3b6a-4d1e-9c1a-2f3b4c5d6e7f',
+        // The router decodes a PARAM before the route sees it, so one encoded character of an id
+        // used to miss every pattern and still arrive as a valid id.
+        '/playout/audio/%38c1c9f2e-3b6a-4d1e-9c1a-2f3b4c5d6e7f',
+        '/playout/audio/8c1c9f2e%2D3b6a-4d1e-9c1a-2f3b4c5d6e7f/',
+        '/segments/8c1c9f2e-3b6a-4d1e-9c1a-2f3b4c5d6e7%66/audio',
+        `/audio/%61b${'ab'.repeat(31)}/mp3`,
+        `/audio/${'ab'.repeat(32)}/%6Dp3`,
     ])('never serves %s without a token or a session', async path => {
         const { base, handled } = await serve();
 

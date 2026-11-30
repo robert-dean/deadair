@@ -188,7 +188,12 @@ otherwise, so a gate that compared the contract's spelling was a hole: `/PLAYOUT
 skipped the bridge secret and `/playout/audio/<id>/` skipped the signature, each reaching the route
 it guarded. The audio patterns are `/i` and take one trailing slash, a token is checked against the
 path as it arrived less that slash (so a re-cased signed URL fails closed with a 401), and the bridge
-prefix is compared lowercased. Both middleware tests mount a real `ServerKitRouter` behind the gate
+prefix is compared lowercased. The router also DECODES the params it captures, so
+`/playout/audio/%38c1c…` failed the uuid pattern and still reached the route as a valid id: the audio
+patterns are tested against the percent-decoded path as well as the raw one. The token stays checked
+against the raw path only, so a signed URL is valid under one spelling and not several. Literal
+segments need no decoding, since the router matches them raw (`/playout/%61udio/…` and
+`/playout/%62ridge/…` are 404s), which is why the bridge's all-literal prefix is unaffected. Both middleware tests mount a real `ServerKitRouter` behind the gate
 and ask for every spelling, expecting a refusal or a 404 and never the handler. The edges also
 refuse `/api/playout/bridge` outright, beside `/api/health`: the stream reaches the bridge at
 `PLAYOUT_BASE_URL`, never through nginx.

@@ -44,6 +44,12 @@ import { AUDIO_TOKEN_PARAM, verifyAudioToken } from '#modules/playout/playout.au
  * or `/playout/audio/<id>/` used to miss every pattern here and reach the route ungated. So every
  * pattern is `/i` and tolerates one trailing slash. Being looser than the router costs nothing, since
  * a path the router would not serve is a 404 behind a gate either way.
+ *
+ * The same goes for percent-encoding. `ctx.path` is not decoded, but the router decodes every PARAM
+ * it captures, so `/playout/audio/%38c1c…` failed the uuid pattern here and still reached the route
+ * as a valid id, ungated. `isSignedAudioPath` therefore tests the decoded path as well as the raw one.
+ * Literal segments need nothing: the router matches them against the raw path, so `/playout/%61udio/…`
+ * is a 404 with or without this gate.
  */
 export const SIGNED_AUDIO_PATHS: readonly RegExp[] = [
     /^\/segments\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/audio\/?$/i,
@@ -53,7 +59,26 @@ export const SIGNED_AUDIO_PATHS: readonly RegExp[] = [
     /^\/archive\/recordings\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-(?:live|hour)\/audio\/?$/i,
 ];
 
-export const isSignedAudioPath = (path: string): boolean => SIGNED_AUDIO_PATHS.some(pattern => pattern.test(path));
+/**
+ * Whether `path` is one of the gated routes, raw or percent-decoded. The decoded form is what the
+ * router hands its params, so a gate that tested only the raw path could be stepped round by encoding
+ * one character of an id. A path that does not decode is tested raw only: the router then falls back
+ * to the raw param, which the route's own validation refuses.
+ */
+export const isSignedAudioPath = (path: string): boolean => {
+    const matches = (candidate: string) => SIGNED_AUDIO_PATHS.some(pattern => pattern.test(candidate));
+    if (matches(path)) return true;
+    const decoded = safeDecode(path);
+    return decoded !== undefined && decoded !== path && matches(decoded);
+};
+
+const safeDecode = (path: string): string | undefined => {
+    try {
+        return decodeURIComponent(path);
+    } catch {
+        return undefined;
+    }
+};
 
 /** The floor the render area declares, which is what these routes would carry had they a policy. */
 const FLOOR = 'platform.view';

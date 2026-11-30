@@ -4,6 +4,7 @@ import { ServerKitModule } from '@maroonedsoftware/koa';
 import { AppConfig } from '@maroonedsoftware/appconfig';
 import { UsersRepository } from './users.repository.js';
 import { UsersService } from './users.service.js';
+import { UserAuditRepository } from './user.audit.repository.js';
 import { InvitationsRepository } from './invitations.repository.js';
 import { InvitationsService } from './invitations.service.js';
 import { InvitationAcceptLimiter } from './invitation.accept.limiter.js';
@@ -20,6 +21,7 @@ export const UsersModule: ServerKitModule = {
     name: 'Users',
     setup: async (registry: Registry, _: AppConfig) => {
         registry.register(UsersRepository).useClass(UsersRepository).asScoped();
+        registry.register(UserAuditRepository).useClass(UserAuditRepository).asScoped();
         registry.register(UsersService).useClass(UsersService).asScoped();
         registry.register(InvitationsRepository).useClass(InvitationsRepository).asScoped();
         registry.register(InvitationsService).useClass(InvitationsService).asScoped();

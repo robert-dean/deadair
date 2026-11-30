@@ -106,6 +106,11 @@ export function reviveUserSignIn(raw: UserSignIn): UserSignIn {
 }
 
 /**
+ * generated from [UserAuditAction](../../../../../apps/api/data/contracts/users/users.types.ck)
+ */
+export type UserAuditAction = 'role_changed' | 'deactivated' | 'reactivated' | 'signed_out' | 'mfa_reset';
+
+/**
  * The role a person should hold
  * generated from [UserRoleChange](../../../../../apps/api/data/contracts/users/users.types.ck)
  */
@@ -141,6 +146,34 @@ export function reviveUserPage(raw: UserPage): UserPage {
 }
 
 /**
+ * Something an admin did to a person's account
+ * generated from [UserAuditEvent](../../../../../apps/api/data/contracts/users/users.types.ck)
+ */
+export interface UserAuditEvent {
+    /** When */
+    occurredAt: DateTime;
+    /** What was done */
+    action: UserAuditAction;
+    /** The admin who did it. Absent once that account is gone */
+    actorId?: string;
+    /** The admin's address, when they have one */
+    actorEmail?: string;
+    /** For a role change, the role they held before */
+    fromRole?: PlatformRole;
+    /** For a role change, the role they were given */
+    toRole?: PlatformRole;
+    /** The address the admin's request came from */
+    ip?: string;
+}
+
+/** Rehydrates every wire-encoded scalar in a UserAuditEvent into its runtime type. Mutates and returns `raw`. */
+export function reviveUserAuditEvent(raw: UserAuditEvent): UserAuditEvent {
+    const __o0 = raw as unknown as Record<string, unknown>;
+    __o0['occurredAt'] = __dt(__o0['occurredAt'], 'UserAuditEvent.occurredAt');
+    return raw;
+}
+
+/**
  * A person, with how they sign in and where they are signed in
  * generated from [UserDetail](../../../../../apps/api/data/contracts/users/users.types.ck)
  */
@@ -151,6 +184,8 @@ export interface UserDetail extends UserSummary {
     sessions: Session[];
     /** Their most recent sign-ins, newest first */
     signIns: UserSignIn[];
+    /** What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step */
+    adminActions: UserAuditEvent[];
 }
 
 export interface UserDetailInput extends UserSummary {
@@ -160,6 +195,8 @@ export interface UserDetailInput extends UserSummary {
     sessions: SessionInput[];
     /** Their most recent sign-ins, newest first */
     signIns: UserSignIn[];
+    /** What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step */
+    adminActions: UserAuditEvent[];
 }
 
 /** Rehydrates every wire-encoded scalar in a UserDetail into its runtime type. Mutates and returns `raw`. */
@@ -176,6 +213,12 @@ export function reviveUserDetail(raw: UserDetail): UserDetail {
         const __a3 = __o0['signIns'] as unknown[];
         for (let __i4 = 0; __i4 < __a3.length; __i4++) {
             reviveUserSignIn(__a3[__i4] as never);
+        }
+    }
+    {
+        const __a5 = __o0['adminActions'] as unknown[];
+        for (let __i6 = 0; __i6 < __a5.length; __i6++) {
+            reviveUserAuditEvent(__a5[__i6] as never);
         }
     }
     return raw;

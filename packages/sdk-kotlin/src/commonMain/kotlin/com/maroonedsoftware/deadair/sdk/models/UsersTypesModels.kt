@@ -92,6 +92,32 @@ data class UserSignIn(
     val userAgent: String? = null,
 )
 
+@Serializable(with = UserAuditActionSerializer::class)
+enum class UserAuditAction {
+    ROLE_CHANGED,
+    DEACTIVATED,
+    REACTIVATED,
+    SIGNED_OUT,
+    MFA_RESET,
+
+    /**
+     * A value this SDK does not know, such as a member the service added after it was generated.
+     * Never sent: encoding it throws a [kotlinx.serialization.SerializationException].
+     */
+    UNKNOWN,
+}
+
+/** Reads and writes [UserAuditAction] by its wire spelling. A spelling it does not know reads as [UserAuditAction.UNKNOWN]. */
+object UserAuditActionSerializer : SdkEnumSerializer<UserAuditAction>(
+    "UserAuditAction",
+    UserAuditAction.UNKNOWN,
+    UserAuditAction.ROLE_CHANGED to "role_changed",
+    UserAuditAction.DEACTIVATED to "deactivated",
+    UserAuditAction.REACTIVATED to "reactivated",
+    UserAuditAction.SIGNED_OUT to "signed_out",
+    UserAuditAction.MFA_RESET to "mfa_reset",
+)
+
 /** The role a person should hold */
 @Serializable
 data class UserRoleChange(
@@ -111,6 +137,25 @@ data class UserPage(
 data class UserPageInput(
     val meta: PaginationInput,
     val data: List<UserSummary>,
+)
+
+/** Something an admin did to a person's account */
+@Serializable
+data class UserAuditEvent(
+    /** When */
+    val occurredAt: Instant,
+    /** What was done */
+    val action: UserAuditAction,
+    /** The admin who did it. Absent once that account is gone */
+    val actorId: Uuid? = null,
+    /** The admin's address, when they have one */
+    val actorEmail: String? = null,
+    /** For a role change, the role they held before */
+    val fromRole: PlatformRole? = null,
+    /** For a role change, the role they were given */
+    val toRole: PlatformRole? = null,
+    /** The address the admin's request came from */
+    val ip: String? = null,
 )
 
 /** A person, with how they sign in and where they are signed in */
@@ -136,6 +181,8 @@ data class UserDetail(
     val sessions: List<Session>,
     /** Their most recent sign-ins, newest first */
     val signIns: List<UserSignIn>,
+    /** What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step */
+    val adminActions: List<UserAuditEvent>,
 )
 
 /** A person, with how they sign in and where they are signed in */
@@ -161,6 +208,8 @@ data class UserDetailInput(
     val sessions: List<SessionInput>,
     /** Their most recent sign-ins, newest first */
     val signIns: List<UserSignIn>,
+    /** What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step */
+    val adminActions: List<UserAuditEvent>,
 )
 
 /** What kind of factor it is */

@@ -557,6 +557,21 @@ export const settings = {
                 lastSeen: 'Last seen {{date}}',
             },
             signIns: { title: 'Recent sign-ins', empty: 'Never signed in.', withSecond: 'with a second step', withoutSecond: 'password only' },
+            adminActions: {
+                title: 'Changed by an admin',
+                empty: 'No admin has changed this account.',
+                by: '{{date}} · {{who}}',
+                byFrom: '{{date}} · {{who}} from {{ip}}',
+                formerAdmin: 'an admin no longer here',
+                action: {
+                    roleChanged: 'Role changed from {{from}} to {{to}}',
+                    roleGiven: 'Given the {{to}} role',
+                    deactivated: 'Switched off',
+                    reactivated: 'Switched back on',
+                    signedOut: 'Signed out everywhere',
+                    mfaReset: 'Second step reset',
+                },
+            },
             method: {
                 email: 'Email',
                 password: 'Password',

@@ -9,6 +9,7 @@ import { IsHttpError } from '@maroonedsoftware/errors';
 import { UsersService } from '../../../src/modules/users/users.service.js';
 import { AuthorizationContext, type UserActor } from '../../../src/modules/permissions/authorization.context.js';
 import type { UsersRepository, UserRow } from '../../../src/modules/users/users.repository.js';
+import type { UserAuditRepository } from '../../../src/modules/users/user.audit.repository.js';
 import type { ActorsRepository } from '../../../src/modules/authentication/repositories/actors.repository.js';
 import { SessionActivityService } from '../../../src/modules/authentication/session.activity.service.js';
 import type { PlatformRoleService } from '../../../src/modules/permissions/platform.role.service.js';
@@ -66,8 +67,10 @@ function build(roles: ReadonlyArray<'admin' | 'listener'> = ['admin'], rows: Use
     const tasks: Array<() => Promise<void>> = [];
     const afterCommit = { add: vi.fn((task: () => Promise<void>) => void tasks.push(task)) };
     const logger = { warn: vi.fn() };
+    const audit = { append: vi.fn(async (_entry: { action: string }) => undefined), listForSubject: vi.fn(async () => [] as unknown[]) };
     const service = new UsersService(
         users as unknown as UsersRepository,
+        audit as unknown as UserAuditRepository,
         actors as unknown as ActorsRepository,
         sessions as unknown as SessionActivityService,
         new AuthorizationContext(actor(roles)),
@@ -93,6 +96,7 @@ function build(roles: ReadonlyArray<'admin' | 'listener'> = ['admin'], rows: Use
         mail,
         tasks,
         logger,
+        audit,
     };
 }
 
@@ -281,5 +285,84 @@ describe('UsersService writes', () => {
         // their own Sign-in and security page. Nothing on this service takes one.
         const methods = Object.getOwnPropertyNames(UsersService.prototype);
         expect(methods.filter(name => /email|address/i.test(name))).toEqual([]);
+    });
+});
+
+describe('UsersService, the record of what admins did', () => {
+    it('records a role change with the role before and after, and who made it', async () => {
+        const { service, audit } = build();
+
+        await service.changeRole(FRIEND_ID, { role: 'admin' });
+
+        expect(audit.append).toHaveBeenCalledWith({
+            actorId: ADMIN_ID,
+            subjectId: FRIEND_ID,
+            action: 'role_changed',
+            detail: { fromRole: 'listener', toRole: 'admin' },
+        });
+    });
+
+    it('records switching somebody off and back on', async () => {
+        const { service, audit } = build();
+
+        await service.deactivate(FRIEND_ID);
+        await service.reactivate(FRIEND_ID);
+
+        expect(audit.append.mock.calls.map(([entry]) => entry.action)).toEqual(['deactivated', 'reactivated']);
+    });
+
+    it('records signing somebody out everywhere', async () => {
+        const { service, audit } = build();
+
+        await service.signOut(FRIEND_ID);
+
+        expect(audit.append).toHaveBeenCalledWith({ actorId: ADMIN_ID, subjectId: FRIEND_ID, action: 'signed_out' });
+    });
+
+    it('records resetting somebody’s second step', async () => {
+        const { service, audit } = build();
+
+        await service.resetMfa(FRIEND_ID);
+
+        expect(audit.append).toHaveBeenCalledWith({ actorId: ADMIN_ID, subjectId: FRIEND_ID, action: 'mfa_reset' });
+    });
+
+    it('records nothing when the admin is refused', async () => {
+        const { service, audit, platformRoles } = build();
+        platformRoles.assertMayDeactivate.mockRejectedValueOnce(new Error('the last admin'));
+
+        await expect(service.deactivate(FRIEND_ID)).rejects.toThrow();
+
+        expect(audit.append).not.toHaveBeenCalled();
+    });
+
+    it('shows a person’s page what was done to them, newest first, with who did it', async () => {
+        const { service, audit } = build();
+        audit.listForSubject.mockResolvedValueOnce([
+            {
+                occurredAt: CREATED,
+                action: 'role_changed',
+                actorId: ADMIN_ID,
+                actorEmail: 'admin@example.com',
+                detail: { fromRole: 'listener', toRole: 'admin' },
+                ip: '203.0.113.7',
+            },
+            { occurredAt: CREATED, action: 'mfa_reset' },
+        ]);
+
+        const person = await service.get(FRIEND_ID);
+
+        expect(person.adminActions).toEqual([
+            {
+                occurredAt: CREATED,
+                action: 'role_changed',
+                actorId: ADMIN_ID,
+                actorEmail: 'admin@example.com',
+                fromRole: 'listener',
+                toRole: 'admin',
+                ip: '203.0.113.7',
+            },
+            { occurredAt: CREATED, action: 'mfa_reset' },
+        ]);
     });
 });

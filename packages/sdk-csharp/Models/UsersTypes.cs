@@ -159,6 +159,77 @@ public sealed record UserSignIn
     public string? UserAgent { get; init; }
 }
 
+[JsonConverter(typeof(UserAuditActionConverter))]
+public enum UserAuditAction
+{
+    /// <summary>
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: writing it throws a <see cref="JsonException"/>.
+    /// </summary>
+    Unknown = 0,
+
+    [JsonStringEnumMemberName("role_changed")]
+    RoleChanged,
+
+    [JsonStringEnumMemberName("deactivated")]
+    Deactivated,
+
+    [JsonStringEnumMemberName("reactivated")]
+    Reactivated,
+
+    [JsonStringEnumMemberName("signed_out")]
+    SignedOut,
+
+    [JsonStringEnumMemberName("mfa_reset")]
+    MfaReset,
+}
+
+/// <summary>
+/// Reads and writes <see cref="UserAuditAction"/> by its wire spelling. A spelling it does not know reads as
+/// <see cref="UserAuditAction.Unknown"/> rather than failing the payload.
+/// </summary>
+public sealed class UserAuditActionConverter : JsonConverter<UserAuditAction>
+{
+    public override UserAuditAction Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException($"Expected a string for UserAuditAction, got {reader.TokenType}.");
+        }
+
+        return FromWire(reader.GetString());
+    }
+
+    public override void Write(Utf8JsonWriter writer, UserAuditAction value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(ToWire(value));
+
+    public override UserAuditAction ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        FromWire(reader.GetString());
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, UserAuditAction value, JsonSerializerOptions options) =>
+        writer.WritePropertyName(ToWire(value));
+
+    private static UserAuditAction FromWire(string? text) => text switch
+    {
+        "role_changed" => UserAuditAction.RoleChanged,
+        "deactivated" => UserAuditAction.Deactivated,
+        "reactivated" => UserAuditAction.Reactivated,
+        "signed_out" => UserAuditAction.SignedOut,
+        "mfa_reset" => UserAuditAction.MfaReset,
+        _ => UserAuditAction.Unknown,
+    };
+
+    private static string ToWire(UserAuditAction value) => value switch
+    {
+        UserAuditAction.RoleChanged => "role_changed",
+        UserAuditAction.Deactivated => "deactivated",
+        UserAuditAction.Reactivated => "reactivated",
+        UserAuditAction.SignedOut => "signed_out",
+        UserAuditAction.MfaReset => "mfa_reset",
+        _ => throw new JsonException($"UserAuditAction.{value} has no wire spelling, so it cannot be sent."),
+    };
+}
+
 /// <summary>The role a person should hold</summary>
 public sealed record UserRoleChange
 {
@@ -185,6 +256,43 @@ public sealed record UserPageInput
 
     [JsonPropertyName("data")]
     public required List<UserSummary> Data { get; init; }
+}
+
+/// <summary>Something an admin did to a person's account</summary>
+public sealed record UserAuditEvent
+{
+    /// <summary>When</summary>
+    [JsonPropertyName("occurredAt")]
+    public required DateTimeOffset OccurredAt { get; init; }
+
+    /// <summary>What was done</summary>
+    [JsonPropertyName("action")]
+    public required UserAuditAction Action { get; init; }
+
+    /// <summary>The admin who did it. Absent once that account is gone</summary>
+    [JsonPropertyName("actorId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ActorId { get; init; }
+
+    /// <summary>The admin's address, when they have one</summary>
+    [JsonPropertyName("actorEmail")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ActorEmail { get; init; }
+
+    /// <summary>For a role change, the role they held before</summary>
+    [JsonPropertyName("fromRole")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlatformRole? FromRole { get; init; }
+
+    /// <summary>For a role change, the role they were given</summary>
+    [JsonPropertyName("toRole")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlatformRole? ToRole { get; init; }
+
+    /// <summary>The address the admin's request came from</summary>
+    [JsonPropertyName("ip")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Ip { get; init; }
 }
 
 /// <summary>A person, with how they sign in and where they are signed in</summary>
@@ -232,6 +340,10 @@ public sealed record UserDetail
     /// <summary>Their most recent sign-ins, newest first</summary>
     [JsonPropertyName("signIns")]
     public required List<UserSignIn> SignIns { get; init; }
+
+    /// <summary>What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step</summary>
+    [JsonPropertyName("adminActions")]
+    public required List<UserAuditEvent> AdminActions { get; init; }
 }
 
 /// <summary>A person, with how they sign in and where they are signed in</summary>
@@ -279,6 +391,10 @@ public sealed record UserDetailInput
     /// <summary>Their most recent sign-ins, newest first</summary>
     [JsonPropertyName("signIns")]
     public required List<UserSignIn> SignIns { get; init; }
+
+    /// <summary>What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step</summary>
+    [JsonPropertyName("adminActions")]
+    public required List<UserAuditEvent> AdminActions { get; init; }
 }
 
 /// <summary>What kind of factor it is</summary>

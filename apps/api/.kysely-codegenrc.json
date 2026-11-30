@@ -86,7 +86,8 @@
             "deadair.similarity_asks.kind": "'artists' | 'records'",
             "deadair.occasions.rule_kind": "'fixed' | 'weekday' | 'easter' | 'calendar' | 'dates'",
             "deadair.occasions.calendar": "'hebrew' | 'islamic-umalqura' | null",
-            "deadair.occasions.mood": "'love' | 'happiness' | 'comfort' | 'sadness' | 'loneliness' | 'anger' | 'fear' | null"
+            "deadair.occasions.mood": "'love' | 'happiness' | 'comfort' | 'sadness' | 'loneliness' | 'anger' | 'fear' | null",
+            "deadair.user_audit_events.action": "'role_changed' | 'deactivated' | 'reactivated' | 'signed_out' | 'mfa_reset'"
         }
     },
     "partitions": false,

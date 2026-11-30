@@ -19911,6 +19911,39 @@ components:
                     description: 'The app or browser that asked'
             required: [occurredAt, method, mfaSatisfied]
             description: 'One time a person signed in'
+        UserAuditAction:
+            type: string
+            enum: [role_changed, deactivated, reactivated, signed_out, mfa_reset]
+        UserAuditEvent:
+            type: object
+            properties:
+                occurredAt:
+                    type: string
+                    format: date-time
+                    description: When
+                action:
+                    '$ref': '#/components/schemas/UserAuditAction'
+                    description: 'What was done'
+                actorId:
+                    type: string
+                    format: uuid
+                    description: 'The admin who did it. Absent once that account is gone'
+                actorEmail:
+                    type: string
+                    maxLength: 320
+                    description: "The admin's address, when they have one"
+                fromRole:
+                    '$ref': '#/components/schemas/PlatformRole'
+                    description: 'For a role change, the role they held before'
+                toRole:
+                    '$ref': '#/components/schemas/PlatformRole'
+                    description: 'For a role change, the role they were given'
+                ip:
+                    type: string
+                    maxLength: 64
+                    description: "The address the admin's request came from"
+            required: [occurredAt, action]
+            description: "Something an admin did to a person's account"
         UserDetail:
             allOf:
                 - '$ref': '#/components/schemas/UserSummary'
@@ -19931,7 +19964,12 @@ components:
                           items:
                               '$ref': '#/components/schemas/UserSignIn'
                           description: 'Their most recent sign-ins, newest first'
-                  required: [factors, sessions, signIns]
+                      adminActions:
+                          type: array
+                          items:
+                              '$ref': '#/components/schemas/UserAuditEvent'
+                          description: 'What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step'
+                  required: [factors, sessions, signIns, adminActions]
         UserRoleChange:
             type: object
             properties:

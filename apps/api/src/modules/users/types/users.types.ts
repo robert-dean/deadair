@@ -78,6 +78,12 @@ export const UserSignIn = z.strictObject({
 export type UserSignIn = z.infer<typeof UserSignIn>;
 
 /**
+ * generated from [UserAuditAction](../../../../data/contracts/users/users.types.ck)
+ */
+export const UserAuditAction = z.enum(['role_changed', 'deactivated', 'reactivated', 'signed_out', 'mfa_reset']);
+export type UserAuditAction = z.infer<typeof UserAuditAction>;
+
+/**
  * The role a person should hold
  * generated from [UserRoleChange](../../../../data/contracts/users/users.types.ck)
  */
@@ -103,6 +109,21 @@ export const UserPageInput = z.strictObject({
 export type UserPageInput = z.infer<typeof UserPageInput>;
 
 /**
+ * Something an admin did to a person's account
+ * generated from [UserAuditEvent](../../../../data/contracts/users/users.types.ck)
+ */
+export const UserAuditEvent = z.strictObject({
+    occurredAt: _ZodDatetime.describe('When'),
+    action: UserAuditAction.describe('What was done'),
+    actorId: z.uuid().optional().describe('The admin who did it. Absent once that account is gone'),
+    actorEmail: z.string().max(320).optional().describe("The admin's address, when they have one"),
+    fromRole: PlatformRole.optional().describe('For a role change, the role they held before'),
+    toRole: PlatformRole.optional().describe('For a role change, the role they were given'),
+    ip: z.string().max(64).optional().describe("The address the admin's request came from"),
+});
+export type UserAuditEvent = z.infer<typeof UserAuditEvent>;
+
+/**
  * A person, with how they sign in and where they are signed in
  * generated from [UserDetail](../../../../data/contracts/users/users.types.ck)
  */
@@ -110,6 +131,11 @@ export const UserDetail = UserSummary.extend({
     factors: z.array(UserFactor).describe('Every way they can sign in'),
     sessions: z.array(Session).describe('Where they are signed in now'),
     signIns: z.array(UserSignIn).describe('Their most recent sign-ins, newest first'),
+    adminActions: z
+        .array(UserAuditEvent)
+        .describe(
+            'What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step',
+        ),
 });
 export type UserDetail = z.infer<typeof UserDetail>;
 
@@ -117,5 +143,10 @@ export const UserDetailInput = UserSummary.extend({
     factors: z.array(UserFactor).describe('Every way they can sign in'),
     sessions: z.array(SessionInput).describe('Where they are signed in now'),
     signIns: z.array(UserSignIn).describe('Their most recent sign-ins, newest first'),
+    adminActions: z
+        .array(UserAuditEvent)
+        .describe(
+            'What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step',
+        ),
 });
 export type UserDetailInput = z.infer<typeof UserDetailInput>;

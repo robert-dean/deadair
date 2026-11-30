@@ -1057,6 +1057,30 @@ public struct SessionFactorInput: Codable, Equatable, Sendable {
     }
 }
 
+/// What signing out the other devices did
+public struct SessionsEnded: Codable, Equatable, Sendable {
+    /// How many sessions were ended
+    public var ended: Int
+
+    public init(ended: Int) {
+        self.ended = ended
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case ended = "ended"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.ended = try container.decode(Int.self, forKey: .ended)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.ended, forKey: .ended)
+    }
+}
+
 /// Optional metadata supplied to a revoke action
 public struct SessionRevoke: Codable, Equatable, Sendable {
     /// Free-form reason recorded with the revoke
@@ -2739,6 +2763,52 @@ public struct PublicKeyCredentialWithAttestation: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.authenticatorAttachment, forKey: .authenticatorAttachment)
         try container.encode(self.clientExtensionResults, forKey: .clientExtensionResults)
         try container.encode(self.response, forKey: .response)
+    }
+}
+
+/// Every device an account is signed in on, newest first
+public struct SessionList: Codable, Equatable, Sendable {
+    public var sessions: [Session]
+
+    public init(sessions: [Session]) {
+        self.sessions = sessions
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case sessions = "sessions"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessions = try container.decode([Session].self, forKey: .sessions)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.sessions, forKey: .sessions)
+    }
+}
+
+/// Every device an account is signed in on, newest first
+public struct SessionListInput: Codable, Equatable, Sendable {
+    public var sessions: [SessionInput]
+
+    public init(sessions: [SessionInput]) {
+        self.sessions = sessions
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case sessions = "sessions"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessions = try container.decode([SessionInput].self, forKey: .sessions)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.sessions, forKey: .sessions)
     }
 }
 

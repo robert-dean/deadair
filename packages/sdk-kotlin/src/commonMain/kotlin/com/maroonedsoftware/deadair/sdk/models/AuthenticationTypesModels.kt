@@ -378,6 +378,13 @@ data class SessionFactorInput(
     val kind: SessionFactorKind,
 )
 
+/** What signing out the other devices did */
+@Serializable
+data class SessionsEnded(
+    /** How many sessions were ended */
+    val ended: Long,
+)
+
 /** Optional metadata supplied to a revoke action */
 @Serializable
 data class SessionRevoke(
@@ -881,6 +888,18 @@ data class PublicKeyCredentialWithAttestation(
     val clientExtensionResults: SimpleClientExtensionResults,
     /** The authenticator attestation response */
     val response: FidoAuthenticatorAttestationResponse,
+)
+
+/** Every device an account is signed in on, newest first */
+@Serializable
+data class SessionList(
+    val sessions: List<Session>,
+)
+
+/** Every device an account is signed in on, newest first */
+@Serializable
+data class SessionListInput(
+    val sessions: List<SessionInput>,
 )
 
 /** Every API key the account holds, newest first, revoked and expired keys included */

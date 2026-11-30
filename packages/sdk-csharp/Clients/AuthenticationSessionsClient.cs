@@ -44,4 +44,42 @@ public sealed class AuthenticationSessionsClient(SdkHttp http)
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return http.ReadJson<AuthSession>(response);
     }
+
+    /// <summary>
+    /// List my sessions
+    /// Every device the caller is signed in on, newest first. The one making this request is marked `isCurrent`
+    /// </summary>
+    public async Task<SessionList> ListMySessionsAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Get,
+            http.Path("auth", "sessions"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<SessionList>(response);
+    }
+
+    /// <summary>
+    /// Sign out my other sessions
+    /// Sign out every device the caller is signed in on except this one
+    /// </summary>
+    public async Task<SessionsEnded> SignOutMyOtherSessionsAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Post,
+            http.Path("auth", "sessions", "sign-out-others"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<SessionsEnded>(response);
+    }
+
+    /// <summary>
+    /// End my session
+    /// Sign out one of the caller's own devices. A session that is not the caller's answers 404, as one that does not exist does
+    /// </summary>
+    public async Task EndMySessionAsync(string sessionToken, CancellationToken cancellationToken = default)
+    {
+        await http.ExecuteAsync(
+            HttpMethod.Delete,
+            http.Path("auth", "sessions", http.Segment(sessionToken)),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
 }

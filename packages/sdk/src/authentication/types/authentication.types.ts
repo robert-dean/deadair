@@ -383,6 +383,15 @@ export function reviveSessionFactor(raw: SessionFactor): SessionFactor {
 }
 
 /**
+ * What signing out the other devices did
+ * generated from [SessionsEnded](../../../../../apps/api/data/contracts/authentication/authentication.types.ck)
+ */
+export interface SessionsEnded {
+    /** How many sessions were ended */
+    ended: number;
+}
+
+/**
  * Optional metadata supplied to a revoke action
  * generated from [SessionRevoke](../../../../../apps/api/data/contracts/authentication/authentication.types.ck)
  */
@@ -995,6 +1004,30 @@ export interface PublicKeyCredentialWithAttestation extends PublicKeyCredential 
     clientExtensionResults: SimpleClientExtensionResults;
     /** The authenticator attestation response */
     response: FidoAuthenticatorAttestationResponse;
+}
+
+/**
+ * Every device an account is signed in on, newest first
+ * generated from [SessionList](../../../../../apps/api/data/contracts/authentication/authentication.types.ck)
+ */
+export interface SessionList {
+    sessions: Session[];
+}
+
+export interface SessionListInput {
+    sessions: SessionInput[];
+}
+
+/** Rehydrates every wire-encoded scalar in a SessionList into its runtime type. Mutates and returns `raw`. */
+export function reviveSessionList(raw: SessionList): SessionList {
+    const __o0 = raw as unknown as Record<string, unknown>;
+    {
+        const __a1 = __o0['sessions'] as unknown[];
+        for (let __i2 = 0; __i2 < __a1.length; __i2++) {
+            reviveSession(__a1[__i2] as never);
+        }
+    }
+    return raw;
 }
 
 /**

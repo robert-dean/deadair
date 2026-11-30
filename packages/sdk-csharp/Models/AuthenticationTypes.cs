@@ -720,6 +720,14 @@ public sealed record SessionFactorInput
     public required SessionFactorKind Kind { get; init; }
 }
 
+/// <summary>What signing out the other devices did</summary>
+public sealed record SessionsEnded
+{
+    /// <summary>How many sessions were ended</summary>
+    [JsonPropertyName("ended")]
+    public required long Ended { get; init; }
+}
+
 /// <summary>Optional metadata supplied to a revoke action</summary>
 public sealed record SessionRevoke
 {
@@ -1611,6 +1619,20 @@ public sealed record PublicKeyCredentialWithAttestation
     /// <summary>The authenticator attestation response</summary>
     [JsonPropertyName("response")]
     public required FidoAuthenticatorAttestationResponse Response { get; init; }
+}
+
+/// <summary>Every device an account is signed in on, newest first</summary>
+public sealed record SessionList
+{
+    [JsonPropertyName("sessions")]
+    public required List<Session> Sessions { get; init; }
+}
+
+/// <summary>Every device an account is signed in on, newest first</summary>
+public sealed record SessionListInput
+{
+    [JsonPropertyName("sessions")]
+    public required List<SessionInput> Sessions { get; init; }
 }
 
 /// <summary>Every API key the account holds, newest first, revoked and expired keys included</summary>

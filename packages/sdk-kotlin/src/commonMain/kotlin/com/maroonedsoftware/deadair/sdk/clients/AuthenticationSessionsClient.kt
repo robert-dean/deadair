@@ -2,6 +2,8 @@
 package com.maroonedsoftware.deadair.sdk.clients
 
 import com.maroonedsoftware.deadair.sdk.models.AuthSession
+import com.maroonedsoftware.deadair.sdk.models.SessionList
+import com.maroonedsoftware.deadair.sdk.models.SessionsEnded
 import com.maroonedsoftware.deadair.sdk.runtime.SdkHttp
 import io.ktor.http.HttpMethod
 
@@ -26,5 +28,37 @@ class AuthenticationSessionsClient(private val http: SdkHttp) {
             path("auth", "session")
         }
         return http.decodeJson(response)
+    }
+
+    /**
+     * List my sessions
+     * Every device the caller is signed in on, newest first. The one making this request is marked `isCurrent`
+     */
+    suspend fun listMySessions(): SessionList {
+        val response = http.execute(HttpMethod.Get) {
+            path("auth", "sessions")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Sign out my other sessions
+     * Sign out every device the caller is signed in on except this one
+     */
+    suspend fun signOutMyOtherSessions(): SessionsEnded {
+        val response = http.execute(HttpMethod.Post) {
+            path("auth", "sessions", "sign-out-others")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * End my session
+     * Sign out one of the caller's own devices. A session that is not the caller's answers 404, as one that does not exist does
+     */
+    suspend fun endMySession(sessionToken: String) {
+        http.execute(HttpMethod.Delete) {
+            path("auth", "sessions", segment(sessionToken))
+        }
     }
 }

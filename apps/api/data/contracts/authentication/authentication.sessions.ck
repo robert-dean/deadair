@@ -45,3 +45,60 @@ operation /auth/session: {
         }
     }
 }
+
+# ── Where I am signed in ────────────────────────────────────────────────────────────────
+#
+# The caller's own sessions, and ending them. Never anybody else's: the service lists the caller's
+# sessions from the library's per-subject index and ends only one found there, so a session token
+# that belongs to somebody else answers 404 exactly as one that never existed does.
+
+operation /auth/sessions: {
+    get: { # Every device the caller is signed in on, newest first. The one making this request is marked `isCurrent`
+        name: List my sessions
+        mcp: exclude
+        service: SessionsService.listForCurrentUser
+        security: {
+            # The same floor as the account's API keys. A request made with a key passes it and is
+            # refused by the service, because a key has no session of its own to list beside.
+            policy: platform.view
+        }
+        response: {
+            200: {
+                application/json: SessionList
+            }
+        }
+    }
+}
+
+operation /auth/sessions/sign-out-others: {
+    post: { # Sign out every device the caller is signed in on except this one
+        name: Sign out my other sessions
+        mcp: exclude
+        service: SessionsService.revokeMyOtherSessions
+        security: {
+            policy: platform.view
+        }
+        response: {
+            200: {
+                application/json: SessionsEnded
+            }
+        }
+    }
+}
+
+operation /auth/sessions/{sessionToken}: {
+    params: {
+        sessionToken: string(max=255)
+    }
+    delete: { # Sign out one of the caller's own devices. A session that is not the caller's answers 404, as one that does not exist does
+        name: End my session
+        mcp: exclude
+        service: SessionsService.revokeMine
+        security: {
+            policy: platform.view
+        }
+        response: {
+            204:
+        }
+    }
+}

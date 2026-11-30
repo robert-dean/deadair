@@ -23,4 +23,27 @@ public final class AuthenticationSessionsClient: Sendable {
         let response = try await http.execute(request)
         return try http.decodeJSON(AuthSession.self, from: response)
     }
+
+    /// List my sessions
+    /// Every device the caller is signed in on, newest first. The one making this request is marked `isCurrent`
+    public func listMySessions() async throws -> SessionList {
+        let request = SdkRequest(method: "GET", path: ["auth", "sessions"])
+        let response = try await http.execute(request)
+        return try http.decodeJSON(SessionList.self, from: response)
+    }
+
+    /// Sign out my other sessions
+    /// Sign out every device the caller is signed in on except this one
+    public func signOutMyOtherSessions() async throws -> SessionsEnded {
+        let request = SdkRequest(method: "POST", path: ["auth", "sessions", "sign-out-others"])
+        let response = try await http.execute(request)
+        return try http.decodeJSON(SessionsEnded.self, from: response)
+    }
+
+    /// End my session
+    /// Sign out one of the caller's own devices. A session that is not the caller's answers 404, as one that does not exist does
+    public func endMySession(sessionToken: String) async throws {
+        let request = try SdkRequest(method: "DELETE", path: ["auth", "sessions", http.segment(sessionToken)])
+        _ = try await http.execute(request)
+    }
 }

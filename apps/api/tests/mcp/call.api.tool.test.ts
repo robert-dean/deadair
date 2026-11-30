@@ -13,6 +13,7 @@ import { PolicyService } from '@maroonedsoftware/policies';
 
 import { BATCH_LIMIT, CallApiTool, CONFIRMATION_TIMEOUT_MS, confirmationMessage, RESULT_CHAR_LIMIT, shape } from '../../src/mcp/call.api.tool.js';
 import { McpToolCatalog, registerMcpCatalog, registerMcpTools } from '../../src/mcp/mcp.tools.js';
+import { toCatalogEntry } from '../../src/mcp/api.catalog.js';
 import { AuthorizationContext, type UserActor } from '../../src/modules/permissions/authorization.context.js';
 import { PlatformManagePolicy, PlatformViewPolicy, type RequirePolicyContext } from '../../src/modules/policy/policy.mappings.js';
 import type { ServerPolicyEnvelope } from '../../src/modules/policy/policy.envelope.js';
@@ -27,7 +28,7 @@ const tool = new CallApiTool(catalog);
 /** The services the operations under test reach, by class name, as the request's container resolves them. */
 const services = () => ({
     AlbumsService: { listAlbums: vi.fn(async () => ({ items: [], total: 0 })), getAlbum: vi.fn(async (id: string) => ({ id, title: 'Low' })) },
-    PlayoutService: { skip: vi.fn(async () => ({ skipped: true })) },
+    PlayoutService: { skip: vi.fn(async () => ({ skipped: true })), stop: vi.fn(async () => ({ playing: false })) },
     PluginsService: { listPlugins: vi.fn(async () => [{ id: 'deadair.lastfm', name: 'Last.fm', enabled: true }]) },
     DirectorConsoleService: { removeOrderItem: vi.fn(async (itemId: string) => ({ items: [], removed: itemId })) },
 });
@@ -381,12 +382,30 @@ describe('call_api confirming a destructive operation with the person', () => {
         expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
     });
 
-    it('leaves no destructive operation listed in tools/list, where it would run without call_api asking', () => {
+    it('asks about an operation its contract flags confirm: true, though it is not destructive', async () => {
+        const { elicit, client } = askingClient('decline');
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), client);
+
+        const result = await tool.handle({ name: 'stop_playout' }, context);
+
+        expect(result.isError).toBe(true);
+        expect(elicit).toHaveBeenCalledOnce();
+        expect(stubs.PlayoutService.stop).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([{ operation: 'stop_playout', grantId: 'g-1', outcome: 'declined' }]);
+    });
+
+    it('runs a confirm-flagged operation on a yes', async () => {
+        const { client } = askingClient('accept');
+        const { context, stubs } = contextFor(['view', 'manage'], services(), client);
+
+        expect((await tool.handle({ name: 'stop_playout' }, context)).isError).toBeUndefined();
+        expect(stubs.PlayoutService.stop).toHaveBeenCalledOnce();
+    });
+
+    it('leaves nothing the station asks about listed in tools/list, where it would run without call_api asking', () => {
         const listed = registerMcpTools({ get: (Tool: new () => unknown) => new Tool() } as never);
-        const destructive = [...listed.values()]
-            .filter(handler => handler.definition.annotations?.destructiveHint === true)
-            .map(h => h.definition.name);
-        expect(destructive).toEqual([]);
+        const asked = [...listed.values()].map(handler => toCatalogEntry(handler.definition)).filter(entry => entry.confirm);
+        expect(asked.map(entry => entry.name)).toEqual([]);
     });
 });
 

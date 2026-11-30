@@ -21,7 +21,7 @@ export const STATION_INSTRUCTIONS = `deadair is a radio station this person runs
 How the tools fit together:
 - The listed tools answer what people ask most: get_now_playing, get_playout_status (on air or not, why it is quiet, and the live input), read_timetable and read_current_slot, search_requestable_records then create_request, skip_the_current_item, and whoami (their role, and the station's time zone and local time: call it before anything that depends on the time).
 - Everything else is one search away. Call search_api with nothing to see the station's areas, with an area or a few words to list operations, or with an operation name below to get its arguments, then run it with call_api. Several reads can go in one call_api, under calls; a change always goes on its own.
-- The station itself asks the person before an operation marked destructive (one that deletes, removes or overwrites), so do not ask first as well, and if they decline, leave it. Before stopping the station or cutting a presenter off, which it does not ask about, say what it will do and wait for a yes.
+- The station itself asks the person before an operation whose entry says confirm: true (anything that deletes, removes or overwrites, stopping the station, and taking a presenter off the air), so do not ask first as well, and if they decline, leave it.
 - Settings can be read (get_settings) but not changed here. When the answer is a setting, tell them where it is in the console: Settings, then its group.
 
 Where things are:

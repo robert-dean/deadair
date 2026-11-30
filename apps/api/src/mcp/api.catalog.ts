@@ -25,6 +25,11 @@ export interface CatalogEntry {
     access: CatalogAccess;
     readOnly: boolean;
     destructive: boolean;
+    /**
+     * Whether the station asks the person before running it: every destructive operation, and any
+     * other whose contract's `mcp` block says `confirm: true` (stopping the station, say).
+     */
+    confirm: boolean;
     idempotent: boolean;
     /** The argument names, top level and inside `body` and `query`, which the search also weighs. */
     fields: string[];
@@ -38,6 +43,9 @@ export const SECURITY_META = 'contractkit/security';
 
 /** The area meta key ContractKit writes on a generated tool whose contract names an `area`. */
 export const AREA_META = 'contractkit/area';
+
+/** The meta key ContractKit writes, as `true`, on a tool whose contract's `mcp` block says `confirm: true`. */
+export const CONFIRM_META = 'contractkit/confirm';
 
 /**
  * What a tool's security asks of its caller. A policy this does not know is treated as `manage`, the
@@ -88,6 +96,7 @@ export function toCatalogEntry(definition: Tool): CatalogEntry {
         access: accessOf(definition),
         readOnly: definition.annotations?.readOnlyHint === true,
         destructive: definition.annotations?.destructiveHint === true,
+        confirm: definition.annotations?.destructiveHint === true || definition._meta?.[CONFIRM_META] === true,
         idempotent: definition.annotations?.idempotentHint === true,
         fields: fieldsOf(definition.inputSchema),
         definition,

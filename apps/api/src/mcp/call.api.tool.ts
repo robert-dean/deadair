@@ -37,7 +37,8 @@ type Json = Record<string, unknown>;
  * any of it runs. Each read answers on its own, a refusal beside a success, and they share the size
  * ceiling, so a batch costs no more context than one call may.
  *
- * An operation whose entry is DESTRUCTIVE (it removes or overwrites something) is put to the person
+ * An operation whose entry says CONFIRM (it is destructive, removing or overwriting something, or its
+ * contract's `mcp` block says `confirm: true`, as stopping the station does) is put to the person
  * by the station itself before it runs: an MCP elicitation, sent to their client mid call, naming the
  * operation and what it was given. Only an explicit yes runs it. This is the server's check, not the
  * model's: text the model has read (a feed item, a note, a listener's request) can talk a model into a
@@ -54,7 +55,7 @@ export class CallApiTool implements McpToolHandler {
     readonly definition: Tool = {
         name: CALL_API_TOOL,
         title: 'Call a station operation',
-        description: `Runs a station operation found with search_api, as the person who connected this app. Get the operation's arguments from search_api with its name first. One whose index entry says destructive: true is put to the person by the station before it runs, through this app (MCP elicitation); if they decline, it is not run, so do not call it again unless they ask. Pass fields to keep only those keys of each record in a long answer; an answer too long to return whole keeps as many records as fit and says how many there were. To run up to ${BATCH_LIMIT} read-only operations at once, pass calls instead of name; each answers on its own, and a batch with anything that changes the station in it is refused.`,
+        description: `Runs a station operation found with search_api, as the person who connected this app. Get the operation's arguments from search_api with its name first. One whose index entry says confirm: true is put to the person by the station before it runs, through this app (MCP elicitation); if they decline, it is not run, so do not call it again unless they ask. Pass fields to keep only those keys of each record in a long answer; an answer too long to return whole keeps as many records as fit and says how many there were. To run up to ${BATCH_LIMIT} read-only operations at once, pass calls instead of name; each answers on its own, and a batch with anything that changes the station in it is refused.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -115,14 +116,14 @@ export class CallApiTool implements McpToolHandler {
     }
 
     /**
-     * For a destructive operation the caller may use, asks the person and answers a refusal unless they
+     * For an operation the caller may use whose entry says `confirm`, asks the person and answers a refusal unless they
      * accept; `undefined` means run it. An operation this caller's role or grant does not allow is not
      * asked about: its own handler refuses it, and a question the person could only say yes to in vain
      * would teach them to say yes without reading.
      */
     private async confirm(call: Call, context: McpToolContext): Promise<CallToolResult | undefined> {
         const entry = this.allEntries().find(candidate => candidate.name === call.name);
-        if (entry === undefined || !entry.destructive) return undefined;
+        if (entry === undefined || !entry.confirm) return undefined;
         const actor = context.container?.get(AuthorizationContext).requireUser();
         if (actor !== undefined && !mayUse(actor, entry.access)) return undefined;
 
@@ -137,7 +138,7 @@ export class CallApiTool implements McpToolHandler {
                     ? 'this app connected without a session, so the station has no way to ask'
                     : 'this app did not offer to ask questions (MCP elicitation) when it connected';
             return refusal(
-                `${call.name} removes or overwrites something, so the station asks the person before running it, and ${why}. Nothing was changed. Do it from the station's console, or from an app that can ask.`,
+                `${call.name} is one the station asks the person about before running it, and ${why}. Nothing was changed. Do it from the station's console, or from an app that can ask.`,
             );
         }
 

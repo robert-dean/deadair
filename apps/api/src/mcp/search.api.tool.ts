@@ -111,6 +111,7 @@ export class SearchApiTool implements McpToolHandler {
                 needs: entry.access,
                 readOnly: entry.readOnly,
                 destructive: entry.destructive,
+                confirm: entry.confirm,
             })),
             next:
                 total === 0
@@ -133,6 +134,7 @@ function detailOf(entry: CatalogEntry): Record<string, unknown> {
         needs: entry.access,
         readOnly: entry.readOnly,
         destructive: entry.destructive,
+        confirm: entry.confirm,
         idempotent: entry.idempotent,
         arguments: entry.definition.inputSchema,
         ...(entry.definition.outputSchema ? { returns: entry.definition.outputSchema } : {}),

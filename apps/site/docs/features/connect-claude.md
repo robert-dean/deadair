@@ -60,7 +60,8 @@ ten", "what did the late-night host say about that record" or "why is it quiet" 
 you can just ask. Every call it makes this way is written to the station's log.
 
 Before anything that deletes or overwrites (removing a character, taking something out of the running
-order, clearing a record's audio), the station itself asks you, in the app, naming what is about to run
+order, clearing a record's audio), and before stopping the station or taking a presenter off the air,
+the station itself asks you, in the app, naming what is about to run
 and what it was given, and runs it only if you say yes. That question comes from the station, not
 from Claude, so something Claude read along the way cannot answer it for you. If you say no, or do not
 answer within two minutes, nothing changes. This needs an app that can show the station's questions

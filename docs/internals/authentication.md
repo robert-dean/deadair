@@ -466,11 +466,11 @@ logged once at `info` (`mcp: call_api`, with the operation, the grant, `ok` or `
 time), which is what the listed set is meant to be grown from: an operation called through here often
 enough deserves an `mcp` block of its own.
 
-**A destructive operation is put to the person by the station, not left to the model.** Over a
+**A destructive or confirm-flagged operation is put to the person by the station, not left to the model.** Over a
 `manage` grant, text the model reads (a feed item, a persona's notes, a listener's request in chat)
 can talk it into a call, and a description telling the model to confirm first is advice to the thing
-being talked into it. So `call_api` asks itself: before an operation whose catalog entry is
-destructive (its contract's method is `DELETE`, or its `mcp` block says so), it sends the client an MCP
+being talked into it. So `call_api` asks itself: before an operation whose catalog entry says
+`confirm` (`CatalogEntry.confirm`), it sends the client an MCP
 elicitation (`context.elicit`) naming the operation, its one-sentence summary and what it was given,
 one argument to a line (`confirmationMessage`), and runs it only on an explicit accept. A decline or a
 dismissal answers a tool error saying the person declined and not to try again unless they ask; no
@@ -478,15 +478,25 @@ answer within two minutes (`CONFIRMATION_TIMEOUT_MS`) is refused as unanswered. 
 asked, because it did not declare elicitation at `initialize` or it keeps no session, is refused and
 pointed at the console. An operation the caller's role or grant does not allow is not asked about at
 all: its own handler refuses it, and a question the person can only say yes to in vain teaches them to
-say yes without reading. Reads and the other writes run as before (an operation such as skip keeps its own advice to the model in its `mcp` description), which was the call made on
-2026-11-30: the line is at destroying, because asking before every change would be asked past.
+say yes without reading. An entry says `confirm` when it is destructive (its contract's method is
+`DELETE`, or its `mcp` hints say so) or when its contract's `mcp` block says `confirm: true`, which
+ContractKit publishes as `_meta['contractkit/confirm']` (`CONFIRM_META`). Two operations are flagged
+that way because they are not destructive and still end something for every listener at once:
+`stop_playout` and `disarm_the_live_input`. Both say `list: false` beside it, since any other `mcp`
+block would list the tool in `tools/list`, where it runs without `call_api` and so without the
+question; `list` needs `@contractkit/plugin-typescript` 0.45.2 (on `@contractkit/core` 0.40), the floor `apps/api/package.json` pins. `search_api`
+shows `confirm` in the index and in an operation's detail, so the model knows the station will ask.
+Reads and the other writes run as before (an operation such as skip keeps its own advice to the model
+in its `mcp` description), which was the call made on 2026-11-30: the line is at destroying and
+stopping, because asking before every change would be asked past.
 Every confirmation is logged at `info` beside the call's own line, as `mcp: call_api confirmation`
 with the operation, the grant and `accepted`, `declined`, `cancelled`, `unanswered` or `unavailable`.
 The two minutes are short on purpose: the call holds its request's transaction, and so one pooled
 connection, while the question is open. The time spent waiting does not count against the library's
-request timeout, which pauses while the person reads. No listed tool is destructive, and a test in
+request timeout, which pauses while the person reads. No listed tool says `confirm`, and a test in
 `tests/mcp/call.api.tool.test.ts` keeps it that way, since a listed tool runs without `call_api` and
-so without the question.
+so without the question; `tests/mcp/api.catalog.test.ts` names the operations flagged beyond the
+destructive ones, so adding one is a decision somebody sees.
 
 **Several reads go in one `call_api`, and a change never does.** `calls` takes up to five `{ name,
 arguments, fields }`, because "what is on, what is next and what is queued" is three round trips

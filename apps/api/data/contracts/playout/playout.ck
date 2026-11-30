@@ -143,6 +143,10 @@ operation /playout/start: {
 operation /playout/stop: {
     post: { # Stands the station down: stops what is on air at once and hands the mount back. The running order is LEFT as it is, so `/playout/start` can pick it up where this stopped it. deadair holds the mount on a lease it renews while it has something to play, so stopping goes quiet rather than falling through to a bed nobody programmed
         name: Stop playout
+        mcp: {
+            confirm: true
+            list: false
+        }
         service: PlayoutService.stop
         security: {
             policy: platform.manage
@@ -184,6 +188,10 @@ operation /playout/live/arm: {
 operation /playout/live/disarm: {
     post: { # Disarms the live input. A presenter on the air is handed back to the station at once
         name: Disarm the live input
+        mcp: {
+            confirm: true
+            list: false
+        }
         service: PlayoutService.disarmLive
         security: {
             policy: platform.manage

@@ -33,8 +33,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       '@contractkit/prettier-plugin':
-        specifier: ^0.14.17
-        version: 0.14.17(prettier@3.10.1)
+        specifier: ^0.14.20
+        version: 0.14.20(prettier@3.10.1)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -201,23 +201,23 @@ importers:
         version: 4.6.7
     devDependencies:
       '@contractkit/cli':
-        specifier: ^0.12.1
-        version: 0.12.1(prettier@3.10.1)
+        specifier: ^0.12.4
+        version: 0.12.4(prettier@3.10.1)
       '@contractkit/plugin-csharp':
-        specifier: ^0.4.2
-        version: 0.4.2
+        specifier: ^0.4.5
+        version: 0.4.5
       '@contractkit/plugin-docs':
-        specifier: ^0.10.0
-        version: 0.10.0
+        specifier: ^0.10.3
+        version: 0.10.3
       '@contractkit/plugin-kotlin':
-        specifier: ^0.3.2
-        version: 0.3.2
+        specifier: ^0.3.5
+        version: 0.3.5
       '@contractkit/plugin-swift':
-        specifier: ^0.3.2
-        version: 0.3.2
+        specifier: ^0.3.5
+        version: 0.3.5
       '@contractkit/plugin-typescript':
-        specifier: ^0.44.0
-        version: 0.44.0
+        specifier: ^0.45.2
+        version: 0.45.2
       '@deadair/plugin-musicbrainz':
         specifier: workspace:*
         version: link:../../plugins/musicbrainz
@@ -1999,8 +1999,8 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@contractkit/cli@0.12.1':
-    resolution: {integrity: sha512-ySew4J3GKJg1aiBMqTeF3asxcXbboDUANoqyISzAa5lyiLnVk4JaE4b5emfxsNxNM8ob+kW6+QfDRyyMDJzqaA==}
+  '@contractkit/cli@0.12.4':
+    resolution: {integrity: sha512-+0qZ7mlBFlWK6u/Cp7Jfc8IWi6nSLYUTI6LXJlFNSEtazmgZMGroo4H5mcUJAYvEqUTYCXWIWg5LsFx8AV6OVg==}
     hasBin: true
     peerDependencies:
       prettier: '>=3.0.0'
@@ -2008,29 +2008,29 @@ packages:
       prettier:
         optional: true
 
-  '@contractkit/core@0.37.0':
-    resolution: {integrity: sha512-mz0KeJZMR1FxC7Hfi7V7ueriEW71QNPESUlcwLLL5MD0lcxb0lJrImW0pvato2bQSJSRTp9Jnxuyof1WpR33sg==}
+  '@contractkit/core@0.40.0':
+    resolution: {integrity: sha512-/X8mlfzOCZub7Et2U4xaLUxvyZ/w/+WaoayT5Yae9MIzu5DBA/PggkvDkIKMUnnvY4rk2JoMa7iKyHaD27sYGg==}
 
-  '@contractkit/openapi-to-ck@0.12.14':
-    resolution: {integrity: sha512-gLgGQu2clMXVKFx3HejbKSKdezLxhk6cunbdQAyHSUj6262z/LnpsFvliVR5vYCHAm7yeQMPVN7RJJxdqO7qyg==}
+  '@contractkit/openapi-to-ck@0.12.17':
+    resolution: {integrity: sha512-abzx8EHLxss3LjOFw5yjtdESXlVKW3yASL28pMLOkrxKpzxSpVpeh+1Oah0aUYNMeuwSL8bNFZIrc3PfG++Xow==}
 
-  '@contractkit/plugin-csharp@0.4.2':
-    resolution: {integrity: sha512-Wo0JQny5IsvQVO/By+uwuQnQTC/xKI2608UEoJllBQL25Cp3BwXWLTitKo9JbJgN2R9U36mZNe8fK4HNB06f+g==}
+  '@contractkit/plugin-csharp@0.4.5':
+    resolution: {integrity: sha512-w9rQffRe4ebGsN7KQo0QLbSIkKQz9gHnlmzhJp7PE3e5OGkoSp+M6x9LwNOWD6vY8fDIzvSjFXLKSHe6ydBdfA==}
 
-  '@contractkit/plugin-docs@0.10.0':
-    resolution: {integrity: sha512-ayqaTAnSPRFSbtt57dzG/r55Zr3lqCXDkXn77ks4cfAwg+lEJMnLSgpUvOmykBupYIhC6d6LCy/l4/vBv/a26Q==}
+  '@contractkit/plugin-docs@0.10.3':
+    resolution: {integrity: sha512-jsMezAXGEyN/jxq+RVbQ/uwuGu/ZThzUCjiTwHMai2ieUhVPwDAxKNs53qEZCBDhQbaYmy1ruc+zEQTTANZPKA==}
 
-  '@contractkit/plugin-kotlin@0.3.2':
-    resolution: {integrity: sha512-0oW/v4nZdCqNatuPOEWqxVbUtO1YNo30ZrkiWUEH6nyXQV86x39mXqJbtfUMvjQ7Wdp7fTXbe+fIyaeUk56Qjg==}
+  '@contractkit/plugin-kotlin@0.3.5':
+    resolution: {integrity: sha512-1aR1CVYbjxRfBijgqPYpUtKdUTi0lJJnNGa2A+7WpRYkjmHJIUhxv793HKDfB9R+jtyek4DMoth6baGyzMSPBg==}
 
-  '@contractkit/plugin-swift@0.3.2':
-    resolution: {integrity: sha512-xGmgwE7tfpbKeC4F/djJXPLz9ITmP7d6LJnb0Sj5hAidvEAHs1jmWLR4eCP7YOSsvrh9POS1t+u4W6/ZELtl0Q==}
+  '@contractkit/plugin-swift@0.3.5':
+    resolution: {integrity: sha512-7D/x9hCclx9JE6hwv6SKML6m1BFvhFL0iocv1kONQ12ScUbjfxkppc8kr6twtsyneJCNlJa97gHI8V4WdwqcDQ==}
 
-  '@contractkit/plugin-typescript@0.44.0':
-    resolution: {integrity: sha512-Gv6lwUzz87ePpgnj4YWcZUxjW9CRslqqDUxUnVXf83jLO6Pyrc5lE8+4xI3wS0+XUG4axrEez/26BLJTjR/JJQ==}
+  '@contractkit/plugin-typescript@0.45.2':
+    resolution: {integrity: sha512-UA2i4atR18fswBYqfbn0wWIGJ8EaEW/iWiT6ZgGS5AveGKweIBsC5At0uncI8gYOtAm7MGWe5GW4ZAGWd7eGMw==}
 
-  '@contractkit/prettier-plugin@0.14.17':
-    resolution: {integrity: sha512-Pl01W6+Drr6S8dS5RwniC18AqjUbQDGFQsD8fhelymCVqEniuZ8v7J+XjHqm9xlbZys6Nl33asRJf5dNbDHhTQ==}
+  '@contractkit/prettier-plugin@0.14.20':
+    resolution: {integrity: sha512-0IThsUKqWF1AFMSE0Y9uxt12PVhjlP1WAmP7pNKo1zq95smMmWrK6FLexOn7VMBUlzJvoQmOMqNncCAoCOqOww==}
     peerDependencies:
       prettier: ^3.0.0
 
@@ -12307,46 +12307,46 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@contractkit/cli@0.12.1(prettier@3.10.1)':
+  '@contractkit/cli@0.12.4(prettier@3.10.1)':
     dependencies:
-      '@contractkit/core': 0.37.0
-      '@contractkit/openapi-to-ck': 0.12.14
+      '@contractkit/core': 0.40.0
+      '@contractkit/openapi-to-ck': 0.12.17
       glob: 14.0.6
     optionalDependencies:
       prettier: 3.10.1
 
-  '@contractkit/core@0.37.0':
+  '@contractkit/core@0.40.0':
     dependencies:
       ohm-js: 17.5.0
 
-  '@contractkit/openapi-to-ck@0.12.14':
+  '@contractkit/openapi-to-ck@0.12.17':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
       yaml: 2.9.1
 
-  '@contractkit/plugin-csharp@0.4.2':
+  '@contractkit/plugin-csharp@0.4.5':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
 
-  '@contractkit/plugin-docs@0.10.0':
+  '@contractkit/plugin-docs@0.10.3':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
 
-  '@contractkit/plugin-kotlin@0.3.2':
+  '@contractkit/plugin-kotlin@0.3.5':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
 
-  '@contractkit/plugin-swift@0.3.2':
+  '@contractkit/plugin-swift@0.3.5':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
 
-  '@contractkit/plugin-typescript@0.44.0':
+  '@contractkit/plugin-typescript@0.45.2':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
 
-  '@contractkit/prettier-plugin@0.14.17(prettier@3.10.1)':
+  '@contractkit/prettier-plugin@0.14.20(prettier@3.10.1)':
     dependencies:
-      '@contractkit/core': 0.37.0
+      '@contractkit/core': 0.40.0
       prettier: 3.10.1
 
   '@corvu/utils@0.4.2(solid-js@1.9.20)':

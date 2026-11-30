@@ -91,12 +91,12 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@contractkit/cli": "^0.12.1",
-        "@contractkit/plugin-csharp": "^0.4.2",
-        "@contractkit/plugin-docs": "^0.10.0",
-        "@contractkit/plugin-kotlin": "^0.3.2",
-        "@contractkit/plugin-swift": "^0.3.2",
-        "@contractkit/plugin-typescript": "^0.44.0",
+        "@contractkit/cli": "^0.12.4",
+        "@contractkit/plugin-csharp": "^0.4.5",
+        "@contractkit/plugin-docs": "^0.10.3",
+        "@contractkit/plugin-kotlin": "^0.3.5",
+        "@contractkit/plugin-swift": "^0.3.5",
+        "@contractkit/plugin-typescript": "^0.45.2",
         "@deadair/plugin-musicbrainz": "workspace:*",
         "@deadair/plugin-spotify": "workspace:*",
         "@maroonedsoftware/permissions-dsl": "^0.6.1",

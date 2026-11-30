@@ -22,6 +22,16 @@ if [ "${WITH_DB:-0}" = "1" ]; then
     DATABASE_NAME="${DATABASE_NAME:-deadair}"
     export DATABASE_HOST DATABASE_PORT DATABASE_USER DATABASE_PASSWORD DATABASE_NAME
 
+    # The role ordinary reads and writes run as, once `database-role` has given it a login this
+    # boot. Until then (and whenever it could not) the API falls back to the owner, as it always
+    # has. A runtime role the operator named wins, as every other value here does.
+    if [ -z "${DATABASE_APP_USER:-}" ] && [ -s /run/deadair-database-role ] \
+        && [ -s "${DATA_DIR:-/data}/secrets/DATABASE_APP_PASSWORD" ]; then
+        DATABASE_APP_USER=app_user
+        DATABASE_APP_PASSWORD="$(cat "${DATA_DIR:-/data}/secrets/DATABASE_APP_PASSWORD")"
+        export DATABASE_APP_USER DATABASE_APP_PASSWORD
+    fi
+
     # The cache the same way, except when the operator gave a whole URL. REDIS_URL is read as the
     # ENTIRE answer (see `apps/api/src/modules/data/redis.connection.ts`), so a loopback host filled
     # in beside it is a value the station then ignores: harmless in itself, and a puzzle the first

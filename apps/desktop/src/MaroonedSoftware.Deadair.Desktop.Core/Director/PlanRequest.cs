@@ -107,8 +107,10 @@ public static class PlanRequest
     /// A new broadcast, named after what it was asked for.
     /// </summary>
     /// <remarks>
-    /// The brief doubles as the name: an operator who asked for heavy metal hits should see that on
-    /// the desk rather than "The station". Call this only once <see cref="Problem"/> answers null.
+    /// No name is sent: the station names a briefed broadcast after its brief, cut to fit the label,
+    /// so an operator who asked for heavy metal hits still sees that on the desk. Sending the brief as
+    /// the name too failed every brief past the name's 200 characters. Call this only once
+    /// <see cref="Problem"/> answers null.
     /// </remarks>
     public static PutOnAirInput PutOnAir(PlanForm form)
     {
@@ -121,7 +123,6 @@ public static class PlanRequest
         return new PutOnAirInput
         {
             Brief = asked,
-            Name = asked,
             PersonaId = string.IsNullOrEmpty(form.PersonaId) ? null : form.PersonaId,
             EraFrom = from,
             EraTo = to,

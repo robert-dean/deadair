@@ -101,13 +101,15 @@ public struct PlanUiState: Equatable, Sendable {
         return asked == trimmed(currentBrief ?? "") ? ReplanStationInput() : ReplanStationInput(brief: asked)
     }
 
-    /// A new broadcast, built from words rather than from a playlist or a chart. The brief doubles as
-    /// the name. Everything optional is sent only when it was chosen: an absent host is whichever
-    /// persona the station has on air, an absent period is no bound, and absent phone-ins are none.
+    /// A new broadcast, built from words rather than from a playlist or a chart. No name is sent: the
+    /// station names it after the brief, cut to fit, where sending the brief as the name too failed
+    /// every brief past the name's 200 characters. Everything optional is sent only when it was
+    /// chosen: an absent host is whichever persona the station has on air, an absent period is no
+    /// bound, and absent phone-ins are none.
     public func putOnAirInput() -> PutOnAirInput {
         let asked = trimmed(form.brief)
         return PutOnAirInput(
-            name: asked, brief: asked, personaId: form.personaId, eraFrom: fromYear, eraTo: toYear,
+            brief: asked, personaId: form.personaId, eraFrom: fromYear, eraTo: toYear,
             callins: form.callins ? true : nil, mode: form.mode, onEnd: form.onEnd
         )
     }

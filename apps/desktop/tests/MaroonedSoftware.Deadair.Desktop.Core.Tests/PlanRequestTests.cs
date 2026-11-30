@@ -83,12 +83,12 @@ public class PlanRequestTests
     }
 
     [Fact]
-    public void ANewShowIsNamedAfterWhatItWasAskedFor()
+    public void ANewShowLeavesItsNameToTheStation()
     {
         var input = PlanRequest.PutOnAir(Form(brief: " heavy metal hits ", from: "1970", to: "1979", persona: "p1"));
 
         Assert.Equal("heavy metal hits", input.Brief);
-        Assert.Equal("heavy metal hits", input.Name);
+        Assert.Null(input.Name);
         Assert.Equal(1970, input.EraFrom);
         Assert.Equal(1979, input.EraTo);
         Assert.Equal("p1", input.PersonaId);

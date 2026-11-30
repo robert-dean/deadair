@@ -132,10 +132,11 @@ export function PlanTheStation({ order, disabled = false }: PlanTheStationProps)
 
         onAir.mutate(
             {
-                // The brief doubles as the label. An operator who asked for heavy metal hits should
-                // see that on the page rather than "The station". A route with no brief is named
+                // No name: the station names a briefed broadcast after its brief, cut to fit the
+                // label. Sending the brief as the name too made any brief past the name's 200
+                // characters fail whole, though the box takes 500. A route with no brief is named
                 // for its two ends by the station.
-                ...(asked.length === 0 ? {} : { brief: asked, name: asked }),
+                ...(asked.length === 0 ? {} : { brief: asked }),
                 ...(routed ? { routeFrom, routeTo } : {}),
                 ...(form.values.personaId ? { personaId: form.values.personaId } : {}),
                 ...(typeof form.values.eraFrom === 'number' ? { eraFrom: form.values.eraFrom } : {}),

@@ -765,7 +765,7 @@ public sealed record PutOnAirInput
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? StationPlaylistId { get; init; }
 
-    /// <summary>What to call this broadcast. Absent names it after the chart, or after the plugin, since only the surface that listed the source knows its own name for it</summary>
+    /// <summary>What to call this broadcast. Absent names it after the chart, or after the plugin, since only the surface that listed the source knows its own name for it; with neither, after its brief, cut at a word to fit, and with no brief either, "The station"</summary>
     [JsonPropertyName("name")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }

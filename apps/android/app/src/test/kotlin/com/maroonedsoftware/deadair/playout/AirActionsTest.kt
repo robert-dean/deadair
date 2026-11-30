@@ -109,9 +109,9 @@ class AirActionsTest {
         assertTrue(actions.goOnAir(planned("heavy metal hits")))
 
         assertEquals("/api/director/air", recorded.path)
-        // No host, no period, no phone-ins and no playlist: absent rather than null, which is what
-        // the station reads as "leave my own answer standing".
-        assertEquals("""{"name":"heavy metal hits","brief":"heavy metal hits","mode":"rotation","onEnd":"extend"}""", recorded.body)
+        // No name, host, period, phone-ins or playlist: absent rather than null, which is what the
+        // station reads as "leave my own answer standing". It names the show after the brief itself.
+        assertEquals("""{"brief":"heavy metal hits","mode":"rotation","onEnd":"extend"}""", recorded.body)
     }
 
     @Test

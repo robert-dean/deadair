@@ -3,6 +3,10 @@
  * and the names of the console's themes.
  */
 export const shell = {
+    operatorMfa: {
+        title: 'Your account is protected by a password alone',
+        body: 'You run this station, so anybody who learns your password can too. Add an authenticator app, a passkey or a linked sign-in in <settings>Settings, Sign-in and security</settings>.',
+    },
     destination: {
         desk: 'Desk',
         programme: 'Programme',

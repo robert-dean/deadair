@@ -42,7 +42,11 @@ same voices, since they live under `/data/voices` either way.
 Two secrets, and **the station makes both itself** on its first boot when neither is set. It writes
 them to `secrets/` in the data directory and reads them back from there on every boot after, so
 that directory is as much the station as anything else in `/data`: back it up with the rest, because
-losing `KMS_LOCAL_ROOT_KEY` loses every credential it encrypted.
+losing `KMS_LOCAL_ROOT_KEY` loses every credential it encrypted. On `full` the same directory also
+holds the passwords of the database it brings, made the same way and needing nothing from you:
+`DATABASE_APP_PASSWORD` for the role it runs as, and `DATABASE_PASSWORD` for the owner of a database
+created by this version or later. A database created earlier keeps `deadair` and has no owner file.
+To open it by hand: `docker exec -it deadair sh -c 'PGPASSWORD=$(cat /data/secrets/DATABASE_PASSWORD 2>/dev/null || echo deadair) psql -h 127.0.0.1 -U deadair deadair'`.
 
 Set them yourself only if you want the root key somewhere other than the volume it protects, such as
 a secrets manager that injects the environment. A variable always wins over the file, and the
@@ -113,9 +117,9 @@ you set yourself overrides that.
 | `DATABASE_PORT`         | `5432` on `full`           | its port. The compose `.env` and the Unraid template both fill in `5432`; keep it set     |
 | `DATABASE_NAME`         | `deadair` on `full`        | the database, which must already exist; the station makes its schema inside it           |
 | `DATABASE_USER`         | `deadair` on `full`        | the owner described above. Migrations run as this user at every start                    |
-| `DATABASE_PASSWORD`     | `deadair` on `full`        | its password                                                                              |
-| `DATABASE_APP_USER`     | empty                      | optional: a second, non-owner role for everything the station does while running, holding read and write grants only, so a request cannot alter the schema. Empty runs everything as the owner |
-| `DATABASE_APP_PASSWORD` | empty                      | that role's password, read only when `DATABASE_APP_USER` is set                           |
+| `DATABASE_PASSWORD`     | made on `full`             | its password. On `full`, leave it empty: the station makes one when it creates its database and keeps it in `secrets/DATABASE_PASSWORD`. A database `full` created before it did that was made with `deadair`, and keeps it |
+| `DATABASE_APP_USER`     | `app_user` on `full`       | a second, non-owner role for everything the station does while running, holding read and write grants only, so a request cannot alter the schema. On `full`, with its own database and no runtime user of yours, the station gives that database's `app_user` a login at every start and uses it, and stays on the owner (saying why in the log) if it cannot. Elsewhere it is optional, and empty runs everything as the owner |
+| `DATABASE_APP_PASSWORD` | made on `full`             | that role's password, read only when `DATABASE_APP_USER` is set. On `full` it is made once and kept in `secrets/DATABASE_APP_PASSWORD` |
 | `MIGRATE_ON_BOOT`       | `true`                     | brings the schema up to date before the station starts. Turn it off only if you apply migrations yourself: an out-of-date schema degrades quietly rather than failing |
 
 The migrations wait about a minute for the database to answer rather than giving up at once, so a

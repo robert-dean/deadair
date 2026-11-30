@@ -1,0 +1,113 @@
+#!/bin/sh
+# The role the station runs as, on the database this variant brings.
+#
+# The schema's first migration makes `app_user`: no login, DML grants on every table the owner
+# creates, `nobypassrls`. The API runs ordinary reads and writes as it when DATABASE_APP_USER is set
+# and as the owner otherwise, and on this variant nothing set it, so every request ran as the
+# superuser that owns the cluster. This gives `app_user` a login and a password made once and kept
+# in the volume, and tells `database-env` to hand both to the API. Migrations, the job queue and
+# anything else that needs the owner keep the owner.
+#
+# On every boot rather than once, so a cluster made by an older image is brought along on its first
+# boot under this one, and a password file restored from a backup is the password again on the next.
+#
+# It FAILS OPEN, which is why this script is not `sh -e`: every step checks its own result. A role it cannot set up leaves the API on the owner, as before, with the reason in
+# the log; a station that stays off the air because a hardening step went wrong is the worse outcome.
+# The one case it refuses on purpose is a role missing a grant, because a runtime pool that cannot
+# read a table is a station that fails request by request rather than at boot.
+
+# Whether the operator chose for themselves, read before `database-env` fills anything in.
+operator_host="${DATABASE_HOST:-}"
+operator_app_user="${DATABASE_APP_USER:-}"
+
+MARKER=/run/deadair-database-role
+# Cleared first: the marker says THIS boot set the role up, and one left by an earlier boot of the
+# same container must not stand in for that.
+rm -f "$MARKER"
+
+[ "${WITH_DB:-0}" = "1" ] || exit 0
+
+# A runtime role the operator named is theirs, and so is a database somewhere else.
+[ -z "$operator_app_user" ] || exit 0
+case "$operator_host" in
+    '' | 127.0.0.1 | localhost) ;;
+    *) exit 0 ;;
+esac
+
+# shellcheck source=/dev/null
+. /etc/s6-overlay/scripts/database-env
+# shellcheck source=/dev/null
+. /etc/s6-overlay/scripts/secret-file
+
+PGBIN=$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -name bin -type d 2>/dev/null | sort -V | tail -1)
+[ -n "$PGBIN" ] || { echo "database-role: no client found in this image; the station runs as the owner" >&2; exit 0; }
+
+PGHOST="$DATABASE_HOST"
+PGPORT="$DATABASE_PORT"
+PGUSER="$DATABASE_USER"
+PGDATABASE="$DATABASE_NAME"
+PGPASSWORD="$DATABASE_PASSWORD"
+export PGHOST PGPORT PGUSER PGDATABASE PGPASSWORD
+
+# `migrate` waited for the database already, unless MIGRATE_ON_BOOT is off and it returned at once.
+attempt=1
+until "$PGBIN/pg_isready" --quiet; do
+    if [ "$attempt" -ge 30 ]; then
+        echo "database-role: the database did not answer; the station runs as the owner" >&2
+        exit 0
+    fi
+    attempt=$((attempt + 1))
+    sleep 2
+done
+
+query() {
+    "$PGBIN/psql" --no-psqlrc --quiet --tuples-only --no-align --set=ON_ERROR_STOP=1 "$@"
+}
+
+if [ "$(query --command="select count(*) from pg_roles where rolname = 'app_user'")" != "1" ]; then
+    echo "database-role: there is no app_user role yet (has the schema been migrated?); the station runs as the owner" >&2
+    exit 0
+fi
+
+# Everything the runtime pool touches is in the `deadair` schema. A table or sequence there that
+# `app_user` cannot use is a migration that forgot its grant, and running as the role would turn
+# that into a failure on the first request that reaches it.
+missing=$(query <<'SQL'
+select count(*)
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'deadair'
+  and (
+      (c.relkind in ('r', 'p') and not has_table_privilege('app_user', c.oid, 'select, insert, update, delete'))
+      or (c.relkind = 'S' and not has_sequence_privilege('app_user', c.oid, 'usage, select'))
+  )
+SQL
+)
+if [ "$missing" != "0" ] || [ "$(query --command="select has_schema_privilege('app_user', 'deadair', 'usage')")" != "t" ]; then
+    echo "database-role: app_user is missing grants on ${missing:-some} object(s) in the deadair schema; the station runs as the owner" >&2
+    exit 0
+fi
+
+make_secret DATABASE_APP_PASSWORD "$RANDOM_PASSWORD_SCRIPT" || true
+app_password="$(cat "$SECRETS/DATABASE_APP_PASSWORD" 2>/dev/null)"
+if [ -z "$app_password" ]; then
+    echo "database-role: could not make a password for app_user in $SECRETS; the station runs as the owner" >&2
+    exit 0
+fi
+
+# On stdin rather than in an argument, so the password is never in a process listing. It is hex, so
+# it needs no quoting beyond the literal's own. The server stores its scram hash, not the text.
+if ! query <<SQL
+alter role app_user with login password '$app_password';
+SQL
+then
+    echo "database-role: could not give app_user a login; the station runs as the owner" >&2
+    exit 0
+fi
+
+# Written whole and moved into place, so `database-env` never reads half a marker.
+printf 'app_user\n' > "$MARKER.tmp" && mv "$MARKER.tmp" "$MARKER" || {
+    echo "database-role: could not write $MARKER; the station runs as the owner" >&2
+    exit 0
+}
+echo "database-role: the station runs as app_user; migrations and the job queue keep the owner"

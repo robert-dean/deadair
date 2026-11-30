@@ -19,7 +19,9 @@ on:
             - main
     # A full rebuild and republish of `main` on demand. A manual run has no base commit to diff
     # against, so `changes.yml` turns every flag on: the way to rebuild the images when nothing in
-    # the tree changed, say for a base image's security update.
+    # the tree changed, say after a run that failed for reasons of its own. A base image's security
+    # update is not one of those: the bases are pinned by digest, so it takes an edit to the
+    # Dockerfile, and that push releases it.
     workflow_dispatch:
 
 # One release at a time, and never cancelled: a run interrupted between two variants
@@ -228,8 +230,8 @@ jobs:
     # manifest a build fetches against the account's limit, and six variants a push, a few bases
     # each, ran it out: run 38161469967 failed all six image jobs on a 429 with the code fine.
     #
-    # Ahead of the images rather than beside them, so a manual run for a base image's security fix
-    # builds on the fixed base and not on last week's copy of it. It costs seconds when nothing moved,
+    # Ahead of the images rather than beside them, so a push that moved a base's pinned digest builds
+    # on the new base from the mirror and not on a fallback to Docker Hub. It costs seconds when nothing moved,
     # which is most runs, because it compares digests with HEAD requests Docker Hub does not count.
     #
     # It cannot hold a release up. The script warns rather than fails over a base it cannot read or

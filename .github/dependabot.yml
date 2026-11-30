@@ -21,3 +21,21 @@ updates:
                   - '*'
       commit-message:
           prefix: ci
+
+    # The image's bases, pinned by digest beside their tags for the same reason. Dependabot reads only
+    # a FROM that names its registry outright, which today is the speech base alone: the Docker Hub
+    # bases go through `${BASE_REGISTRY}` so CI can take them from its mirror, and its parser skips any
+    # FROM with a `${...}` in it, so those are moved by hand (the Dockerfile says how). A base written
+    # out in full is picked up here without another line.
+    - package-ecosystem: docker
+      directory: /
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      groups:
+          images:
+              patterns:
+                  - '*'
+      commit-message:
+          prefix: build

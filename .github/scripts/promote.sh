@@ -36,7 +36,7 @@ prefix() {
 # builds and promotes nothing, so the head rule would leave this commit's image unpromoted behind a
 # README typo merged after it, whether the typo landed while this ran or ahead of a late push. Ahead of
 # the tag, this is the newest image there is, and a newer one queued behind it moves the tags on again
-# when its run comes. Identical moves: a manual run rebuilding the same commit for a base image's fix
+# when its run comes. Identical moves: a manual run rebuilding the same commit after a failed run
 # is exactly the run meant to move them, and the price is that a duplicate run redeploys the same
 # code. A tag naming a commit this one has not got in its history (diverged, or unknown to GitHub)
 # means main was rewritten, and main wins. A tag with no label, or none at all, has nothing to protect.

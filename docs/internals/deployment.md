@@ -59,6 +59,28 @@ same reason: without it, a role named `deadair` resolves dbmate's bookkeeping ta
 moment the first migration creates it, and that migration is applied on every boot forever. The bundled cluster
 also pins its role's path in `scripts/init-database`, but the URL is what covers a database the operator brought.
 
+**The bundled database has no known password, and requests do not run as its owner.** It used to default the
+owner's password to `deadair`, trust every connection on its socket, and run the API as that superuser, so
+anything in the container had the whole database through a word printed in the README or through no password at
+all. Now `init-database` makes the owner's password into `/data/secrets/DATABASE_PASSWORD` (through
+`scripts/secret-file`, the helper `init-secrets` uses) BEFORE initdb and makes the cluster from the file, so an
+interrupted first boot leaves a file and no cluster and never the other way round; the socket asks for a password
+too. `migrate` depends on `init-database` so it never reads `database-env` before the file exists, which is why
+`init-database` exits at once on a variant with no database rather than being cut from the dependency. Then
+`database-role`, a oneshot between `migrate` and the API, gives the first migration's `app_user` a login and a
+password of its own (`DATABASE_APP_PASSWORD`, same directory) and leaves `/run/deadair-database-role`, which is
+what makes `database-env` hand the API `DATABASE_APP_USER`. The owner connection stays for dbmate and pg-boss.
+**`database-role` fails open**: no role yet, a database that does not answer, or a grant missing on any table or
+sequence in `deadair` leaves the API on the owner with the reason in the log, because nothing ran as `app_user`
+before this and the grant check is what turns a forgotten `GRANT` into one log line rather than requests failing
+one at a time. It runs every boot, which is how a cluster made by an older image moves to `app_user` on its first
+boot under a newer one. **Such a cluster keeps `deadair` and its trusting socket, deliberately**: it has no
+password file, so `database-env` still answers `deadair`, and rotating at boot would rewrite a live station's
+credentials where a write lost halfway takes it off the air, while a new password alone closes nothing behind a
+socket that still trusts every local caller. None of this contains a plugin: plugins run inside the API, which
+holds the owner's password for pg-boss, so what it buys is no default credential and a request path that cannot
+alter the schema.
+
 **`radio.env` is read as the station's user, never as root.** The audio chain's and the shim's run
 scripts source it with `.`, which makes every value shell, and the app (running as 99:100) is what
 writes it. Sourced as root, a `$(…)` that reached a setting would have run as root inside the

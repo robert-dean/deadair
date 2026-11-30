@@ -143,9 +143,9 @@ over the Icecast source protocol, and before that a file-drop playlist that reli
 doesn't fire across Docker Desktop for Mac's bind mount, so no segment ever aired. The harbor port
 (`HARBOR_PORT`, default 8005, published on localhost) now carries only the `/control/*` endpoints.
 `HARBOR_PASSWORD` is a DB-seeded secret the app materializes, and the live input's password (see
-"Live input"); like the Icecast passwords, a container that first started on the committed
-`radio.default.env` dev default adopts the app's on the restart `config-watch.sh` triggers when the
-app renders one (see below).
+"Live input"). The committed `radio.default.env` leaves it empty, which refuses every encoder, so
+a container that first started on that file accepts no live source until it adopts the app's on
+the restart `config-watch.sh` triggers when the app renders one (see below).
 
 Each record is **trimmed** before it is levelled, on the `liq_cue_in` / `liq_cue_out` the app stamps
 on the `annotate:` uri from `deadair.track_analysis`. There is no operator for it: 2.4.5 removed

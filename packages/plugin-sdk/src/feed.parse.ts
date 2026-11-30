@@ -80,6 +80,7 @@ export interface FeedItem {
     title: string;
     /** The entry's own words, as plain text. See {@link FEED_SUMMARY_MAX_CHARS}. */
     summary?: string;
+    /** The entry's own page. Always an absolute http(s) URL: a feed's `javascript:` or relative link is dropped. */
     url?: string;
     /** ISO-8601. Never a `Date`, and absent when the feed gave no readable one. */
     publishedAt?: string;
@@ -146,7 +147,7 @@ export interface FeedEnclosure {
 /** A feed, and what it holds. */
 export interface ParsedFeed {
     title?: string;
-    /** Where the publication itself lives, as opposed to any one entry. */
+    /** Where the publication itself lives, as opposed to any one entry. Always an absolute http(s) URL. */
     homeUrl?: string;
     /** What the publication says about itself, as plain text. See {@link FEED_SUMMARY_MAX_CHARS}. */
     description?: string;
@@ -231,7 +232,7 @@ export function parseFeed(xml: string): ParsedFeed {
     const title = speakable(channel.title);
     if (title !== undefined) feed.title = title;
 
-    const homeUrl = readLink(channel.link);
+    const homeUrl = webAddress(readLink(channel.link));
     if (homeUrl !== undefined) feed.homeUrl = homeUrl;
 
     // `itunes:summary` arrives as `summary` once the prefix is gone, and is the
@@ -403,7 +404,10 @@ function readItem(entry: Record<string, unknown>): FeedItem | undefined {
     const item: FeedItem = { id: readId(entry, title, publishedAt, url), title };
 
     if (summary !== undefined) item.summary = summary;
-    if (url !== undefined) item.url = url;
+    // The id keeps whatever link the feed wrote, so no item's identity moves; only a web address
+    // becomes the page a reader is sent to.
+    const page = webAddress(url);
+    if (page !== undefined) item.url = page;
     if (publishedAt !== undefined) item.publishedAt = publishedAt;
     if (author !== undefined) item.author = author;
     if (categories.length > 0) item.categories = categories;

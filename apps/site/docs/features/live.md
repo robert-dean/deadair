@@ -91,4 +91,6 @@ The live input is its own port, **8006**, because it is not HTTP and cannot shar
 - **Docker Compose**: the install maps it with `LIVE_PORT` in `.env`, `8006` unless you change it.
 - **Over Tailscale** or another VPN, use the station host's address on that network, with the same port.
 
+A station that has only just started for the first time refuses every encoder for its first moments, until it has generated the live input's password; that password is what the Desk shows you.
+
 It is safe to leave published on your network: nothing on it airs until somebody presses Go live on the Desk, and only with the password. Do not forward it to the internet unless you mean anybody holding that password to be able to take the air once you have armed it.

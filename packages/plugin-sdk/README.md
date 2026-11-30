@@ -785,6 +785,11 @@ async listEpisodes({ showId, limit, since }: PodcastEpisodesQuery): Promise<Podc
 }
 ```
 
+`parseFeed` gives an item a `url`, and a feed a `homeUrl`, only when the link is
+an absolute `http:` or `https:` address, and leaves either off otherwise; an
+item's `id` still comes from the link exactly as the feed wrote it, so it never
+moves.
+
 `parseFeed` reads a podcast feed's enclosure and `itunes:duration` for you, so
 most of a feed-reading podcast plugin is the mapping above. Four things about it
 are easy to get wrong.

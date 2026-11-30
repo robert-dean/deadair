@@ -1,10 +1,13 @@
 services:
+    # Every port this file publishes is bound to 127.0.0.1. The database and Redis take trivial or no
+    # credentials and Mailpit holds every sign-in code, so on a machine on a shared network a port on
+    # 0.0.0.0 hands them to anyone on it. The containers reach one another by service name either way.
     db:
         image: postgres:17
         restart: unless-stopped
         container_name: deadair-db
         ports:
-            - '55432:5432'
+            - '127.0.0.1:55432:5432'
         environment:
             POSTGRES_USER: postgres
             POSTGRES_PASSWORD: postgres
@@ -23,7 +26,7 @@ services:
         container_name: deadair-redis
         restart: unless-stopped
         ports:
-            - '6379:6379'
+            - '127.0.0.1:6379:6379'
         expose:
             - 6379
         environment:
@@ -44,8 +47,8 @@ services:
         restart: unless-stopped
         ports:
             # 1025 is SMTP, 8025 is the inbox to read it in.
-            - '1025:1025'
-            - '8025:8025'
+            - '127.0.0.1:1025:1025'
+            - '127.0.0.1:8025:8025'
         environment:
             - MP_SMTP_AUTH_ACCEPT_ANY=1
             - MP_SMTP_AUTH_ALLOW_INSECURE=1
@@ -69,7 +72,7 @@ services:
         restart: unless-stopped
         profiles: ['sso']
         ports:
-            - '3080:8080'
+            - '127.0.0.1:3080:8080'
         environment:
             - SERVER_PORT=8080
 
@@ -86,7 +89,7 @@ services:
         container_name: deadair-kokoro
         restart: unless-stopped
         ports:
-            - '8880:8880'
+            - '127.0.0.1:8880:8880'
         healthcheck:
             test:
                 - CMD

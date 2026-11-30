@@ -10,6 +10,7 @@ import { ErrorAlert } from '../shared/error.alert';
 import { formatMomentMinute } from '../shared/feed.moment';
 import { PageHeader } from '../shared/page.header';
 import { PageSkeleton } from '../shared/page.skeleton';
+import { externalHref } from '../shared/external.href';
 
 /** Both filters at rest, and the value the two Selects carry when nothing is narrowed. */
 const EVERYTHING = 'all';
@@ -168,7 +169,7 @@ function Story({ story, category }: { story: NewsStory; category?: string }) {
                 )}
 
                 {story.url === undefined ? undefined : (
-                    <Anchor href={story.url} target="_blank" rel="noreferrer noopener" size="xs">
+                    <Anchor href={externalHref(story.url)} target="_blank" rel="noreferrer noopener" size="xs">
                         {t('story.source')}
                     </Anchor>
                 )}

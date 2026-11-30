@@ -41,6 +41,12 @@ group (`signin.redirectAddress`) whose value arrives as a derived setting, built
 `oidcRedirectUri` the source hands the registry, so what the operator pastes cannot disagree with
 what the station sends.
 
+**The callback answers its own policy header.** It is a page the API serves, so none of the
+console's headers in nginx reach it. Its one inline script carries a nonce that ServerKit mints
+fresh on every call, and the response goes out under `default-src 'none'` with only that nonce
+allowed to run (`AuthenticationService.redirectPage`, declared as a response header in
+`authentication.ck`). The nonce used to be discarded, so the page went out with no policy at all.
+
 **The list offers presets** (`SIGNIN_PROVIDER_PRESETS`): Google, Microsoft, Authelia, Authentik and
 Keycloak, each filling the name, the button and the issuer, or the issuer's shape with
 `auth.example.com` and a placeholder segment where it depends on the operator's own server. Nothing
@@ -378,7 +384,10 @@ thrown rather than returned, so the RFC 9728 `resource_metadata` pointer is adde
 catches it just inside the error middleware (`oauth.challenge.middleware.ts`).
 
 **Clients.** Claude registers itself (RFC 7591) on every connection, so a self-registered client lapses
-ninety days after its last use and a nightly job deletes it. Claude Code identifies itself with a
+ninety days after its last use and a nightly job deletes it. Registration is open to anybody while
+OAuth is on, so beside its rate limit it stops at `MAX_LIVE_DYNAMIC_CLIENTS` (500) live
+self-registered clients and answers `503 temporarily_unavailable` with a warning in the log; a
+client an operator registered is never counted. Claude Code identifies itself with a
 metadata document on its own site, fetched and cached, never stored, which is why a grant's
 `client_id` is not a foreign key. An operator can register one by hand, with a show-once secret, and
 withdrawing any client ends every grant of it and every session held through them.

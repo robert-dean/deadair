@@ -8,6 +8,7 @@ import { useFetcherAuthorization, useFinishFetcherAuthorization, useStartFetcher
 import { apiErrorMessage, sdkError } from '../../api/sdk.error';
 import { ErrorAlert } from '../shared/error.alert';
 import { StatusLamp } from '../shared/status.lamp';
+import { externalHref } from '../shared/external.href';
 
 /** The failure an operator can act on, rather than the status code that produced it. */
 function startError(error: unknown, t: TFunction<'plugins'>): string {
@@ -142,7 +143,7 @@ export function StreamAuthorizationCard({ plugin }: StreamAuthorizationCardProps
                                     <Trans
                                         t={t}
                                         i18nKey="stream.steps.approve"
-                                        components={{ anchor: <Anchor href={authorizeUrl} target="_blank" rel="noreferrer" /> }}
+                                        components={{ anchor: <Anchor href={externalHref(authorizeUrl)} target="_blank" rel="noreferrer" /> }}
                                     />
                                 </List.Item>
                                 <List.Item>

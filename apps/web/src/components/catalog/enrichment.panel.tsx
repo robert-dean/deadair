@@ -7,6 +7,7 @@ import { formatDate } from '../shared/format.date';
 import type { Moment } from '../shared/feed.moment';
 import { PageSkeleton } from '../shared/page.skeleton';
 import { QueryView } from '../shared/query.view';
+import { externalHref } from '../shared/external.href';
 
 /**
  * The union of the three payload shapes the API reports.
@@ -192,7 +193,7 @@ function Claims({ claims }: { claims: EnrichmentClaim[] }) {
                             </Text>
                             {/* Where an operator goes when something sounds wrong on air, which is
                                 the entire reason a claim is worth anything. */}
-                            <Anchor href={claim.sourceUrl} target="_blank" rel="noreferrer" size="xs">
+                            <Anchor href={externalHref(claim.sourceUrl)} target="_blank" rel="noreferrer" size="xs">
                                 {claim.sourceUrl}
                             </Anchor>
                         </Stack>
@@ -285,7 +286,7 @@ function EnrichmentCard({ facts, rows, beliefs }: { facts: EnrichmentFacts; rows
                         {/* Narrowed to http(s) by the host before it was ever stored. `noreferrer`
                             because these point at whatever an upstream said, not at us. */}
                         {facts.links.map(link => (
-                            <Anchor key={link.url} href={link.url} target="_blank" rel="noreferrer" size="sm">
+                            <Anchor key={link.url} href={externalHref(link.url)} target="_blank" rel="noreferrer" size="sm">
                                 {link.label}
                             </Anchor>
                         ))}

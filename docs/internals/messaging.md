@@ -141,8 +141,11 @@ this refuses.
 **Codes are hashed, single-use, ten minutes, one live per account, and burned if seen in a group.**
 Only the SHA-256 is stored. Consuming one is a single `delete ... returning`, so two chats racing the
 same code cannot both win. A code sent to a group has been read by everybody there, so it is used up
-on the spot and the sender is told to get another. Minting a code refuses an API key, for
-`ApiKeysService`'s reason: a key must not hand a chat account its owner's powers.
+on the spot and the sender is told to get another. A chat account that sends `LINK_GUESSES` (5)
+wrong codes in ten minutes is refused before the next one is even looked up, so it cannot spend
+somebody's real code by guessing it; the count is in memory and per account, not per chat. Minting a
+code refuses an API key, for `ApiKeysService`'s reason: a key must not hand a chat account its
+owner's powers.
 
 ## Requests
 

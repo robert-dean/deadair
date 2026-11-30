@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSegmentSources } from '../../api/scripts.queries';
 import { Eyebrow } from '../shared/eyebrow';
+import { externalHref } from '../shared/external.href';
 
 /**
  * The plugin id every rendered segment airs under, which is how a playout item is known to be a break.
@@ -76,7 +77,7 @@ function Source({ source, muted = false }: { source: SegmentSource; muted?: bool
             <Blockquote p="xs" fz="xs" c="dimmed" iconSize={0} style={{ borderInlineStartWidth: 2 }}>
                 {source.sourceQuote}
             </Blockquote>
-            <Anchor href={source.sourceUrl} target="_blank" rel="noreferrer noopener" size="xs">
+            <Anchor href={externalHref(source.sourceUrl)} target="_blank" rel="noreferrer noopener" size="xs">
                 {t('sources.link', { provider: source.sourceProvider })}
             </Anchor>
         </Stack>

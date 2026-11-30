@@ -109,6 +109,12 @@ type AuthenticationHandlers = {
 
 type ActorType = 'user' | 'system' | 'vendor';
 
+/** An HTML page the API answers itself, with the policy header it has to go out under. */
+export interface RedirectPage {
+    body: string;
+    headers: { contentSecurityPolicy: string };
+}
+
 // A fixed plaintext hashed once per process to give the unknown-email login path a real Argon2
 // verify to run, so its timing matches a known-email verify (removes the user-enumeration side
 // channel). AuthenticationService is request-scoped, so this is memoized at module scope rather
@@ -1094,6 +1100,24 @@ export class AuthenticationService {
     }
 
     /**
+     * The page that sends the browser on to `target`, with the policy that lets only its own script run.
+     *
+     * The page is one inline script, and the provider mints a fresh nonce for it on every call so that a
+     * header can allow exactly that script. That nonce used to be thrown away, so the page went out with
+     * no policy at all: it is served by the API rather than nginx, where the console's headers are not
+     * applied. Nothing else may load, submit or frame it.
+     */
+    private redirectPage(target: URL): RedirectPage {
+        const { html, nonce } = this.htmlRedirectProvider.getRedirectHtml(target);
+        return {
+            body: html,
+            headers: {
+                contentSecurityPolicy: `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+            },
+        };
+    }
+
+    /**
      * Where an identity provider sends the browser back to. Completes the authorization, resolves
      * it to an account, and answers an HTML page that hands the console a one-time exchange id.
      *
@@ -1103,7 +1127,7 @@ export class AuthenticationService {
      * names. Every refusal lands the browser on the console's callback page with a code and a
      * sentence, never on raw JSON from the API, and never with an exception's own message in the URL.
      */
-    async handleOidcCallback(query: OidcLoginCallback): Promise<string> {
+    async handleOidcCallback(query: OidcLoginCallback): Promise<RedirectPage> {
         try {
             // Before the library reads the state record, so a callback this browser did not start
             // consumes nothing. A provider's own error is left to the library, which reports it as
@@ -1123,7 +1147,7 @@ export class AuthenticationService {
             if (result.intent === 'link') {
                 const linked = new URL(`${this.options.spaBaseUrl}/settings/security`);
                 linked.searchParams.set('linked', result.profile.provider);
-                return this.htmlRedirectProvider.getRedirectHtml(linked).html;
+                return this.redirectPage(linked);
             }
 
             const identity =
@@ -1145,7 +1169,7 @@ export class AuthenticationService {
             if (redirect !== undefined) target.searchParams.set('redirect', redirect);
             if (identity.isNewUser) target.searchParams.set('is_new_user', 'true');
 
-            return this.htmlRedirectProvider.getRedirectHtml(target).html;
+            return this.redirectPage(target);
         } catch (err) {
             const refusal = err instanceof OidcSignInRefused ? err : isLinkTaken(err) ? new OidcSignInRefused('already_linked') : undefined;
             const code = refusal?.code ?? (query.error ? 'provider_error' : 'oidc_failed');
@@ -1163,14 +1187,14 @@ export class AuthenticationService {
             if (refusal?.code === 'already_linked') {
                 const security = new URL(`${this.options.spaBaseUrl}/settings/security`);
                 security.searchParams.set('link_error', refusal.code);
-                return this.htmlRedirectProvider.getRedirectHtml(security).html;
+                return this.redirectPage(security);
             }
             const target = new URL(`${this.options.spaBaseUrl}/auth/callback`);
             target.searchParams.set('error', code);
             const description =
                 refusal?.description ?? query.error_description ?? 'Could not finish signing you in through that provider. Try again.';
             target.searchParams.set('error_description', description);
-            return this.htmlRedirectProvider.getRedirectHtml(target).html;
+            return this.redirectPage(target);
         }
     }
 

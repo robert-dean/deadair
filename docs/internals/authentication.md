@@ -41,6 +41,12 @@ group (`signin.redirectAddress`) whose value arrives as a derived setting, built
 `oidcRedirectUri` the source hands the registry, so what the operator pastes cannot disagree with
 what the station sends.
 
+**The callback answers its own policy header.** It is a page the API serves, so none of the
+console's headers in nginx reach it. Its one inline script carries a nonce that ServerKit mints
+fresh on every call, and the response goes out under `default-src 'none'` with only that nonce
+allowed to run (`AuthenticationService.redirectPage`, declared as a response header in
+`authentication.ck`). The nonce used to be discarded, so the page went out with no policy at all.
+
 **The list offers presets** (`SIGNIN_PROVIDER_PRESETS`): Google, Microsoft, Authelia, Authentik and
 Keycloak, each filling the name, the button and the issuer, or the issuer's shape with
 `auth.example.com` and a placeholder segment where it depends on the operator's own server. Nothing

@@ -101,6 +101,9 @@ operation(internal) /auth/login/oidc/callback: {
         response: {
             200: {
                 text/html: string
+                headers: {
+                    content-security-policy: string
+                }
             }
         }
     }

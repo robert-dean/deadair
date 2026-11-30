@@ -9,9 +9,11 @@
 #
 # It ASKS before it copies, and asks with a HEAD (`crane digest`), which Docker Hub does not count
 # against the pull limit. A base whose digest matches the mirror's is left alone, which on most runs is
-# all of them, so a run costs a handful of requests and no pulls. A floating tag (`golang:1-trixie`)
-# that upstream moved is copied whole, every platform in its index, so the mirror's digest is the
-# source's and the next run's comparison means something.
+# all of them, so a run costs a handful of requests and no pulls. The Dockerfile pins each base by
+# digest beside its tag (`golang:1-trixie@sha256:...`), and the copy is THAT digest, written under the
+# tag alone: a push by digest would leave the mirror an untagged manifest, which nothing names and a
+# registry cleanup is free to delete. A base whose pin moved is copied whole, every platform in its
+# index, so the mirror's digest is the pin's and the next run's comparison means something.
 #
 # It never fails the run. A base Docker Hub will not answer for, or one that will not copy, is a
 # warning, and the mirror keeps what it had: one release built on last week's `node` is better than
@@ -29,7 +31,9 @@ here="$(dirname "$0")"
 refs="$("$here/base-images.sh" "$@")" || exit 1
 
 while read -r src; do
+    # The tag alone at the mirror, the digest (where the Dockerfile pins one) only at the source.
     dst="$MIRROR/${src#docker.io/}"
+    dst="${dst%@*}"
     if ! want="$(crane digest "$src" 2>&1)"; then
         echo "::warning::Could not read ${src} from Docker Hub, so the mirror keeps what it had: ${want}"
         continue

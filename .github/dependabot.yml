@@ -1,9 +1,9 @@
 version: 2
 
 updates:
-    # The workflows' actions, and nothing else yet. Every action that is not GitHub's own is pinned to
-    # a commit with its version in a trailing comment, because a tag is a pointer its owner can move,
-    # and some of these actions are handed the registry token and the Play service account. A pin
+    # The workflows' actions. Every one, GitHub's own included, is pinned to a commit with its version
+    # in a trailing comment, because a tag is a pointer its owner can move, and some of these actions
+    # are handed the registry token, the release app's private key and the Play service account. A pin
     # nobody moves goes stale, so this is what moves them, comment included.
     #
     # One pull request a week for all of them, and nothing younger than a week, which is the same
@@ -21,3 +21,21 @@ updates:
                   - '*'
       commit-message:
           prefix: ci
+
+    # The image's bases, pinned by digest beside their tags for the same reason. Dependabot reads only
+    # a FROM that names its registry outright, which today is the speech base alone: the Docker Hub
+    # bases go through `${BASE_REGISTRY}` so CI can take them from its mirror, and its parser skips any
+    # FROM with a `${...}` in it, so those are moved by hand (the Dockerfile says how). A base written
+    # out in full is picked up here without another line.
+    - package-ecosystem: docker
+      directory: /
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      groups:
+          images:
+              patterns:
+                  - '*'
+      commit-message:
+          prefix: build

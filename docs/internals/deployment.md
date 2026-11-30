@@ -272,14 +272,20 @@ keeps out, and without it neither workflow builds the three variants and `releas
 website or a listener app no longer redeploys every station following `latest`. That is also the
 commit a station reports as its revision, which stays honest because it is the commit the running
 image was built from. `release.yml`'s manual trigger rebuilds and republishes everything, for when
-the image should move although the tree did not (a base image's security fix).
+the image should move although the tree did not (a rebuild after a run that failed for reasons of its
+own). A base image's security fix is not one of those: the bases are pinned by digest, so it needs
+its digest edited first, and that push releases it.
 
 **CI builds from a GHCR copy of the Docker Hub bases, and falls back to Docker Hub when the copy is
 incomplete.** Docker Hub counts every manifest a build fetches against the account's pull limit, and
 six variants a push, each fetching a few bases, the `# syntax` frontend and the BuildKit builder, ran
 it out: run 38161469967 failed all six image jobs on a 429 with the code fine. So `mirror` in
 `release.yml`, ahead of the image jobs, copies each of them to `ghcr.io/robert-dean/deadair-mirror`
-under its Docker Hub path, and only when its digest moved. It compares with HEAD requests, which Docker
+under its Docker Hub path, and only when its digest moved. Every `FROM` is pinned by digest beside
+its tag (the `# syntax` frontend still floats), so what it copies is the pinned digest, written under
+the tag alone. A base moves only when its digest is edited, and by hand for every base but the speech
+one: Dependabot skips a `FROM` with `${BASE_REGISTRY}` in it, so its `docker` entry reaches that one
+and nothing else. It compares with HEAD requests, which Docker
 Hub does not count, so a run where nothing moved costs no pulls. It warns and never fails, so a
 release is never held up by it. `images.yml` takes the bases from the mirror when it holds every one
 and from Docker Hub otherwise (a pull request bumping a base the mirror has not copied yet), never a

@@ -50,6 +50,7 @@ vi.mock('../../../src/api/client', () => ({
 // of its own. Stubbed to their names here, because what this file pins is where they go.
 vi.mock('../../../src/components/settings/security.card', () => ({ SecurityCard: () => <p>factors card</p> }));
 vi.mock('../../../src/components/settings/api.keys.card', () => ({ ApiKeysCard: () => <p>keys card</p> }));
+vi.mock('../../../src/components/settings/signed.in.devices.card', () => ({ SignedInDevicesCard: () => <p>devices card</p> }));
 vi.mock('../../../src/components/settings/connected.apps.card', () => ({ ConnectedAppsCard: () => <p>connected apps card</p> }));
 vi.mock('../../../src/components/settings/chat.accounts.card', () => ({ ChatAccountsCard: () => <p>chat accounts card</p> }));
 vi.mock('../../../src/components/settings/oauth.clients.card', () => ({ OAuthClientsCard: () => <p>registered apps card</p> }));
@@ -406,6 +407,7 @@ describe('SettingsSectionPage', () => {
         const order = [
             'Your account',
             'factors card',
+            'devices card',
             'keys card',
             'connected apps card',
             'The station',

@@ -16,6 +16,8 @@ export const queryKeys = {
         factors: () => ['auth', 'factors'] as const,
         /** The signed-in account's API keys. Issuing, rotating or revoking one answers in terms of the whole list again. */
         apikeys: () => ['auth', 'apikeys'] as const,
+        /** The devices the signed-in account is signed in on. Ending one answers in terms of the whole list again. */
+        sessions: () => ['auth', 'sessions'] as const,
         /** The identity providers the sign-in page offers. Public: asked before anybody is signed in. */
         providers: () => ['auth', 'providers'] as const,
         /** Who the signed-in person is and which roles they hold. */

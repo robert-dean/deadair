@@ -8,6 +8,10 @@ hand, and the station's own changes are in the [root changelog](../../CHANGELOG.
 
 ## [Unreleased]
 
+## [0.28.1] — 2026-11-30
+
+- Starting a new show from Plan no longer fails when the brief runs past about 200 characters. The app sent the brief as the show's name too, and a name is held to 200; it now leaves the name to the station, which names the show after the brief. Needs a station on this release or later, or the new show is called "The station".
+
 ## [0.28.0] — 2026-11-20
 
 - What's on now shows each show's description, the sentence the station writes for listeners, in place of the instructions the station gives its presenter, which it used to show because there was nothing else. A show with no description shows its name and hours alone. Now playing shows the description of the show on air under the presenter's name.
@@ -317,7 +321,8 @@ hand, and the station's own changes are in the [root changelog](../../CHANGELOG.
   screen, a headset or a car stereo. Sign in as the station's operator and the phone becomes its
   remote: skip, stop and start, the running order, what it played and what the presenter said.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/android-v0.28.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/android-v0.28.1...HEAD
+[0.28.1]: https://github.com/robert-dean/deadair/compare/android-v0.28.0...android-v0.28.1
 [0.28.0]: https://github.com/robert-dean/deadair/compare/android-v0.27.2...android-v0.28.0
 [0.27.2]: https://github.com/robert-dean/deadair/compare/android-v0.27.1...android-v0.27.2
 [0.27.1]: https://github.com/robert-dean/deadair/compare/android-v0.27.0...android-v0.27.1

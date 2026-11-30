@@ -56,7 +56,7 @@ A listener then gets a button that adds the station to the deadair app on that d
 
 ## Looking after people
 
-Every account is listed under People with its role, when it last signed in, whether it has an authenticator or passkey, and whether it is switched off. It opens on the active ones; use the filters to see the rest. Each person's entry shows how they sign in, where they are signed in now, and their recent sign-ins, and offers:
+Every account is listed under People with its role, when it last signed in, whether it has an authenticator or passkey, and whether it is switched off. It opens on the active ones; use the filters to see the rest. Each person's entry shows how they sign in, where they are signed in now, their recent sign-ins, and what admins have done to the account (role changes, switching it off or on, signing it out everywhere, second-step resets), with who did it, when and from where. That record is kept, and only admins can read it. The entry offers:
 
 - **Role**, to change it.
 - **Sign out everywhere**, which ends every session they have. They can sign straight back in.

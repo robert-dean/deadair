@@ -208,6 +208,11 @@ account asks for the code after the password. Remove it and sign-in goes back to
 alone. Either change asks for a fresh code first if the one you signed in with is more than a few
 minutes old.
 
+**Settings → Sign-in and security** also lists every device your account is signed in on and signs
+any of them out, or all but this one. An admin with only a password (no authenticator, passkey or
+linked sign-in provider) sees a warning on every other console page until something stronger is
+added. It refuses nothing.
+
 **Settings → Mail** is what makes the other half work. Point it at any SMTP server and the station
 can send a sign-in code to your email address as a second factor, and a sign-in link as a first one
 — "Email me a sign-in link" on the sign-in page, no password at all. Until a mail server is set the

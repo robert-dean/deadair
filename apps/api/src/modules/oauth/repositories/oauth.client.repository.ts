@@ -52,6 +52,18 @@ export class DeadairOAuthClientRepository extends DataRepository implements OAut
         return Number(result.numDeletedRows);
     }
 
+    /** How many apps that registered themselves are still live: not revoked and not yet lapsed at `now`. */
+    async countLiveDynamic(now: DateTime): Promise<number> {
+        const row = await this.db
+            .selectFrom('deadair.oauthClients')
+            .select(eb => eb.fn.countAll<string>().as('count'))
+            .where('kind', '=', 'dynamic')
+            .where('revokedAt', 'is', null)
+            .where('expiresAt', '>', now)
+            .executeTakeFirstOrThrow();
+        return Number(row.count);
+    }
+
     /** Every client that has not been revoked, newest first, for the console. */
     async listAll(): Promise<StoredOAuthClient[]> {
         const rows = await this.db

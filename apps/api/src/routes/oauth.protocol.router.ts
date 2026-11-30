@@ -2,7 +2,9 @@ import { AppConfig } from '@maroonedsoftware/appconfig';
 import { IsOAuthError, OAuthAuthorizationServer } from '@maroonedsoftware/authentication';
 import { httpError } from '@maroonedsoftware/errors';
 import { ServerKitRouter, bodyParserMiddleware, type ServerKitContext, type ServerKitRouterMiddleware } from '@maroonedsoftware/koa';
+import { DateTime } from 'luxon';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
+import { DeadairOAuthClientRepository } from '#modules/oauth/repositories/oauth.client.repository.js';
 import { MCP_PATH, OAuthOptions } from '#modules/oauth/oauth.options.js';
 import { oauthIsEnabled } from '#modules/oauth/oauth.settings.js';
 import { rateLimitMiddleware } from '#src/server/middleware/rate.limit.middleware.js';
@@ -71,6 +73,39 @@ const limitOAuth: ServerKitRouterMiddleware = async (ctx, next) => {
     await rateLimitMiddleware(oauthLimiter, ctx.container.get(AppConfig))(ctx, next);
 };
 
+/**
+ * How many apps may be registered by themselves at once. Registration is open to anybody who can reach
+ * the station while OAuth is on, so the rate limit above bounds how fast rows arrive and this bounds how
+ * many there can be. Claude registers once per connection and a client lapses ninety days after it was
+ * last used, so a station with a few operators holds a handful; this is far above any honest count. A
+ * pre-registered client is not counted and cannot be refused by it.
+ */
+export const MAX_LIVE_DYNAMIC_CLIENTS = 500;
+
+/**
+ * Refuses a registration once the station holds {@link MAX_LIVE_DYNAMIC_CLIENTS}, with RFC 6749's
+ * `temporarily_unavailable` (RFC 7591 defines no error for it) and a warning, since an operator who
+ * hits this has either a flood to look at or a nightly sweep that is not running.
+ */
+const capDynamicClients: ServerKitRouterMiddleware = async (ctx, next) => {
+    const live = await ctx.container.get(DeadairOAuthClientRepository).countLiveDynamic(DateTime.utc());
+    if (live < MAX_LIVE_DYNAMIC_CLIENTS) {
+        await next();
+        return;
+    }
+    ctx.logger.warn('oauth: registration refused, the station holds as many self-registered apps as it allows', {
+        live,
+        limit: MAX_LIVE_DYNAMIC_CLIENTS,
+    });
+    ctx.status = 503;
+    ctx.set('retry-after', '3600');
+    ctx.type = 'application/json';
+    ctx.body = {
+        error: 'temporarily_unavailable',
+        error_description: 'This station is not registering new apps right now. Ask its operator to create a client for this app.',
+    };
+};
+
 const authorizationServerMetadata: ServerKitRouterMiddleware = async ctx => {
     ctx.type = 'application/json';
     ctx.body = serverFor(ctx).metadata();
@@ -94,7 +129,7 @@ OAuthProtocolRouter.get(`/.well-known/oauth-protected-resource/api${MCP_PATH}`, 
 OAuthProtocolRouter.get('/.well-known/oauth-protected-resource', protectedResourceMetadata);
 
 // RFC 7591: an app registering itself. JSON only, as the RFC says; 201 with the registration.
-OAuthProtocolRouter.post('/auth/oauth/register', limitOAuth, bodyParserMiddleware(['json']), async ctx => {
+OAuthProtocolRouter.post('/auth/oauth/register', limitOAuth, capDynamicClients, bodyParserMiddleware(['json']), async ctx => {
     const server = serverFor(ctx);
     try {
         const { response } = await server.register(ctx.parsedBody);

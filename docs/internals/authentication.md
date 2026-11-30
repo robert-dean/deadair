@@ -384,7 +384,10 @@ thrown rather than returned, so the RFC 9728 `resource_metadata` pointer is adde
 catches it just inside the error middleware (`oauth.challenge.middleware.ts`).
 
 **Clients.** Claude registers itself (RFC 7591) on every connection, so a self-registered client lapses
-ninety days after its last use and a nightly job deletes it. Claude Code identifies itself with a
+ninety days after its last use and a nightly job deletes it. Registration is open to anybody while
+OAuth is on, so beside its rate limit it stops at `MAX_LIVE_DYNAMIC_CLIENTS` (500) live
+self-registered clients and answers `503 temporarily_unavailable` with a warning in the log; a
+client an operator registered is never counted. Claude Code identifies itself with a
 metadata document on its own site, fetched and cached, never stored, which is why a grant's
 `client_id` is not a foreign key. An operator can register one by hand, with a show-once secret, and
 withdrawing any client ends every grant of it and every session held through them.

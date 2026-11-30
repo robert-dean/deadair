@@ -36,7 +36,8 @@ import {
     ServerKitParserMappings,
 } from '@maroonedsoftware/koa';
 
-import { OAuthProtocolRouter } from '../../src/routes/oauth.protocol.router.js';
+import { DeadairOAuthClientRepository } from '../../src/modules/oauth/repositories/oauth.client.repository.js';
+import { MAX_LIVE_DYNAMIC_CLIENTS, OAuthProtocolRouter } from '../../src/routes/oauth.protocol.router.js';
 import { oauthClientCredentialMiddleware } from '../../src/server/middleware/oauth.client.credential.middleware.js';
 import { settingsConfig } from '../utils/settings.config.js';
 
@@ -96,7 +97,7 @@ function authorizationServer(): OAuthAuthorizationServer {
     );
 }
 
-async function serve(enabled = 'true'): Promise<string> {
+async function serve(enabled = 'true', liveDynamicClients = 0): Promise<string> {
     const config = settingsConfig({ APP_BASE_URL: ORIGIN, 'oauth.enabled': enabled }).config;
     const mappings = new ServerKitParserMappings();
     mappings.set('json', new JsonParser(new JsonParserOptions()));
@@ -109,7 +110,15 @@ async function serve(enabled = 'true'): Promise<string> {
     app.use(async (ctx, next) => {
         (ctx as unknown as { container: { get: (token: unknown) => unknown } }).container = {
             get: (token: unknown) =>
-                token === ServerKitBodyParser ? bodyParser : token === AppConfig ? config : token === OAuthAuthorizationServer ? facade : undefined,
+                token === ServerKitBodyParser
+                    ? bodyParser
+                    : token === AppConfig
+                      ? config
+                      : token === OAuthAuthorizationServer
+                        ? facade
+                        : token === DeadairOAuthClientRepository
+                          ? { countLiveDynamic: async () => liveDynamicClients }
+                          : undefined,
         };
         (ctx as unknown as { logger: { warn: (message: string, fields: Record<string, unknown>) => void } }).logger = {
             warn: (message, fields) => warnings.push({ message, fields }),
@@ -181,6 +190,29 @@ describe('OAuth discovery', () => {
 });
 
 describe('dynamic client registration', () => {
+    it('refuses a registration once the station holds as many self-registered apps as it allows', async () => {
+        const url = await serve('true', MAX_LIVE_DYNAMIC_CLIENTS);
+
+        const response = await send(`${url}/auth/oauth/register`, 'POST', json({ redirect_uris: [REDIRECT] }), {
+            'content-type': 'application/json',
+        });
+
+        expect(response.status).toBe(503);
+        expect(response.headers['retry-after']).toBe('3600');
+        expect(JSON.parse(response.body)).toMatchObject({ error: 'temporarily_unavailable' });
+        expect(warnings).toEqual([expect.objectContaining({ fields: { live: MAX_LIVE_DYNAMIC_CLIENTS, limit: MAX_LIVE_DYNAMIC_CLIENTS } })]);
+    });
+
+    it('still registers one below the limit', async () => {
+        const url = await serve('true', MAX_LIVE_DYNAMIC_CLIENTS - 1);
+
+        const response = await send(`${url}/auth/oauth/register`, 'POST', json({ redirect_uris: [REDIRECT] }), {
+            'content-type': 'application/json',
+        });
+
+        expect(response.status).toBe(201);
+    });
+
     it('registers a public client and answers 201 with its id', async () => {
         const url = await serve();
         const response = await send(

@@ -7,11 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { DateTime } from 'luxon';
 import type { AuthenticationSession } from '@maroonedsoftware/authentication';
 import { httpError } from '@maroonedsoftware/errors';
-import { explainToolErrors, type McpToolContext } from '@maroonedsoftware/mcp';
+import { explainToolErrors, type McpElicit, type McpToolContext } from '@maroonedsoftware/mcp';
+import type { ClientCapabilities } from '@modelcontextprotocol/sdk/types.js';
 import { PolicyService } from '@maroonedsoftware/policies';
 
-import { BATCH_LIMIT, CallApiTool, RESULT_CHAR_LIMIT, shape } from '../../src/mcp/call.api.tool.js';
-import { McpToolCatalog, registerMcpCatalog } from '../../src/mcp/mcp.tools.js';
+import { BATCH_LIMIT, CallApiTool, CONFIRMATION_TIMEOUT_MS, confirmationMessage, RESULT_CHAR_LIMIT, shape } from '../../src/mcp/call.api.tool.js';
+import { McpToolCatalog, registerMcpCatalog, registerMcpTools } from '../../src/mcp/mcp.tools.js';
 import { AuthorizationContext, type UserActor } from '../../src/modules/permissions/authorization.context.js';
 import { PlatformManagePolicy, PlatformViewPolicy, type RequirePolicyContext } from '../../src/modules/policy/policy.mappings.js';
 import type { ServerPolicyEnvelope } from '../../src/modules/policy/policy.envelope.js';
@@ -28,7 +29,11 @@ const services = () => ({
     AlbumsService: { listAlbums: vi.fn(async () => ({ items: [], total: 0 })), getAlbum: vi.fn(async (id: string) => ({ id, title: 'Low' })) },
     PlayoutService: { skip: vi.fn(async () => ({ skipped: true })) },
     PluginsService: { listPlugins: vi.fn(async () => [{ id: 'deadair.lastfm', name: 'Last.fm', enabled: true }]) },
+    DirectorConsoleService: { removeOrderItem: vi.fn(async (itemId: string) => ({ items: [], removed: itemId })) },
 });
+
+/** How the person's client is connected: able to be asked, connected but unable, or with no session at all. */
+type Client = { elicit?: McpElicit; clientCapabilities?: ClientCapabilities };
 
 /** The station's own two platform policies, deciding for this actor, refusing as `requirePolicy` does. */
 const policiesFor = (actor: UserActor) => ({
@@ -39,7 +44,7 @@ const policiesFor = (actor: UserActor) => ({
     },
 });
 
-const contextFor = (grants: Array<'view' | 'manage'>, stubs = services()) => {
+const contextFor = (grants: Array<'view' | 'manage'>, stubs = services(), client: Client = {}) => {
     const actor: UserActor = {
         kind: 'user',
         sessionToken: 's',
@@ -65,6 +70,7 @@ const contextFor = (grants: Array<'view' | 'manage'>, stubs = services()) => {
             factors: [],
         } as unknown as AuthenticationSession,
         container: { get: scoped } as never,
+        ...client,
     };
     return { context, info, stubs };
 };
@@ -256,5 +262,151 @@ describe('shape', () => {
         const projected = (shape(long, ['id']).structuredContent as { truncated: { shown: number } }).truncated.shown;
 
         expect(projected).toBeGreaterThan(whole);
+    });
+});
+
+/** A client that declared elicitation and answers every question with `action`. */
+const askingClient = (action: 'accept' | 'decline' | 'cancel') => {
+    const elicit = vi.fn<McpElicit>(async () => (action === 'accept' ? { action, content: {} } : { action }));
+    return { elicit, client: { elicit, clientCapabilities: { elicitation: {} } } satisfies Client };
+};
+
+const REMOVE = { name: 'remove_a_running_order_item', arguments: { itemId: 'item-42' } };
+
+/** The confirmation log lines a call wrote. */
+const confirmations = (info: ReturnType<typeof vi.fn>) =>
+    info.mock.calls.filter(([message]) => message === 'mcp: call_api confirmation').map(([, fields]) => fields as Record<string, unknown>);
+
+describe('call_api confirming a destructive operation with the person', () => {
+    it('asks the person, naming the operation and its arguments, and runs it on a yes', async () => {
+        const { elicit, client } = askingClient('accept');
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), client);
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(result.isError).toBeUndefined();
+        expect(stubs.DirectorConsoleService.removeOrderItem).toHaveBeenCalledWith('item-42');
+        expect(elicit).toHaveBeenCalledOnce();
+        const [question, options] = elicit.mock.calls[0]!;
+        expect(question.message).toContain('remove_a_running_order_item');
+        expect(question.message).toContain('itemId: item-42');
+        expect(options).toEqual({ timeoutMs: CONFIRMATION_TIMEOUT_MS });
+        expect(confirmations(info)).toEqual([{ operation: 'remove_a_running_order_item', grantId: 'g-1', outcome: 'accepted' }]);
+    });
+
+    it('refuses on a decline, runs nothing, and tells the model not to try again', async () => {
+        const { client } = askingClient('decline');
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), client);
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(result.isError).toBe(true);
+        expect(text(result)).toBe(
+            'The person declined remove_a_running_order_item, so it was not run and nothing was changed. Do not run it again unless they ask.',
+        );
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([{ operation: 'remove_a_running_order_item', grantId: 'g-1', outcome: 'declined' }]);
+    });
+
+    it('refuses when the person dismisses the question, and records it as cancelled', async () => {
+        const { client } = askingClient('cancel');
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), client);
+
+        expect((await tool.handle(REMOVE, context)).isError).toBe(true);
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([expect.objectContaining({ outcome: 'cancelled' })]);
+    });
+
+    it('refuses when the person does not answer in time', async () => {
+        const elicit = vi.fn<McpElicit>(async () => {
+            throw new Error('Request timed out');
+        });
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), { elicit, clientCapabilities: { elicitation: {} } });
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(result.isError).toBe(true);
+        expect(text(result)).toMatch(/did not answer .* in time/);
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([expect.objectContaining({ outcome: 'unanswered' })]);
+    });
+
+    it('refuses a client that did not declare elicitation, pointing at the console', async () => {
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), { clientCapabilities: {} });
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(result.isError).toBe(true);
+        expect(text(result)).toContain('did not offer to ask questions (MCP elicitation)');
+        expect(text(result)).toContain("the station's console");
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([{ operation: 'remove_a_running_order_item', grantId: 'g-1', outcome: 'unavailable' }]);
+    });
+
+    it('refuses a client with no session, which nothing can be asked through', async () => {
+        const { context, stubs } = contextFor(['view', 'manage']);
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(text(result)).toContain('connected without a session');
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+    });
+
+    it('does not ask about a write that is not destructive', async () => {
+        const { elicit, client } = askingClient('decline');
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), client);
+
+        expect((await tool.handle({ name: 'skip_the_current_item' }, context)).isError).toBeUndefined();
+        expect(stubs.PlayoutService.skip).toHaveBeenCalledOnce();
+        expect(elicit).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([]);
+    });
+
+    it('does not ask about a read', async () => {
+        const { elicit, client } = askingClient('decline');
+        const { context } = contextFor(['view'], services(), client);
+
+        expect((await tool.handle({ name: 'list_albums' }, context)).isError).toBeUndefined();
+        expect(elicit).not.toHaveBeenCalled();
+    });
+
+    it('does not ask about an operation the grant may not use, which its own check refuses', async () => {
+        const { elicit, client } = askingClient('accept');
+        const { context, stubs } = contextFor(['view'], services(), client);
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(text(result)).toBe('This caller is not allowed to do that. It needs the `manage` scope.');
+        expect(elicit).not.toHaveBeenCalled();
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+    });
+
+    it('leaves no destructive operation listed in tools/list, where it would run without call_api asking', () => {
+        const listed = registerMcpTools({ get: (Tool: new () => unknown) => new Tool() } as never);
+        const destructive = [...listed.values()]
+            .filter(handler => handler.definition.annotations?.destructiveHint === true)
+            .map(h => h.definition.name);
+        expect(destructive).toEqual([]);
+    });
+});
+
+describe('confirmationMessage', () => {
+    const entry = { name: 'delete_persona', summary: 'Removes a persona, including the one on air' };
+
+    it('names the operation, says what it does, and lists its arguments with body and query unwrapped', () => {
+        expect(confirmationMessage(entry, { id: 'p-1', body: { reason: 'old' }, query: { force: true } })).toBe(
+            'An app connected to the station wants to run delete_persona: Removes a persona, including the one on air.\n\nIt was given:\nid: p-1\nreason: old\nforce: true\n\nAllow it?',
+        );
+    });
+
+    it('says so when there are no arguments', () => {
+        expect(confirmationMessage(entry, {})).toContain('It was given no arguments.');
+    });
+
+    it('cuts a long value and a long list short', () => {
+        const args = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`k${i}`, 'x'.repeat(500)]));
+        const message = confirmationMessage(entry, args);
+        expect(message).toContain('…and 3 more');
+        expect(message.split('\n').find(line => line.startsWith('k0: '))!.length).toBeLessThanOrEqual('k0: '.length + 120);
     });
 });

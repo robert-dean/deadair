@@ -117,13 +117,26 @@ so a station with both does not get two back to back, and taking `banter` out of
 
 **A banter nobody briefed is about the host's show, and nobody rang** (`CallSubject.banter`, set by
 `callSubjectOf` for a cast of presenters with no visitor in it). It shares the phone-in's subject rule,
-since the host's preoccupation is still what the programme is about, but not its wording: until
+since the host's preoccupation is still what the programme is about (on about half of them; the rest are about the records, below), but not its wording: until
 20 October the shared passage said that was "why the caller rang, and it is what the call is about", which
 reached the outline and every beat, so once outlines worked every banter was planned around a caller nobody
 cast (one's first beat was titled "The Caller's Grievance") and aired "we have a caller on the line". The
 banter form says it is what the presenters talk about, and the records form says the same of the records.
 `production.prompt.test.ts` holds a banter's outline and turns to never mentioning a caller, a call or
 ringing, so a new rule worded for phone-ins that leaks into the shared passages is caught there.
+
+**Half the banters are about what the show just played** (`banterIsAboutTheRecords` in
+`production.caster.ts`, at `BANTER_RECORDS_SHARE`). The caster hands the host the broadcast's last
+`CALL_RECORDS` plays with their notes, exactly as it does for a keen host's phone-in, and `recordsLine`
+makes them the subject, with the host's preoccupation kept as their take on them. A keen host's banters
+are about the records every time. Until 2026-12-01 every banter was about a preoccupation, and Wayne's
+World showed what that costs: one draw from six subjects every thirty minutes, so the same one came round
+twice in forty minutes, and the co-host's draw (over the same id and a list of the same length) landed on
+the same partner subject every time. The share is drawn with `drawOf`, salted, rather than `rotationOf`,
+so it is independent of the preoccupation spread over that id, and deterministic, so a re-cast banter keeps
+its subject. The records are read once, at cast time, as a phone-in's are. The banter is the one place a
+host who is not keen is handed records; a call still never is (below). The share is a constant, not a
+setting, and no persona field changes it. A read that fails costs the records and never the banter.
 
 **A banter hears the operator's talk direction, and a call never does.** `ProduceProductionJob.directionFor`
 reads it for a cast of presenters with nobody visiting, against `scheduledFor` (now for a standing banter, on

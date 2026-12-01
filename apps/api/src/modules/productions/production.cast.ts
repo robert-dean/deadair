@@ -82,9 +82,10 @@ export interface CastMember {
      */
     preoccupation?: string;
     /**
-     * What the host's show has just played, newest first, for a presenter whose show IS the records.
+     * What the host's show has just played, newest first, when the programme is about the records.
      *
-     * Host only, and only for a presenter at `trivia: 'keen'` on a call somebody rang in to: see
+     * Host only: on a call somebody rang in to, only for a presenter at `trivia: 'keen'`; on a banter,
+     * for about half of them whoever presents, and every one of a keen host's. See
      * `ProductionCaster.records`. On the cast for the reason {@link preoccupation} is: a call is
      * written over several passes minutes apart, the show plays on meanwhile, and an outline planned
      * around three records whose turns were then told about three different ones is a call about
@@ -121,7 +122,7 @@ export interface CallSubject {
     /** The caller's preoccupation for this programme: their own way into the host's subject. */
     about?: string;
     /**
-     * The records the show has just played, when the host's show is about them. See
+     * The records the show has just played, when the programme is about them. See
      * {@link CastMember.records}. The call is about these, and {@link show} becomes the host's take.
      */
     records?: readonly ShowRecord[];
@@ -156,7 +157,9 @@ export interface CallSubject {
  * rings about one of them, and the host's preoccupation is their take on it.
  *
  * A banter is the same rule with nobody calling: the host's preoccupation is what the presenters
- * talk about, and {@link CallSubject.banter} is what stops it being worded as why somebody rang.
+ * talk about, unless the caster handed the host records (about half of banters, and every one of a
+ * keen host's), in which case the records are. {@link CallSubject.banter} is what stops it being
+ * worded as why somebody rang.
  *
  * A brief always wins, because it is somebody saying what they want; the scheduler is what stops a
  * broadcast's playlist brief reaching a call as one. Absent for a monologue, and for a cast where

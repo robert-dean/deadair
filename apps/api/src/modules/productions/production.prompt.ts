@@ -1100,7 +1100,10 @@ function subjectLine(subject: CallSubject): string {
  * The notes under each record are the whole of what anybody on the call may state about it, and the
  * sentence saying so is the outline's own "unknown" rule, which this replaces there: a call handed
  * records and then told the station knows nothing about any record is two rules that disagree.
- * The host's preoccupation stays, as their take on the records rather than a second subject.
+ * The host's preoccupation stays, as something they may bring to the records rather than a second
+ * subject. Worded as their own thing rather than as what they think about records, because a banter
+ * hands records to any host, and "what Wayne keeps coming back to about records is the car that will
+ * not start" is a link the outline then has to force.
  */
 function recordsLine(subject: CallSubject, records: readonly ShowRecord[]): string {
     const host = subject.host ?? 'the host';
@@ -1115,7 +1118,7 @@ function recordsLine(subject: CallSubject, records: readonly ShowRecord[]): stri
             (subject.about === undefined
                 ? ''
                 : ` ${caller} comes at it through their own thing, which is ${subject.about}. That is their angle on the record, not a change of subject.`) +
-            (subject.show === undefined ? '' : ` What ${host} keeps coming back to about records is ${subject.show}.`),
+            (subject.show === undefined ? '' : ` ${host}'s own thing at the moment is ${subject.show}, which they may bring to the records.`),
         'The notes under a record are everything the station knows about it. Say nothing else about any of them as fact: no dates, no labels, ' +
             'no sessions, no chart placings, no connection to any other record. What anybody thinks of a record is theirs to say.',
     ].join('\n');

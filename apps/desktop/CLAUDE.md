@@ -1929,9 +1929,10 @@ registration answers with a PNG `data:` URI (ServerKit draws it), which `Account
 decodes and the card shows, with the key beside it as text and a Copy button. Adding a package to
 draw what the station already drew would be a dependency and a licence for nothing. An enrolment
 starts with the SHA-256 of a secret only this app holds (`Pkce`, the console's `pkce.ts`, tested
-against RFC 7636's own example) and finishes with the secret. Finishing answers with a token for THIS
-session that now carries the factor, and `SessionManager.AdoptAsync` takes it, which is what lets the
-next change pass the station's recent-factor gate without asking again. Enrolling an email factor
+against RFC 7636's own example) and finishes with the secret. Finishing ends the session the enrolment
+came from and answers with the tokens of a NEW one that carries the factor, as a step-up does, and
+`SessionManager.AdoptAsync` takes both, which keeps the operator signed in and lets the next change
+pass the station's recent-factor gate without asking again. Enrolling an email factor
 and linked sign-ins (an identity provider linked through the browser) are the console's and are not
 here yet.
 

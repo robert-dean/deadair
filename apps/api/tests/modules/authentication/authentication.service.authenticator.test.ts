@@ -117,8 +117,10 @@ describe('the authenticator grant', () => {
 
         await expect(h.submit()).resolves.toMatchObject({ result: 'token' });
 
-        expect(h.sessionService.rotateSession).toHaveBeenCalledWith('current', expect.any(Object));
-        expect(h.sessionService.updateSession).toHaveBeenCalledWith('rotated', ACTOR_ID, undefined, undefined, secondaryFactor);
+        // The re-verified factor rides in the rotation's own write: a separate update afterwards
+        // could fail once the old session was gone and sign the operator out.
+        expect(h.sessionService.rotateSession).toHaveBeenCalledWith('current', expect.any(Object), undefined, undefined, secondaryFactor);
+        expect(h.sessionService.updateSession).not.toHaveBeenCalled();
         expect(h.sessionService.createSession).not.toHaveBeenCalled();
     });
 });

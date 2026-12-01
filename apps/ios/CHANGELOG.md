@@ -8,6 +8,10 @@ station's own changes are in the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.17.2] — 2026-12-01
+
+- Signing out now ends the sign-in on the station as well as on this device, even when the app has not talked to the station for a while. Before, an app that signed out with an expired token forgot its own copy and left the sign-in valid on the station for up to thirty days.
+
 ## [0.17.1] — 2026-11-30
 
 - Starting a new show from Plan no longer fails when the brief runs past about 200 characters. The app sent the brief as the show's name too, and a name is held to 200; it now leaves the name to the station, which names the show after the brief. Needs a station on this release or later, or the new show is called "The station".
@@ -153,7 +157,8 @@ station's own changes are in the [root changelog](../../CHANGELOG.md).
 - A sleep timer: while the station is playing, the moon under the play button stops it after 15, 30, 45 or 60 minutes, or at the end of the record that is on. The sound fades out over the last ten seconds, and the next press of play is at full volume. "After this record" waits for the end you actually hear, a few seconds after the station's own. The countdown shows beside the moon, and stopping by hand turns the timer off.
 - Signed in, Now playing gains a What's on button: the block on now with how far through it is and who presents it, what is up next and after that, or how long the station has between blocks. If somebody has put something else on by hand, the block says "Due now" rather than "On air".
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/ios-v0.17.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/ios-v0.17.2...HEAD
+[0.17.2]: https://github.com/robert-dean/deadair/compare/ios-v0.17.1...ios-v0.17.2
 [0.17.1]: https://github.com/robert-dean/deadair/compare/ios-v0.17.0...ios-v0.17.1
 [0.17.0]: https://github.com/robert-dean/deadair/compare/ios-v0.16.0...ios-v0.17.0
 [0.16.0]: https://github.com/robert-dean/deadair/compare/ios-v0.15.1...ios-v0.16.0

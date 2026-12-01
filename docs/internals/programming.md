@@ -623,14 +623,14 @@ lean a few records that air just after midnight.
 
 **A steer also reaches past the library, through `TagSetGenerator`** ([#207](https://github.com/robert-dean/deadair/discussions/207)).
 Without it, the only path from a steered genre to records the station does not own was a model naming acts
-from memory. While a steer is in force, it asks `SimilarityService.tracksForTags` for any of the steered genres
+from memory. While a lean is in force (the steer, or else the seasons in force, both through `SteerInForce`), it asks `SimilarityService.tracksForTags` for any of the steered genres
 and takes `rotation.tagMix` of the refill (a quarter by default, inert without a steer), each artist once and
 none the batch is avoiding or the cooldown holds. It sits between the chart and the similarity binding: below
 a published chart, above an inference from what happened to air. The picks are names, so `PickResolver`
-judges and looks up every one. It reads the steer and never the brief, so it declares `ignoresBrief`, and a
+judges and looks up every one. It reads the lean and never the brief, so it declares `ignoresBrief`, and a
 binding brief leaves it out. **A genre nobody tags is said, not swallowed**: when a source answers that nothing carries
 the steered genres (`SimilarityService.askTagged` tells that from a source that failed), `TagWatch` writes one
-`rotation.steerUntagged` warning to the activity feed per steer, cleared once the genres find records, so a
+`rotation.steerUntagged` warning to the activity feed per set of genres (`TagWatch` keys on the genres, so a season's lean is reported the same way), cleared once the genres find records, so a
 misspelled genre reads as a spelling to fix rather than as a station quietly doing half of what it was asked.
 
 **The steer's sibling for what is SAID is the talk direction**, and it touches no pick: a line the presenters

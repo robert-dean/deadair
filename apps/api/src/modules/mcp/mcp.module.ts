@@ -37,7 +37,7 @@ export function buildMcpConfig(config: AppConfig): McpConfig {
         version: buildVersion(config) ?? 'dev',
         ...(console === undefined ? {} : { icons: [{ src: `${console}/logo.png`, mimeType: 'image/png', sizes: ['512x512'] }] }),
         websiteUrl: MCP_WEBSITE_URL,
-        sessionMode: 'stateless',
+        sessionMode: 'stateful',
         instructions: STATION_INSTRUCTIONS,
     };
 }
@@ -85,7 +85,9 @@ export function buildMcpCatalog(container: Container): McpToolCatalog {
  * station's own JWT chain like any other; the shared-token authentication the MCP package offers is
  * NOT registered.
  *
- * **Stateless**: each POST is one JSON-RPC exchange, so there is no session map to keep.
+ * **Sessions**: a client that initializes gets one, held in this process's memory by `McpSessionRegistry`,
+ * which is what lets `call_api` ask the person mid call; a request naming no session and not
+ * initializing is served statelessly.
  *
  * Last in `modules.ts`: nothing resolves it, and its tools reach services in every module above it.
  * `start` resolves the dispatcher, and with it every tool, so a tool that cannot be built stops the
@@ -109,7 +111,7 @@ export const McpModule: ServerKitModule = {
         registry.register(McpResourceHandlerMap).useInstance(new McpResourceHandlerMap());
         registry.register(McpPromptHandlerMap).useInstance(new McpPromptHandlerMap());
         registry.register(McpServerFactory).useClass(McpServerFactory).asSingleton();
-        // Stateless never reaches it, but the dispatcher takes it unconditionally.
+        // Holds the sessions of clients that initialize; the dispatcher takes it unconditionally.
         registry.register(McpSessionRegistry).useClass(McpSessionRegistry).asSingleton();
         registry.register(McpDispatcher).useClass(McpDispatcher).asSingleton();
     },

@@ -57,8 +57,16 @@ the station's operations by what it does, and `call_api`, which runs the one it 
 order, the library and its ratings, characters and their stories, playlists, the timetable and the
 format clock, podcasts, productions, plugins, the check-up and more. So "put the soul show on at
 ten", "what did the late-night host say about that record" or "why is it quiet" are all things
-you can just ask. Claude is told to check with you before anything that deletes or undoes, and every
-call it makes this way is written to the station's log.
+you can just ask. Every call it makes this way is written to the station's log.
+
+Before anything that deletes or overwrites (removing a character, taking something out of the running
+order, clearing a record's audio), and before stopping the station or taking a presenter off the air,
+the station itself asks you, in the app, naming what is about to run
+and what it was given, and runs it only if you say yes. That question comes from the station, not
+from Claude, so something Claude read along the way cannot answer it for you. If you say no, or do not
+answer within two minutes, nothing changes. This needs an app that can show the station's questions
+(MCP elicitation); one that cannot is refused those operations, and you do them in the console
+instead. The station does not ask about anything else.
 
 When it connects, Claude is told what the station is and where everything is: how these tools fit
 together, that it may read the station's settings but not change them, and which operation does
@@ -112,5 +120,8 @@ id and, if it has one, its secret are shown once. Give them to the client, and p
 - **The approval page says the request cannot be answered.** The app asked to be sent back somewhere
   it did not register, or named an app the station does not know. Nothing was sent anywhere; remove
   the connector and add it again.
+- **Claude says an operation needs an app that can ask.** The app did not offer to show you the
+  station's questions when it connected, so the station will not delete or overwrite anything through
+  it. Do that one in the console, or connect an app that can ask.
 - **It connected once and stopped.** Somebody disconnected or withdrew it, or the switch was turned
   off. Reconnect it from Claude.

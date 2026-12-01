@@ -92,6 +92,16 @@ describe('the catalog', () => {
             expect(deletes.length).toBeGreaterThan(0);
             expect(deletes.filter(entry => !entry.destructive).map(entry => entry.name)).toEqual([]);
         });
+
+        it('asks the person about every destructive operation, and about what a contract flags confirm: true', () => {
+            expect(entries.filter(entry => entry.destructive && !entry.confirm).map(entry => entry.name)).toEqual([]);
+            expect(
+                entries
+                    .filter(entry => entry.confirm && !entry.destructive)
+                    .map(entry => entry.name)
+                    .sort(),
+            ).toEqual(['disarm_the_live_input', 'stop_playout']);
+        });
     });
 });
 

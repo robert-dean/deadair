@@ -217,7 +217,7 @@ export class StopPlayoutMcpTool implements McpToolHandler {
         inputSchema: z.toJSONSchema(StopPlayoutArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
         outputSchema: z.toJSONSchema(PlayoutStatus, { unrepresentable: 'any' }) as Tool['outputSchema'],
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'playout' },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'playout', 'contractkit/confirm': true },
     };
 
     async handle(_args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
@@ -263,7 +263,7 @@ export class DisarmTheLiveInputMcpTool implements McpToolHandler {
         inputSchema: z.toJSONSchema(DisarmTheLiveInputArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
         outputSchema: z.toJSONSchema(PlayoutStatus, { unrepresentable: 'any' }) as Tool['outputSchema'],
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'playout' },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'playout', 'contractkit/confirm': true },
     };
 
     async handle(_args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {

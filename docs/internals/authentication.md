@@ -404,6 +404,23 @@ generates from operations a contract flags `mcp: { description: ... }`, and the 
 (`emitRouter: false`), because the generated one guards the mount with a bare session check and this
 one must keep `oauth.grant`.
 
+**A client that initializes gets a session; one that does not is served as it always was.** An
+`initialize`, or any request carrying `Mcp-Session-Id`, goes to `McpDispatcher.dispatchStateful`, which
+keeps one MCP server per session in this process's memory. That is what lets the station put a
+question to the person in the middle of a call (below): the question goes out on the call's own
+response as an event stream, and the answer comes back as a POST of its own naming the session, through
+the same `oauth.grant` check as everything else. A request with no session that is not an `initialize`
+still goes through the stateless `dispatch`, so a client that keeps no session can read and make
+ordinary changes, and is refused the destructive ones because nobody can be asked. The session
+registry (`@maroonedsoftware/mcp`) binds a session to the user who opened it and answers 404 to anybody
+else, closes a session idle for half an hour, and answers 404 for a session it does not hold, which is
+what tells a client to initialize again after a restart or a deploy. `DELETE /api/mcp` ends a session;
+`GET` still answers 405, because the station sends nothing unprompted. The route sets
+`ctx.respond = false` for a session's requests, since the SDK transport writes the response, an event
+stream included, straight to the socket; nginx already passes `/api/` unbuffered with an hour's read
+timeout, so nothing between needed changing. The dispatch returns only once the call has answered, so
+the request transaction still spans the tool's work.
+
 **Every tool acts as the caller, and that is not the default.** The tools are singletons built at
 boot, when the scoped `AuthorizationContext` holds the startup actor, so a tool that
 constructor-injected its service and `PolicyService` would refuse every `platform.*` check and
@@ -453,17 +470,48 @@ catalog is wrapped by `explainToolErrors` too, so a view grant asking to skip ge
 `manage` scope" rather than a protocol error. What it adds is the shape of the answer: `fields` keeps
 only those keys of each record, and an answer over 12,000 characters keeps as many whole records as
 fit and says how many there were (`truncated: { shown, of }`), rather than cutting a record in half or
-handing a model a whole table. It says it is destructive, since what it runs may be, and its
-description tells the model to confirm before an operation whose index entry is. Every call is logged
-once at `info` (`mcp: call_api`, with the operation, the grant, `ok` or `refused`, and the time), which
-is what the listed set is meant to be grown from: an operation called through here often enough
-deserves an `mcp` block of its own.
+handing a model a whole table. It says it is destructive, since what it runs may be. Every call is
+logged once at `info` (`mcp: call_api`, with the operation, the grant, `ok` or `refused`, and the
+time), which is what the listed set is meant to be grown from: an operation called through here often
+enough deserves an `mcp` block of its own.
+
+**A destructive or confirm-flagged operation is put to the person by the station, not left to the model.** Over a
+`manage` grant, text the model reads (a feed item, a persona's notes, a listener's request in chat)
+can talk it into a call, and a description telling the model to confirm first is advice to the thing
+being talked into it. So `call_api` asks itself: before an operation whose catalog entry says
+`confirm` (`CatalogEntry.confirm`), it sends the client an MCP
+elicitation (`context.elicit`) naming the operation, its one-sentence summary and what it was given,
+one argument to a line (`confirmationMessage`), and runs it only on an explicit accept. A decline or a
+dismissal answers a tool error saying the person declined and not to try again unless they ask; no
+answer within two minutes (`CONFIRMATION_TIMEOUT_MS`) is refused as unanswered. A client that cannot be
+asked, because it did not declare elicitation at `initialize` or it keeps no session, is refused and
+pointed at the console. An operation the caller's role or grant does not allow is not asked about at
+all: its own handler refuses it, and a question the person can only say yes to in vain teaches them to
+say yes without reading. An entry says `confirm` when it is destructive (its contract's method is
+`DELETE`, or its `mcp` hints say so) or when its contract's `mcp` block says `confirm: true`, which
+ContractKit publishes as `_meta['contractkit/confirm']` (`CONFIRM_META`). Two operations are flagged
+that way because they are not destructive and still end something for every listener at once:
+`stop_playout` and `disarm_the_live_input`. Both say `list: false` beside it, since any other `mcp`
+block would list the tool in `tools/list`, where it runs without `call_api` and so without the
+question; `list` needs `@contractkit/plugin-typescript` 0.45.2 (on `@contractkit/core` 0.40), the floor `apps/api/package.json` pins. `search_api`
+shows `confirm` in the index and in an operation's detail, so the model knows the station will ask.
+Reads and the other writes run as before (an operation such as skip keeps its own advice to the model
+in its `mcp` description), which was the call made on 2026-11-30: the line is at destroying and
+stopping, because asking before every change would be asked past.
+Every confirmation is logged at `info` beside the call's own line, as `mcp: call_api confirmation`
+with the operation, the grant and `accepted`, `declined`, `cancelled`, `unanswered` or `unavailable`.
+The two minutes are short on purpose: the call holds its request's transaction, and so one pooled
+connection, while the question is open. The time spent waiting does not count against the library's
+request timeout, which pauses while the person reads. No listed tool says `confirm`, and a test in
+`tests/mcp/call.api.tool.test.ts` keeps it that way, since a listed tool runs without `call_api` and
+so without the question; `tests/mcp/api.catalog.test.ts` names the operations flagged beyond the
+destructive ones, so adding one is a decision somebody sees.
 
 **Several reads go in one `call_api`, and a change never does.** `calls` takes up to five `{ name,
 arguments, fields }`, because "what is on, what is next and what is queued" is three round trips
 otherwise. The whole batch is checked before any of it runs: more than five, or any operation whose
-entry is not read-only, refuses it, since a batch with a write in it would turn "confirm before anything
-destructive" into one yes for several changes. Each read answers on its own (`{ name, ok, answer }` or
+entry is not read-only, refuses it, since a batch with a write in it would put several changes behind
+one answer. Each read answers on its own (`{ name, ok, answer }` or
 `{ name, ok: false, error }`, with suggestions for a wrong name), they run one after another because
 they share the request's one transaction, and they split the 12,000-character ceiling between them, so a
 batch costs no more context than a single call may. Each read is logged as a single call is.

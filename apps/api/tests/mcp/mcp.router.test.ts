@@ -73,7 +73,7 @@ const STATUS = { playing: false, queue: [] };
 
 async function serve(session: AuthenticationSession, enabled = 'true'): Promise<string> {
     const config = settingsConfig({ APP_BASE_URL: ORIGIN, 'oauth.enabled': enabled, 'station.timezone': 'Europe/London' }).config;
-    const mcpConfig: McpConfig = { serverName: 'deadair', version: 'test', sessionMode: 'stateless' };
+    const mcpConfig: McpConfig = { serverName: 'deadair', version: 'test', sessionMode: 'stateful' };
     // Built once, as `McpModule` builds them: nothing about a caller is in the tools themselves.
     const tools = explainToolErrors(
         new McpToolHandlerMap([
@@ -133,17 +133,18 @@ async function serve(session: AuthenticationSession, enabled = 'true'): Promise<
     return `http://${LOOPBACK}:${(server!.address() as AddressInfo).port}/mcp`;
 }
 
-function post(url: string, body: unknown) {
+function post(url: string, body: unknown, headers: Record<string, string> = {}, method = 'POST') {
     return new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((resolve, reject) => {
-        const payload = Buffer.from(JSON.stringify(body));
+        const payload = Buffer.from(body === undefined ? '' : JSON.stringify(body));
         const req = request(
             url,
             {
-                method: 'POST',
+                method,
                 headers: {
                     'content-type': 'application/json',
                     accept: 'application/json, text/event-stream',
                     'content-length': String(payload.byteLength),
+                    ...headers,
                 },
             },
             response => {
@@ -157,6 +158,20 @@ function post(url: string, body: unknown) {
         req.on('error', reject);
         req.end(payload);
     });
+}
+
+/** The JSON-RPC message in an answer, which a session's transport sends as an event stream. */
+function rpcOf(response: { body: string; headers: Record<string, unknown> }) {
+    if (!String(response.headers['content-type']).startsWith('text/event-stream')) return JSON.parse(response.body);
+    const data = response.body.split('\n').find(line => line.startsWith('data: ') && line.length > 'data: '.length);
+    return JSON.parse(data!.slice('data: '.length));
+}
+
+/** Opens a session and returns the headers every later request in it sends. */
+async function openSession(url: string): Promise<Record<string, string>> {
+    const response = await post(url, INITIALIZE);
+    expect(response.status).toBe(200);
+    return { 'mcp-session-id': String(response.headers['mcp-session-id']), 'mcp-protocol-version': '2025-06-18' };
 }
 
 const INITIALIZE = {
@@ -193,11 +208,50 @@ describe('POST /mcp', () => {
         expect((await post(await serve(GRANTED, 'false'), INITIALIZE)).status).toBe(403);
     });
 
-    it('initializes for an app holding a grant for this resource', async () => {
+    it('initializes for an app holding a grant for this resource, opening a session', async () => {
         const response = await post(await serve(GRANTED), INITIALIZE);
 
         expect(response.status).toBe(200);
-        expect(JSON.parse(response.body)).toMatchObject({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'deadair' } } });
+        expect(response.headers['mcp-session-id']).toEqual(expect.any(String));
+        expect(rpcOf(response)).toMatchObject({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'deadair' } } });
+    });
+
+    it('serves a request naming the session from that session', async () => {
+        const url = await serve(GRANTED);
+        const session = await openSession(url);
+        const response = await post(
+            url,
+            { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_playout_status', arguments: {} } },
+            session,
+        );
+
+        expect(response.status).toBe(200);
+        expect(rpcOf(response).result.structuredContent).toEqual(STATUS);
+    });
+
+    it('answers a session it does not hold 404, so the client initializes again', async () => {
+        const url = await serve(GRANTED);
+        const response = await post(
+            url,
+            { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+            { 'mcp-session-id': 'gone', 'mcp-protocol-version': '2025-06-18' },
+        );
+
+        expect(response.status).toBe(404);
+        expect(JSON.parse(response.body)).toMatchObject({ error: { code: -32001 } });
+    });
+
+    it('ends a session on DELETE', async () => {
+        const url = await serve(GRANTED);
+        const session = await openSession(url);
+
+        expect((await post(url, undefined, session, 'DELETE')).status).toBe(200);
+        expect((await post(url, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, session)).status).toBe(404);
+    });
+
+    it('guards DELETE with the grant like everything else', async () => {
+        const response = await post(await serve(sessionWith({ actorType: 'user' })), undefined, { 'mcp-session-id': 'x' }, 'DELETE');
+        expect(response.status).toBe(403);
     });
 
     it('lists the flagged operations and whoami, each read-only', async () => {

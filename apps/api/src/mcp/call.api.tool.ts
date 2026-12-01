@@ -1,7 +1,7 @@
 import { Injectable } from 'injectkit';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import { getOAuthSessionClaim } from '@maroonedsoftware/authentication';
-import { requireMcpAuthenticationSession, type McpToolContext, type McpToolHandler } from '@maroonedsoftware/mcp';
+import { mcpElicitationSupport, requireMcpAuthenticationSession, type McpToolContext, type McpToolHandler } from '@maroonedsoftware/mcp';
 import { AuthorizationContext } from '#modules/permissions/authorization.context.js';
 import { McpToolCatalog } from './mcp.tools.js';
 import { catalogEntries, closestNames, didYouMean, mayUse, type CatalogEntry } from './api.catalog.js';
@@ -10,6 +10,13 @@ export const CALL_API_TOOL = 'call_api';
 
 /** The most a result may carry before whole records are dropped from its end. */
 export const RESULT_CHAR_LIMIT = 12_000;
+
+/**
+ * How long a destructive operation waits for the person to answer before it is refused. Two minutes,
+ * not the library's five: the call holds its request's database transaction, and so one pooled
+ * connection, for as long as the question is open.
+ */
+export const CONFIRMATION_TIMEOUT_MS = 120_000;
 
 type Json = Record<string, unknown>;
 
@@ -30,16 +37,25 @@ type Json = Record<string, unknown>;
  * any of it runs. Each read answers on its own, a refusal beside a success, and they share the size
  * ceiling, so a batch costs no more context than one call may.
  *
+ * An operation whose entry says CONFIRM (it is destructive, removing or overwriting something, or its
+ * contract's `mcp` block says `confirm: true`, as stopping the station does) is put to the person
+ * by the station itself before it runs: an MCP elicitation, sent to their client mid call, naming the
+ * operation and what it was given. Only an explicit yes runs it. This is the server's check, not the
+ * model's: text the model has read (a feed item, a note, a listener's request) can talk a model into a
+ * call, and it cannot answer a question put to the person. A client that cannot be asked (it did not
+ * declare elicitation, or it keeps no session) is refused and pointed at the console. Reads and the
+ * other writes run as they always did.
+ *
  * Every call is logged once, with the operation, the grant and the outcome, so what connected apps
  * actually do with the station can be read back and the listed set grown from it. A batch logs each
- * read it ran.
+ * read it ran. Every confirmation is logged beside it, with what the person (or the client) answered.
  */
 @Injectable()
 export class CallApiTool implements McpToolHandler {
     readonly definition: Tool = {
         name: CALL_API_TOOL,
         title: 'Call a station operation',
-        description: `Runs a station operation found with search_api, as the person who connected this app. Get the operation's arguments from search_api with its name first. Before running one whose index entry says destructive: true, confirm with the person. Pass fields to keep only those keys of each record in a long answer; an answer too long to return whole keeps as many records as fit and says how many there were. To run up to ${BATCH_LIMIT} read-only operations at once, pass calls instead of name; each answers on its own, and a batch with anything that changes the station in it is refused.`,
+        description: `Runs a station operation found with search_api, as the person who connected this app. Get the operation's arguments from search_api with its name first. One whose index entry says confirm: true is put to the person by the station before it runs, through this app (MCP elicitation); if they decline, it is not run, so do not call it again unless they ask. Pass fields to keep only those keys of each record in a long answer; an answer too long to return whole keeps as many records as fit and says how many there were. To run up to ${BATCH_LIMIT} read-only operations at once, pass calls instead of name; each answers on its own, and a batch with anything that changes the station in it is refused.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -83,6 +99,9 @@ export class CallApiTool implements McpToolHandler {
         const handler = this.catalog.get(call.name);
         if (!handler) return this.unknown(call.name, context);
 
+        const refused = await this.confirm(call, context);
+        if (refused !== undefined) return refused;
+
         const started = Date.now();
         const result = await handler.handle(call.arguments, { ...context, toolName: call.name });
         context.logger.info('mcp: call_api', {
@@ -94,6 +113,54 @@ export class CallApiTool implements McpToolHandler {
 
         if (result.isError || !isObject(result.structuredContent)) return result;
         return shape(result.structuredContent, call.fields, limit);
+    }
+
+    /**
+     * For an operation the caller may use whose entry says `confirm`, asks the person and answers a refusal unless they
+     * accept; `undefined` means run it. An operation this caller's role or grant does not allow is not
+     * asked about: its own handler refuses it, and a question the person could only say yes to in vain
+     * would teach them to say yes without reading.
+     */
+    private async confirm(call: Call, context: McpToolContext): Promise<CallToolResult | undefined> {
+        const entry = this.allEntries().find(candidate => candidate.name === call.name);
+        if (entry === undefined || !entry.confirm) return undefined;
+        const actor = context.container?.get(AuthorizationContext).requireUser();
+        if (actor !== undefined && !mayUse(actor, entry.access)) return undefined;
+
+        const grantId = getOAuthSessionClaim(requireMcpAuthenticationSession(context))?.grantId;
+        const record = (outcome: ConfirmationOutcome) =>
+            context.logger.info('mcp: call_api confirmation', { operation: call.name, grantId, outcome });
+
+        if (context.elicit === undefined) {
+            record('unavailable');
+            const why =
+                mcpElicitationSupport(context) === 'unknown'
+                    ? 'this app connected without a session, so the station has no way to ask'
+                    : 'this app did not offer to ask questions (MCP elicitation) when it connected';
+            return refusal(
+                `${call.name} is one the station asks the person about before running it, and ${why}. Nothing was changed. Do it from the station's console, or from an app that can ask.`,
+            );
+        }
+
+        let action: string;
+        try {
+            const answer = await context.elicit(
+                { message: confirmationMessage(entry, call.arguments), requestedSchema: { type: 'object', properties: {} } },
+                { timeoutMs: CONFIRMATION_TIMEOUT_MS },
+            );
+            action = answer.action;
+        } catch (error) {
+            record('unanswered');
+            context.logger.warn('mcp: call_api confirmation failed', { operation: call.name, grantId, error });
+            return refusal(`The person did not answer the station's question about ${call.name} in time, so it was not run. Nothing was changed.`);
+        }
+
+        if (action === 'accept') {
+            record('accepted');
+            return undefined;
+        }
+        record(action === 'cancel' ? 'cancelled' : 'declined');
+        return refusal(`The person declined ${call.name}, so it was not run and nothing was changed. Do not run it again unless they ask.`);
     }
 
     /**
@@ -112,7 +179,7 @@ export class CallApiTool implements McpToolHandler {
         });
         if (writes.length > 0) {
             return refusal(
-                `A batch may only read, and ${writes.map(call => call.name).join(', ')} changes the station. Run each change on its own with name, after confirming it with the person.`,
+                `A batch may only read, and ${writes.map(call => call.name).join(', ')} changes the station. Run each change on its own with name.`,
             );
         }
 
@@ -153,6 +220,36 @@ export class CallApiTool implements McpToolHandler {
 
 /** The most reads one batch may hold. */
 export const BATCH_LIMIT = 5;
+
+/** What a confirmation came to, as the log records it. */
+type ConfirmationOutcome = 'accepted' | 'declined' | 'cancelled' | 'unanswered' | 'unavailable';
+
+/** The most argument lines a confirmation shows, and the most characters of any one value. */
+const SUMMARY_LINES = 12;
+const SUMMARY_VALUE_CHARS = 120;
+
+/**
+ * The question put to the person: the operation by name, what it does, and what it was given, one
+ * argument to a line (`body.` and `query.` dropped, since they say where an argument travels and not
+ * what it is), each value cut short and the list cut at {@link SUMMARY_LINES}.
+ */
+export function confirmationMessage(entry: Pick<CatalogEntry, 'name' | 'summary'>, args: Json): string {
+    const lines = argumentLines(args);
+    const shown = lines.slice(0, SUMMARY_LINES);
+    if (lines.length > shown.length) shown.push(`…and ${lines.length - shown.length} more`);
+    const given = shown.length === 0 ? 'It was given no arguments.' : `It was given:\n${shown.join('\n')}`;
+    return `An app connected to the station wants to run ${entry.name}: ${entry.summary.replace(/\.?$/, '.')}\n\n${given}\n\nAllow it?`;
+}
+
+const argumentLines = (args: Json): string[] =>
+    Object.entries(args).flatMap(([key, value]) =>
+        (key === 'body' || key === 'query') && isObject(value) ? argumentLines(value) : [`${key}: ${valueText(value)}`],
+    );
+
+const valueText = (value: unknown): string => {
+    const text = typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
+    return text.length > SUMMARY_VALUE_CHARS ? `${text.slice(0, SUMMARY_VALUE_CHARS - 1)}…` : text;
+};
 
 interface Call {
     name: string;

@@ -7,7 +7,7 @@ settings:
 overrides:
   express@4>qs: ^6.16.0
   sockjs>uuid: ^11.1.1
-  sockjs>websocket-driver: ^0.8.0
+  sockjs>websocket-driver: ^0.8.1
   copy-webpack-plugin@11>serialize-javascript: ^7.0.5
   css-minimizer-webpack-plugin@5>serialize-javascript: ^7.0.5
   postcss-calc@9>postcss-selector-parser: ^7.1.6
@@ -11007,8 +11007,8 @@ packages:
       webpack:
         optional: true
 
-  websocket-driver@0.8.0:
-    resolution: {integrity: sha512-upjjWCo/1ZysdZ3rMvXXUDk9PmbYne+wSD1t78HAvIvjmR+avda0MsLWhtkn5PW8Ht34EXhhWF6OseWJ8nTGlg==}
+  websocket-driver@0.8.2:
+    resolution: {integrity: sha512-ibgpDbtuNYeh1AAm5iJvtGDMKMFGytmQ5wT7Ti6idUI/qbuITYxkyrHVEYNpl58VBbjvlGz3eNFKStiuZGuLNg==}
     engines: {node: '>=0.10.0'}
 
   websocket-extensions@0.2.0:
@@ -18428,7 +18428,7 @@ snapshots:
 
   faye-websocket@0.11.4:
     dependencies:
-      websocket-driver: 0.8.0
+      websocket-driver: 0.8.2
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
@@ -22102,7 +22102,7 @@ snapshots:
     dependencies:
       faye-websocket: 0.11.4
       uuid: 11.1.1
-      websocket-driver: 0.8.0
+      websocket-driver: 0.8.2
 
   solid-js@1.9.20:
     dependencies:
@@ -22988,7 +22988,7 @@ snapshots:
       '@rspack/core': 1.7.12(@swc/helpers@0.5.24)
       webpack: 5.113.0(@swc/core@1.16.22(@swc/helpers@0.5.24))(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.33))(esbuild@0.28.2)(html-minifier-terser@7.2.0)(postcss@8.5.33)
 
-  websocket-driver@0.8.0:
+  websocket-driver@0.8.2:
     dependencies:
       http-parser-js: 0.5.10
       safe-buffer: 5.2.1

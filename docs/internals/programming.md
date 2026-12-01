@@ -605,6 +605,22 @@ draw precisely, and gives a real match `STEER_LEAN` (four) times its weight thro
 Nothing ever removes a record for being outside a steer, so it can never leave the station with nothing to
 play: a lean toward a genre the library barely holds plays what it has and fills the rest as usual.
 
+**A season is the same lean, on a yearly range of days, and it loses to a steer set by hand.**
+`deadair.genre_seasons` (0150) holds any number: a name, genres, two `MM-DD` days read by the never-play
+rules' own `inSeason` (so `12-01` to `01-06` wraps the year), an optional list of schedule slots and an
+on/off switch. A steer lasts 24 hours at most, so "Christmas music in December" was somebody setting it
+every morning; a December special replaces the weekly shows instead of flavouring them, so every show
+needed a copy that drifted; and an occasion is one day of which only the FIRST match counts, so a lean on
+one vanished on any day another occasion sat above it. **`SteerInForce` (`steer.in.force.ts`) is the one
+place the three readers ask** (`CatalogSetGenerator`, `TagSetGenerator` and `ModelSetGenerator`), passing
+the broadcast they pick for: the steer in `genre_steers` if one is in force, and only then the seasons,
+added together (`seasonalGenres`, each genre once, capped at the steer's twenty), because two leans in
+force are both things the operator asked for. A steer set by hand WINS rather than adding, being the
+operator's word for this afternoon and running out by itself. A slot-limited season leans nothing for a
+caller that cannot say which show it is for, on a never-play rule's terms. It is judged at the refill on
+the station's clock, as a rule is, not when the batch airs: a refill late on a season's last night may
+lean a few records that air just after midnight.
+
 **A steer also reaches past the library, through `TagSetGenerator`** ([#207](https://github.com/robert-dean/deadair/discussions/207)).
 Without it, the only path from a steered genre to records the station does not own was a model naming acts
 from memory. While a steer is in force, it asks `SimilarityService.tracksForTags` for any of the steered genres

@@ -25,7 +25,7 @@ import { captureWrites } from '#modules/render/script.history.settings.js';
 import { STREAM_DEFAULTS, STREAM_KEYS } from '#modules/stream/stream.settings.js';
 import { advisoryPolicy, demandsClean } from './advisory.policy.js';
 import { ACT_SEPARATOR, artistKey, creditKey, sameAct } from './rotation.keys.js';
-import { BlockRulesRepository } from './block.rules.repository.js';
+import { SteerInForce } from './steer.in.force.js';
 import { FestivalBill } from './festival.bill.js';
 import { SetGenerator, type SetInputs, type TrackPick } from './set.generator.js';
 import { readPicks, setPrompt, type TastePrompt } from './set.prompt.js';
@@ -309,8 +309,8 @@ export class ModelSetGenerator extends SetGenerator {
         // What the search tool handed the model, for the runs where the model then says nothing
         // this can read. See `SearchedRecords` and {@link ModelSetGenerator.rescue}.
         private readonly searched: SearchedRecords,
-        // The genre steer, so a lean the operator set reaches the model too. See `genre.steer.ts`.
-        private readonly rules: BlockRulesRepository,
+        // The genre steer or the seasons, so a lean the operator set reaches the model too. See `genre.steer.ts`.
+        private readonly steers: SteerInForce,
         private readonly config: AppConfig,
         private readonly logger: Logger,
         // For smart shuffle: when each song last aired, read here and handed to the search through
@@ -359,7 +359,7 @@ export class ModelSetGenerator extends SetGenerator {
         await this.rememberAired();
         this.rememberEnergy(inputs.energy);
 
-        const steer = await this.rules.steer();
+        const steer = await this.steers.steer(inputs.broadcast);
         // Before the conversation, because it may ask the providers (a few, capped) and the model's
         // budget is for the model.
         const reach = await this.briefActs.reach(inputs.brief, inputs.signal);

@@ -234,6 +234,19 @@ session; an hour's token would drop every guest an hour into the party.
 `expiration` keep the session's `expiresAt`, so proving a factor twenty-nine days in leaves one day
 rather than restarting the thirty.
 
+**Enrolling a factor starts a new session, as a step-up does.** `verifyFactorRegistration` ends the
+session the request came in on and binds the new factor to a new one in the same family. Adding the
+factor to the existing session (`createOrUpdateSession`) would let a token stolen before the
+enrolment pass the MFA policy and `StrongFactorGate` as though its holder had proved it. Both this
+and the step-up call `rotateSession` with the factor as its fifth argument (6.11), so the new
+session is written with the factor already on it: a separate `updateSession` afterwards could fail
+once the old session was gone and sign the operator out mid-enrolment. The response carries the new
+session's tokens, so a client must store them in place of the old ones; the console and the desktop
+both do, and the refresh cookie follows the body's refresh token. Only that one session changes:
+the account's other sessions, on other devices, are left as they were. A session that has already
+ended answers 401 rather than being replaced by a fresh sign-in. Each rotation is one
+`session.rotated` record, which the audit sink files as a `step_up`.
+
 ## Signing out ends the session on the station
 
 **A sign-out ends the session by its refresh token, because the bearer has usually expired.** With an

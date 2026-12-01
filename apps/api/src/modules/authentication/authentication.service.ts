@@ -500,16 +500,13 @@ export class AuthenticationService {
         // When the caller is already authenticated this is an MFA step-up, not a fresh
         // login: rotate the existing session so the elevated factors bind to a brand-new
         // sessionToken and the pre-elevation token is revoked. rotateSession carries the
-        // existing factors and familyId forward; updateSession upserts the freshly verified
-        // secondary factor onto the rotated session.
+        // existing factors and familyId forward and records the freshly verified secondary
+        // factor in the same write, so no second call can fail once the old session is gone.
         const currentSessionToken = this.authorizationContext.actor.kind === 'user' ? this.authorizationContext.actor.sessionToken : null;
 
         if (currentSessionToken && mfaSatisfied) {
-            const rotated = await this.sessionService.rotateSession(currentSessionToken, claims);
             const secondary = factorList[factorList.length - 1];
-            if (secondary) {
-                await this.sessionService.updateSession(rotated.session.sessionToken, actor.actorId, undefined, undefined, secondary);
-            }
+            const rotated = await this.sessionService.rotateSession(currentSessionToken, claims, undefined, undefined, secondary);
             return {
                 result: 'token',
                 accessToken: rotated.accessToken,

@@ -352,11 +352,24 @@ export class AuthenticationRegistrationService {
 
         const factor = await handler.verifyFactorRegistration(actorId, request);
 
-        const session = await this.sessionService.createOrUpdateSession(sessionToken, actorId, { actorType }, factor);
+        // A new factor is a privilege change, so it binds to a NEW session and the one the request
+        // came in on is revoked, as a step-up's is. Adding it to the existing session instead would
+        // let a token stolen before the enrolment pass the MFA and strong-factor gates afterwards.
+        // The factor goes into the rotation's own write, so there is no second call that can fail
+        // once the old session is gone. A session that has already ended answers 401 rather than
+        // being quietly replaced by a fresh sign-in.
+        const rotated = await this.sessionService.rotateSession(sessionToken, { actorType }, undefined, undefined, factor);
 
-        const authToken = await this.sessionService.issueTokenForSession(session.sessionToken);
-
-        return await parseAndValidate(authToken, AuthenticationToken);
+        return await parseAndValidate(
+            {
+                accessToken: rotated.accessToken,
+                refreshToken: rotated.refreshToken,
+                expiresIn: rotated.expiresIn,
+                tokenType: rotated.tokenType,
+                scope: rotated.scope,
+            },
+            AuthenticationToken,
+        );
     }
 
     private async registerPasswordFactor(actorId: string, request: PasswordFactorRegistration): Promise<PasswordFactorRegistrationResponse> {

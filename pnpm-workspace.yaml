@@ -28,6 +28,9 @@ overrides:
     # (v3, v5 and v6 writing into a caller's buffer) does not touch, and which uuid 11 still exports to
     # `require`. Never in the image.
     'sockjs>uuid': ^11.1.1
+    # Same dev server. sockjs 0.3.24 pins websocket-driver ^0.7.4 but never requires it: its WebSocket
+    # transport is faye-websocket, which already runs on the fixed 0.8 line. Never in the image.
+    'sockjs>websocket-driver': ^0.8.0
     # The website's production build. Docusaurus 3.10's bundler pins these two plugins a major behind
     # the releases that take serialize-javascript 7, which is the same CommonJS function on Node 20+.
     # Never in the image.

@@ -23,7 +23,7 @@ import type {
     StationBreakRequest,
     StationOrder,
 } from './types/director.types.js';
-import type { BlockRuleInput, BlockRuleList, GenreSteerInput, GenreSteerReading } from './types/rules.types.js';
+import type { BlockRuleInput, BlockRuleList, GenreSeasonInput, GenreSeasonList, GenreSteerInput, GenreSteerReading } from './types/rules.types.js';
 import { reviveBlockRuleList, reviveGenreSteerReading } from './types/rules.types.js';
 
 export class DirectorClient {
@@ -508,6 +508,50 @@ export class DirectorClient {
     async stopSteering(): Promise<GenreSteerReading> {
         const result = await this.fetch(`/rules/steer`, { method: 'DELETE' });
         return reviveGenreSteerReading(await parseJson<GenreSteerReading>(result));
+    }
+
+    /**
+     * @name List genre seasons
+     * @description Every season on this station, oldest first, each saying whether it leans the station today
+     */
+    async listGenreSeasons(): Promise<GenreSeasonList> {
+        const result = await this.fetch(`/rules/seasons`, { method: 'GET' });
+        return await parseJson<GenreSeasonList>(result);
+    }
+
+    /**
+     * @name Add a genre season
+     * @description Adds a season. It leans the station from the next record chosen on one of its days
+     */
+    async addAGenreSeason(body: GenreSeasonInput): Promise<GenreSeasonList> {
+        const result = await this.fetch(`/rules/seasons`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return await parseJson<GenreSeasonList>(result);
+    }
+
+    /**
+     * @name Change a genre season
+     * @description Replaces a season
+     */
+    async changeAGenreSeason(id: string, body: GenreSeasonInput): Promise<GenreSeasonList> {
+        const result = await this.fetch(`/rules/seasons/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return await parseJson<GenreSeasonList>(result);
+    }
+
+    /**
+     * @name Remove a genre season
+     * @description Removes a season
+     */
+    async removeAGenreSeason(id: string): Promise<GenreSeasonList> {
+        const result = await this.fetch(`/rules/seasons/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        return await parseJson<GenreSeasonList>(result);
     }
 
     /**

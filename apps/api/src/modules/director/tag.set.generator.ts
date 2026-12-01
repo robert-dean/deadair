@@ -5,12 +5,12 @@ import { SimilarityService, TAGGED_ASK } from '#modules/similarity/similarity.se
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { settingIsOn } from '#modules/shared/setting.flags.js';
-import { BlockRulesRepository } from './block.rules.repository.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
 import { DISCOVER_DEFAULT, DISCOVER_KEY } from './pick.resolver.js';
 import { artistKey, creditKey, isArtistHeld, songKey } from './rotation.keys.js';
 import { SetGenerator, type SetInputs, type TrackPick } from './set.generator.js';
 import { TagWatch } from './tag.watch.js';
+import { SteerInForce } from './steer.in.force.js';
 
 /**
  * Records in the steered genres that the library may not hold, named by a source that knows what
@@ -74,7 +74,7 @@ export class TagSetGenerator extends SetGenerator {
 
     constructor(
         private readonly similarity: SimilarityService,
-        private readonly rules: BlockRulesRepository,
+        private readonly steers: SteerInForce,
         private readonly history: PlayHistoryRepository,
         private readonly identity: StationIdentity,
         private readonly config: AppConfig,
@@ -91,7 +91,7 @@ export class TagSetGenerator extends SetGenerator {
         const mix = readMix(this.config.get(TAG_GENERATOR_KEYS.mix, DEFAULT_TAG_MIX));
         if (mix === 0 || !this.similarity.canNameTagged()) return [];
 
-        const steer = await this.rules.steer().catch((error: unknown) => {
+        const steer = await this.steers.steer(inputs.broadcast).catch((error: unknown) => {
             this.logger.debug(`director: could not read the genre steer, so nothing is found by tag (${errorText(error)})`);
             return undefined;
         });

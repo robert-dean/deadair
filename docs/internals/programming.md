@@ -605,16 +605,32 @@ draw precisely, and gives a real match `STEER_LEAN` (four) times its weight thro
 Nothing ever removes a record for being outside a steer, so it can never leave the station with nothing to
 play: a lean toward a genre the library barely holds plays what it has and fills the rest as usual.
 
+**A season is the same lean, on a yearly range of days, and it loses to a steer set by hand.**
+`deadair.genre_seasons` (0150) holds any number: a name, genres, two `MM-DD` days read by the never-play
+rules' own `inSeason` (so `12-01` to `01-06` wraps the year), an optional list of schedule slots and an
+on/off switch. A steer lasts 24 hours at most, so "Christmas music in December" was somebody setting it
+every morning; a December special replaces the weekly shows instead of flavouring them, so every show
+needed a copy that drifted; and an occasion is one day of which only the FIRST match counts, so a lean on
+one vanished on any day another occasion sat above it. **`SteerInForce` (`steer.in.force.ts`) is the one
+place the three readers ask** (`CatalogSetGenerator`, `TagSetGenerator` and `ModelSetGenerator`), passing
+the broadcast they pick for: the steer in `genre_steers` if one is in force, and only then the seasons,
+added together (`seasonalGenres`, each genre once, capped at the steer's twenty), because two leans in
+force are both things the operator asked for. A steer set by hand WINS rather than adding, being the
+operator's word for this afternoon and running out by itself. A slot-limited season leans nothing for a
+caller that cannot say which show it is for, on a never-play rule's terms. It is judged at the refill on
+the station's clock, as a rule is, not when the batch airs: a refill late on a season's last night may
+lean a few records that air just after midnight.
+
 **A steer also reaches past the library, through `TagSetGenerator`** ([#207](https://github.com/robert-dean/deadair/discussions/207)).
 Without it, the only path from a steered genre to records the station does not own was a model naming acts
-from memory. While a steer is in force, it asks `SimilarityService.tracksForTags` for any of the steered genres
+from memory. While a lean is in force (the steer, or else the seasons in force, both through `SteerInForce`), it asks `SimilarityService.tracksForTags` for any of the steered genres
 and takes `rotation.tagMix` of the refill (a quarter by default, inert without a steer), each artist once and
 none the batch is avoiding or the cooldown holds. It sits between the chart and the similarity binding: below
 a published chart, above an inference from what happened to air. The picks are names, so `PickResolver`
-judges and looks up every one. It reads the steer and never the brief, so it declares `ignoresBrief`, and a
+judges and looks up every one. It reads the lean and never the brief, so it declares `ignoresBrief`, and a
 binding brief leaves it out. **A genre nobody tags is said, not swallowed**: when a source answers that nothing carries
 the steered genres (`SimilarityService.askTagged` tells that from a source that failed), `TagWatch` writes one
-`rotation.steerUntagged` warning to the activity feed per steer, cleared once the genres find records, so a
+`rotation.steerUntagged` warning to the activity feed per set of genres (`TagWatch` keys on the genres, so a season's lean is reported the same way), cleared once the genres find records, so a
 misspelled genre reads as a spelling to fix rather than as a station quietly doing half of what it was asked.
 
 **The steer's sibling for what is SAID is the talk direction**, and it touches no pick: a line the presenters

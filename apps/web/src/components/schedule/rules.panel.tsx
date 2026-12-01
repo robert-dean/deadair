@@ -9,20 +9,25 @@ import {
     SegmentedControl,
     Select,
     Stack,
+    Switch,
     TagsInput,
     Text,
     TextInput,
     Textarea,
 } from '@mantine/core';
-import type { BlockRule, ScheduleSlot } from '@deadair/sdk';
+import type { BlockRule, GenreSeason, ScheduleSlot } from '@deadair/sdk';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import {
+    useAddGenreSeason,
     useAddNeverPlayRule,
+    useChangeGenreSeason,
     useDirectThePresenters,
+    useGenreSeasons,
     useGenreSteer,
     useNeverPlayRules,
+    useRemoveGenreSeason,
     useRemoveNeverPlayRule,
     useStopDirecting,
     useStopSteering,
@@ -52,7 +57,7 @@ const isRuleMode = (value: string): value is RuleMode => (RULE_MODES as readonly
  * The ways an operator shapes the station beyond the rotation's own rules, for a while.
  *
  * A LEAN (the genre steer) makes some genres come up more often for a few hours and never stops the
- * station playing anything else. Its sibling, the talk DIRECTION, is a lean for what the presenters
+ * station playing anything else, and a SEASON is the same lean on a range of days every year. Its sibling, the talk DIRECTION, is a lean for what the presenters
  * say rather than what plays. A RULE (never play) is absolute, like a dislike, for as long as it
  * holds. They share a tab because an operator reaching for one is usually deciding between them,
  * and they are drawn as separate cards because they are not the same instruction.
@@ -61,6 +66,7 @@ export function RulesPanel() {
     return (
         <Stack gap="lg">
             <SteerCard />
+            <SeasonsCard />
             <DirectionCard />
             <NeverPlayCard />
         </Stack>
@@ -130,6 +136,184 @@ function SteerCard() {
             </Stack>
         </Card>
     );
+}
+
+/**
+ * Seasons: the lean on a range of days every year, such as Christmas music in December.
+ *
+ * Switched off rather than removed when its days are over is the expected use, so the switch sits on
+ * each row; a season is changed by removing it and adding it again, as a never-play rule is.
+ */
+function SeasonsCard() {
+    const { t } = useTranslation('schedule');
+    const seasons = useGenreSeasons();
+    const add = useAddGenreSeason();
+    const change = useChangeGenreSeason();
+    const remove = useRemoveGenreSeason();
+    const [name, setName] = useState('');
+    const [genres, setGenres] = useState<string[]>([]);
+    const [seasonFrom, setSeasonFrom] = useState('');
+    const [seasonTo, setSeasonTo] = useState('');
+    const [slotIds, setSlotIds] = useState<string[]>([]);
+    const schedule = useSchedule();
+    const slots = schedule.data?.slots ?? [];
+
+    const failure = add.isError
+        ? apiErrorMessage(add.error, t('rules.seasons.writeFailed'))
+        : change.isError
+          ? apiErrorMessage(change.error, t('rules.seasons.writeFailed'))
+          : remove.isError
+            ? apiErrorMessage(remove.error, t('rules.seasons.writeFailed'))
+            : undefined;
+
+    const submit = () => {
+        add.mutate(
+            {
+                name: name.trim(),
+                genres,
+                seasonFrom: seasonFrom.trim(),
+                seasonTo: seasonTo.trim(),
+                ...(slotIds.length === 0 ? {} : { slotIds }),
+                enabled: true,
+            },
+            {
+                onSuccess: () => {
+                    setName('');
+                    setGenres([]);
+                    setSeasonFrom('');
+                    setSeasonTo('');
+                    setSlotIds([]);
+                },
+            },
+        );
+    };
+
+    const toggle = (season: GenreSeason, enabled: boolean) =>
+        change.mutate({
+            id: season.id,
+            season: {
+                name: season.name,
+                genres: season.genres,
+                seasonFrom: season.seasonFrom,
+                seasonTo: season.seasonTo,
+                ...(season.slotIds === undefined ? {} : { slotIds: season.slotIds }),
+                enabled,
+            },
+        });
+
+    return (
+        <Card padding="lg">
+            <Stack gap="sm">
+                <Eyebrow>{t('rules.seasons.title')}</Eyebrow>
+                <Text size="sm" c="dimmed">
+                    {t('rules.seasons.description')}
+                </Text>
+                {seasons.isError ? <ErrorAlert title={t('rules.seasons.readFailed')} error={seasons.error} /> : undefined}
+                {failure ? <ErrorAlert title={t('rules.seasons.writeFailed')}>{failure}</ErrorAlert> : undefined}
+
+                {seasons.data !== undefined && seasons.data.seasons.length === 0 ? <EmptyState>{t('rules.seasons.empty')}</EmptyState> : undefined}
+                {(seasons.data?.seasons ?? []).map(season => {
+                    const enabled = season.enabled !== false;
+                    return (
+                        <Group key={season.id} justify="space-between" wrap="nowrap">
+                            <Stack gap={2}>
+                                <Group gap="xs">
+                                    <Text size="sm" fw={500}>
+                                        {season.name}
+                                    </Text>
+                                    <Badge size="sm" variant="light" color={!enabled ? 'gray' : season.inForce ? 'blue' : 'gray'}>
+                                        {!enabled ? t('rules.seasons.off') : season.inForce ? t('rules.seasons.inForce') : t('rules.seasons.notNow')}
+                                    </Badge>
+                                </Group>
+                                <Text size="xs" c="dimmed">
+                                    {seasonScopeOf(season, slots, t)}
+                                </Text>
+                            </Stack>
+                            <Group gap="sm" wrap="nowrap">
+                                <Switch
+                                    aria-label={t('rules.seasons.switchLabel', { name: season.name })}
+                                    checked={enabled}
+                                    disabled={change.isPending}
+                                    onChange={event => toggle(season, event.currentTarget.checked)}
+                                />
+                                <Button size="xs" variant="default" disabled={remove.isPending} onClick={() => remove.mutate(season.id)}>
+                                    {t('rules.seasons.remove')}
+                                </Button>
+                            </Group>
+                        </Group>
+                    );
+                })}
+
+                <Stack gap="xs" pt="sm" style={{ borderTop: '1px solid var(--da-border)' }}>
+                    <Group align="flex-end" gap="sm" wrap="wrap">
+                        <TextInput
+                            label={t('rules.seasons.nameLabel')}
+                            placeholder={t('rules.seasons.namePlaceholder')}
+                            value={name}
+                            onChange={event => setName(event.currentTarget.value)}
+                            maxLength={80}
+                            w={180}
+                        />
+                        <TagsInput
+                            label={t('rules.seasons.genresLabel')}
+                            placeholder={t('rules.seasons.genresPlaceholder')}
+                            value={genres}
+                            onChange={setGenres}
+                            maxTags={20}
+                            style={{ flex: 1, minWidth: 240 }}
+                        />
+                    </Group>
+                    <Group align="flex-end" gap="sm" wrap="wrap">
+                        <TextInput
+                            label={t('rules.seasons.from')}
+                            placeholder="12-01"
+                            value={seasonFrom}
+                            onChange={event => setSeasonFrom(event.currentTarget.value)}
+                            w={140}
+                        />
+                        <TextInput
+                            label={t('rules.seasons.to')}
+                            placeholder="12-26"
+                            value={seasonTo}
+                            onChange={event => setSeasonTo(event.currentTarget.value)}
+                            w={140}
+                        />
+                        <MultiSelect
+                            label={t('rules.seasons.slotsLabel')}
+                            placeholder={slotIds.length === 0 ? t('rules.seasons.slotsPlaceholder') : undefined}
+                            data={slots.map(slot => ({ value: slot.id, label: slot.label }))}
+                            value={slotIds}
+                            onChange={setSlotIds}
+                            nothingFoundMessage={t('rules.never.slotsNone')}
+                            searchable
+                            clearable
+                            style={{ flex: 1, minWidth: 200 }}
+                        />
+                        <Button
+                            disabled={name.trim() === '' || genres.length === 0 || seasonFrom.trim() === '' || seasonTo.trim() === ''}
+                            loading={add.isPending}
+                            onClick={submit}
+                        >
+                            {t('rules.seasons.add')}
+                        </Button>
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                        {t('rules.seasons.hint')}
+                    </Text>
+                </Stack>
+            </Stack>
+        </Card>
+    );
+}
+
+/** A season's genres, its days and the shows it leans, in a line. A deleted block is shown by its id, as a rule's is. */
+function seasonScopeOf(season: GenreSeason, slots: readonly ScheduleSlot[], t: TFunction<'schedule'>): string {
+    const parts = [season.genres.join(', '), t('rules.never.scope.season', { from: season.seasonFrom, to: season.seasonTo })];
+    if (season.slotIds !== undefined && season.slotIds.length > 0) {
+        const names = season.slotIds.map(id => slots.find(slot => slot.id === id)?.label ?? id);
+        parts.push(t('rules.never.scope.slots', { slots: names.join(', ') }));
+    }
+    return parts.join(' · ');
 }
 
 /** The talk direction: a line the presenters lean on for a few hours, and when it ends. */

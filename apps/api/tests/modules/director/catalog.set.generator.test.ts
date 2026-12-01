@@ -28,7 +28,8 @@ import type { BlockRulesRepository } from '../../../src/modules/director/block.r
 import type { LyricLabelsRepository } from '../../../src/modules/lyrics/lyric.labels.repository.js';
 import type { MoodDistribution } from '../../../src/modules/lyrics/lyric.moods.js';
 import { MOOD_AVOID, MOOD_BOOST } from '../../../src/modules/director/mood.lean.js';
-import { NeverPlay } from '../../../src/modules/director/never.play.js';
+import { NeverPlay, type PickBroadcast } from '../../../src/modules/director/never.play.js';
+import type { SteerInForce } from '../../../src/modules/director/steer.in.force.js';
 import type { BlockRule } from '../../../src/modules/director/block.rules.js';
 import { sampleSize, type SampleExclusions } from '../../../src/modules/director/candidates.repository.js';
 
@@ -110,12 +111,15 @@ function build(options: Options = {}) {
         }),
     } as unknown as CandidatesRepository;
     const rules = {
-        steer: vi.fn(async () => (options.steer === undefined ? undefined : { genres: options.steer.genres, endsAt: '2099-01-01T00:00:00.000Z' })),
         list: vi.fn(async () => {
             if (options.neverPlayFails) throw new Error('the rules table is gone');
             return options.neverPlay ?? [];
         }),
     } as unknown as BlockRulesRepository;
+    // The lean in force, whether a steer or a season: `SteerInForce` decides which, and is tested on its own.
+    const steers = {
+        steer: vi.fn(async (_broadcast?: PickBroadcast) => (options.steer === undefined ? undefined : { genres: options.steer.genres })),
+    };
 
     const history = {
         songKeysSince: vi.fn(async (days: number) => (days > 0 ? (options.songKeys ?? new Set()) : new Set())),
@@ -153,7 +157,7 @@ function build(options: Options = {}) {
     return {
         generator: new CatalogSetGenerator(
             candidates,
-            rules,
+            steers as unknown as SteerInForce,
             history,
             new StationIdentity(),
             config,
@@ -167,6 +171,7 @@ function build(options: Options = {}) {
         skips,
         labels,
         analysis,
+        steers,
         candidates,
         history,
         watch,
@@ -706,6 +711,19 @@ describe('CatalogSetGenerator under smart shuffle', () => {
 
             expect(steeredDrawn).toBeGreaterThan(otherDrawn * 2);
             expect(otherDrawn).toBeGreaterThan(0);
+        });
+
+        it('asks for the lean of the show it is drawing for, so a season limited to a show can hold', async () => {
+            const { generator, steers } = build({ sample: [candidate('One', 'A')] });
+
+            await generator.generate({
+                count: 1,
+                rules: DEFAULT_RULES,
+                avoidSongKeys: new Set(),
+                broadcast: { mode: 'rotation', slotId: 'breakfast' },
+            } as never);
+
+            expect(steers.steer).toHaveBeenCalledWith({ mode: 'rotation', slotId: 'breakfast' });
         });
 
         it('draws no extra sample and reads no tags when nothing is steering', async () => {

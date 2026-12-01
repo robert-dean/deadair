@@ -30,10 +30,10 @@ import { resolveSkipLean, skipDaysFor } from './skip.lean.js';
 import { TrackSkipsRepository } from './track.skips.repository.js';
 import { historyDaysForLeans, isDeepCut, mayBeDeepCut, quietMinutesFor, resolveArtistReturn, resolveDeepCuts } from './rediscover.js';
 import { trackLengthBounds } from './track.length.js';
-import { BlockRulesRepository } from './block.rules.repository.js';
 import { STEER_LEAN, steered } from './genre.steer.js';
 import { readsTags, type CompiledRule } from './block.rules.js';
 import { NeverPlay } from './never.play.js';
+import { SteerInForce } from './steer.in.force.js';
 import type { TrackLengthBounds } from './track.length.js';
 
 /**
@@ -89,8 +89,8 @@ export class CatalogSetGenerator extends SetGenerator {
 
     constructor(
         private readonly candidates: CandidatesRepository,
-        // The genre steer, read per refill so one an operator just set leans the next batch.
-        private readonly rules: BlockRulesRepository,
+        // The genre steer or the seasons, read per refill so a lean an operator just set leans the next batch.
+        private readonly steers: SteerInForce,
         private readonly history: PlayHistoryRepository,
         private readonly identity: StationIdentity,
         private readonly config: AppConfig,
@@ -193,7 +193,7 @@ export class CatalogSetGenerator extends SetGenerator {
         // none of the guarantee that keeps it the floor. The brief beside it stays unread.
         const era = inputs.era;
         const bounds = trackLengthBounds(this.config);
-        const [steer, refusing] = await Promise.all([this.rules.steer(), this.refusing(inputs)]);
+        const [steer, refusing] = await Promise.all([this.steers.steer(inputs.broadcast), this.refusing(inputs)]);
         const [ordinary, leaning] = await Promise.all([
             this.drawPlayable(count, policy, refusing, era, bounds),
             // A second, smaller draw from the steered genres, so a lean toward something the library

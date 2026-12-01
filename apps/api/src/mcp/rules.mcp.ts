@@ -7,7 +7,14 @@ import { requireMcpPolicy, type McpToolHandler, type McpToolHandlerMap, type Mcp
 import { PolicyService } from '@maroonedsoftware/policies';
 import { parseAndValidate } from '@maroonedsoftware/zod';
 import { BlockRulesService } from '#src/modules/director/block.rules.service.js';
-import { BlockRuleInput, BlockRuleList, GenreSteerInput, GenreSteerReading } from '../modules/director/types/rules.types.js';
+import {
+    BlockRuleInput,
+    BlockRuleList,
+    GenreSeasonInput,
+    GenreSeasonList,
+    GenreSteerInput,
+    GenreSteerReading,
+} from '../modules/director/types/rules.types.js';
 
 /** The request's scoped container, which a tool resolving per call reads its service and policies from. */
 function requireMcpContainer(context: McpToolContext): Container {
@@ -22,6 +29,10 @@ const AddANeverPlayRuleArgs = z.object({ body: BlockRuleInput });
 const ReadTheGenreSteerArgs = z.object({});
 const SteerTowardGenresArgs = z.object({ body: GenreSteerInput });
 const StopSteeringArgs = z.object({});
+const ListGenreSeasonsArgs = z.object({});
+const AddAGenreSeasonArgs = z.object({ body: GenreSeasonInput });
+const ChangeAGenreSeasonArgs = z.object({ id: z.uuid(), body: GenreSeasonInput });
+const RemoveAGenreSeasonArgs = z.object({ id: z.uuid() });
 const ChangeANeverPlayRuleArgs = z.object({ id: z.uuid(), body: BlockRuleInput });
 const RemoveANeverPlayRuleArgs = z.object({ id: z.uuid() });
 
@@ -138,6 +149,97 @@ export class StopSteeringMcpTool implements McpToolHandler {
 }
 
 /**
+ * from [rules.ck](../../data/contracts/director/rules.ck) `GET /rules/seasons`
+ */
+@Injectable()
+export class ListGenreSeasonsMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'list_genre_seasons',
+        description: 'Every season on this station, oldest first, each saying whether it leans the station today',
+        inputSchema: z.toJSONSchema(ListGenreSeasonsArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(GenreSeasonList, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.view' }, 'contractkit/area': 'director' },
+    };
+
+    async handle(_args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.view' });
+        const result = await container.get(BlockRulesService).listSeasons();
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
+ * from [rules.ck](../../data/contracts/director/rules.ck) `POST /rules/seasons`
+ */
+@Injectable()
+export class AddAGenreSeasonMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'add_a_genre_season',
+        description: 'Adds a season. It leans the station from the next record chosen on one of its days',
+        inputSchema: z.toJSONSchema(AddAGenreSeasonArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(GenreSeasonList, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'director' },
+    };
+
+    async handle(args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const { body } = await parseAndValidate(args, AddAGenreSeasonArgs);
+        const result = await container.get(BlockRulesService).addSeason(body);
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
+ * from [rules.ck](../../data/contracts/director/rules.ck) `PUT /rules/seasons/{id}`
+ */
+@Injectable()
+export class ChangeAGenreSeasonMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'change_a_genre_season',
+        description: 'Replaces a season',
+        inputSchema: z.toJSONSchema(ChangeAGenreSeasonArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(GenreSeasonList, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'director' },
+    };
+
+    async handle(args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const { id, body } = await parseAndValidate(args, ChangeAGenreSeasonArgs);
+        const result = await container.get(BlockRulesService).changeSeason(id, body);
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
+ * from [rules.ck](../../data/contracts/director/rules.ck) `DELETE /rules/seasons/{id}`
+ */
+@Injectable()
+export class RemoveAGenreSeasonMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'remove_a_genre_season',
+        description: 'Removes a season',
+        inputSchema: z.toJSONSchema(RemoveAGenreSeasonArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(GenreSeasonList, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'director' },
+    };
+
+    async handle(args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const { id } = await parseAndValidate(args, RemoveAGenreSeasonArgs);
+        const result = await container.get(BlockRulesService).removeSeason(id);
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
  * from [rules.ck](../../data/contracts/director/rules.ck) `PUT /rules/{id}`
  */
 @Injectable()
@@ -190,6 +292,10 @@ export function registerRulesMcpCatalog(map: McpToolHandlerMap, container: Conta
     map.set('read_the_genre_steer', container.get(ReadTheGenreSteerMcpTool));
     map.set('steer_toward_genres', container.get(SteerTowardGenresMcpTool));
     map.set('stop_steering', container.get(StopSteeringMcpTool));
+    map.set('list_genre_seasons', container.get(ListGenreSeasonsMcpTool));
+    map.set('add_a_genre_season', container.get(AddAGenreSeasonMcpTool));
+    map.set('change_a_genre_season', container.get(ChangeAGenreSeasonMcpTool));
+    map.set('remove_a_genre_season', container.get(RemoveAGenreSeasonMcpTool));
     map.set('change_a_never_play_rule', container.get(ChangeANeverPlayRuleMcpTool));
     map.set('remove_a_never_play_rule', container.get(RemoveANeverPlayRuleMcpTool));
 }
@@ -201,6 +307,10 @@ export function registerRulesMcpToolClasses(registry: Registry): void {
     registry.register(ReadTheGenreSteerMcpTool).useClass(ReadTheGenreSteerMcpTool).asSingleton();
     registry.register(SteerTowardGenresMcpTool).useClass(SteerTowardGenresMcpTool).asSingleton();
     registry.register(StopSteeringMcpTool).useClass(StopSteeringMcpTool).asSingleton();
+    registry.register(ListGenreSeasonsMcpTool).useClass(ListGenreSeasonsMcpTool).asSingleton();
+    registry.register(AddAGenreSeasonMcpTool).useClass(AddAGenreSeasonMcpTool).asSingleton();
+    registry.register(ChangeAGenreSeasonMcpTool).useClass(ChangeAGenreSeasonMcpTool).asSingleton();
+    registry.register(RemoveAGenreSeasonMcpTool).useClass(RemoveAGenreSeasonMcpTool).asSingleton();
     registry.register(ChangeANeverPlayRuleMcpTool).useClass(ChangeANeverPlayRuleMcpTool).asSingleton();
     registry.register(RemoveANeverPlayRuleMcpTool).useClass(RemoveANeverPlayRuleMcpTool).asSingleton();
 }

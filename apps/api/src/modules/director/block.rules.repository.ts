@@ -4,10 +4,14 @@ import { DateTime } from 'luxon';
 import { DataRepository, type DB } from '#modules/data/data.repository.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import type { BlockRule } from './block.rules.js';
+import type { GenreSeason } from './genre.steer.js';
 import type { StationMode } from './types/director.types.js';
 
 /** A rule as an operator writes one: everything but the id. */
 export type BlockRuleDraft = Omit<BlockRule, 'id'>;
+
+/** A season as an operator writes one: everything but the id. */
+export type GenreSeasonDraft = Omit<GenreSeason, 'id'>;
 
 /** A lean in force: which genres, and until when. */
 export interface GenreSteerRow {
@@ -19,7 +23,7 @@ export interface GenreSteerRow {
 const MODES: readonly StationMode[] = ['rotation', 'setlist', 'feature'];
 
 /**
- * The station's never-play rules and its one lean, as rows.
+ * The station's never-play rules, its one lean and its seasons, as rows.
  *
  * Station-scoped like every other station-owned table. Answers the JSON-safe shapes `block.rules.ts`
  * judges with, so the director can read them on a commit pass without knowing a column.
@@ -107,6 +111,79 @@ export class BlockRulesRepository extends DataRepository {
     async clearSteer(): Promise<void> {
         await this.db.deleteFrom('deadair.genreSteers').where('stationKey', '=', this.station.stationKey).execute();
     }
+
+    /** Every season, in the order they were written. Switched-off ones included: the console shows them, the lean skips them. */
+    async seasons(): Promise<GenreSeason[]> {
+        const rows = await this.db
+            .selectFrom('deadair.genreSeasons')
+            .select(['id', 'name', 'genres', 'seasonFrom', 'seasonTo', 'slotIds', 'enabled'])
+            .where('stationKey', '=', this.station.stationKey)
+            .orderBy('createdAt', 'asc')
+            .orderBy('id', 'asc')
+            .execute();
+
+        return rows.map(toSeason);
+    }
+
+    async addSeason(draft: GenreSeasonDraft): Promise<GenreSeason> {
+        const row = await this.db
+            .insertInto('deadair.genreSeasons')
+            .values({ stationKey: this.station.stationKey, ...seasonColumnsOf(draft) })
+            .returning(['id', 'name', 'genres', 'seasonFrom', 'seasonTo', 'slotIds', 'enabled'])
+            .executeTakeFirstOrThrow();
+
+        return toSeason(row);
+    }
+
+    /** `undefined` for a season this station does not have. */
+    async changeSeason(id: string, draft: GenreSeasonDraft): Promise<GenreSeason | undefined> {
+        const row = await this.db
+            .updateTable('deadair.genreSeasons')
+            .set(seasonColumnsOf(draft))
+            .where('id', '=', id)
+            .where('stationKey', '=', this.station.stationKey)
+            .returning(['id', 'name', 'genres', 'seasonFrom', 'seasonTo', 'slotIds', 'enabled'])
+            .executeTakeFirst();
+
+        return row === undefined ? undefined : toSeason(row);
+    }
+
+    /** Whether there was one to remove. */
+    async removeSeason(id: string): Promise<boolean> {
+        const result = await this.db
+            .deleteFrom('deadair.genreSeasons')
+            .where('id', '=', id)
+            .where('stationKey', '=', this.station.stationKey)
+            .executeTakeFirst();
+
+        return (result.numDeletedRows ?? 0n) > 0n;
+    }
+}
+
+type SeasonRow = { id: string; name: string; genres: string[]; seasonFrom: string; seasonTo: string; slotIds: string[]; enabled: boolean };
+
+/** A season row, dropping an empty slot list rather than passing it through, as a rule's is. */
+function toSeason(row: SeasonRow): GenreSeason {
+    return {
+        id: row.id,
+        name: row.name,
+        genres: row.genres,
+        seasonFrom: row.seasonFrom,
+        seasonTo: row.seasonTo,
+        ...((row.slotIds ?? []).length === 0 ? {} : { slotIds: row.slotIds }),
+        enabled: row.enabled,
+    };
+}
+
+function seasonColumnsOf(draft: GenreSeasonDraft) {
+    return {
+        name: draft.name.trim(),
+        genres: [...draft.genres],
+        seasonFrom: draft.seasonFrom,
+        seasonTo: draft.seasonTo,
+        slotIds: [...(draft.slotIds ?? [])],
+        enabled: draft.enabled,
+    };
 }
 
 type RuleRow = {

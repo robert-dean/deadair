@@ -10,7 +10,7 @@ import type { ArtistTrack } from '@deadair/plugin-sdk';
 
 import { DEFAULT_TAG_MIX, TAG_GENERATOR_KEYS, TagSetGenerator, choose } from '../../../src/modules/director/tag.set.generator.js';
 import type { SimilarityService } from '../../../src/modules/similarity/similarity.service.js';
-import type { BlockRulesRepository } from '../../../src/modules/director/block.rules.repository.js';
+import type { SteerInForce } from '../../../src/modules/director/steer.in.force.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
 import { DEFAULT_RULES } from '../../../src/modules/director/rotation.rules.js';
 import { songKey } from '../../../src/modules/director/rotation.keys.js';
@@ -39,9 +39,10 @@ interface Build {
 function build({ settings = {}, steer = { genres: ['synthwave'] }, tagged = [], canNameTagged = true, cooled = [], answered = true }: Build = {}) {
     const tracksForTags = vi.fn(async () => ({ tracks: tagged, answered }));
     const similarity = { canNameTagged: () => canNameTagged, askTagged: tracksForTags } as unknown as SimilarityService;
-    const rules = {
-        steer: vi.fn(async () => (steer.genres.length === 0 ? undefined : { ...steer, endsAt: '2026-11-07T00:00:00.000Z' })),
-    } as unknown as BlockRulesRepository;
+    // The lean in force, whether a steer or a season: `SteerInForce` decides which, and is tested on its own.
+    const steers = {
+        steer: vi.fn(async () => (steer.genres.length === 0 ? undefined : { genres: steer.genres })),
+    } as unknown as SteerInForce;
     const history = { artistKeysSince: vi.fn(async () => new Set(cooled)) } as unknown as PlayHistoryRepository;
     // Strings, as every layer of AppConfig holds.
     const config = { get: (key: string, fallback?: unknown) => (key in settings ? settings[key] : fallback) } as unknown as AppConfig;
@@ -49,7 +50,7 @@ function build({ settings = {}, steer = { genres: ['synthwave'] }, tagged = [], 
     const watch = { nothingTagged: vi.fn(), found: vi.fn() };
     const generator = new TagSetGenerator(
         similarity,
-        rules,
+        steers,
         history,
         new StationIdentity(),
         config,

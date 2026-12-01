@@ -2423,6 +2423,82 @@ paths:
                         'application/json':
                             schema:
                                 '$ref': '#/components/schemas/GenreSteerReading'
+    '/rules/seasons':
+        get:
+            operationId: listSeasons
+            summary: 'List genre seasons'
+            description: 'Every season on this station, oldest first, each saying whether it leans the station today'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/GenreSeasonList'
+        post:
+            operationId: addSeason
+            summary: 'Add a genre season'
+            description: 'Adds a season. It leans the station from the next record chosen on one of its days'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/GenreSeason'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/GenreSeasonList'
+    '/rules/seasons/{id}':
+        put:
+            operationId: changeSeason
+            summary: 'Change a genre season'
+            description: 'Replaces a season'
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/GenreSeason'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/GenreSeasonList'
+                '404':
+                    description: 'Not found'
+        delete:
+            operationId: removeSeason
+            summary: 'Remove a genre season'
+            description: 'Removes a season'
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/GenreSeasonList'
+                '404':
+                    description: 'Not found'
     '/rules/{id}':
         put:
             operationId: change
@@ -11798,6 +11874,63 @@ components:
                     description: 'How long it lasts, from now'
             required: [genres, hours]
             description: 'Lean the station toward some genres for a number of hours'
+        GenreSeason:
+            type: object
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    readOnly: true
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 80
+                    description: 'What you call it ("Christmas"). Only the console shows it'
+                genres:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                    minItems: 1
+                    maxItems: 20
+                    description: 'What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred'
+                seasonFrom:
+                    type: string
+                    minLength: 5
+                    maxLength: 5
+                    description: 'First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end'
+                seasonTo:
+                    type: string
+                    minLength: 5
+                    maxLength: 5
+                    description: 'Last day it leans the station, as `MM-DD`'
+                slotIds:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                    description: 'Only during these schedule blocks. Absent or empty means every show'
+                enabled:
+                    type: boolean
+                    default: true
+                    description: 'Off keeps it for next year without it leaning anything'
+                inForce:
+                    type: boolean
+                    readOnly: true
+                    description: "Whether it leans the station today, on the station's clock, for what is on air"
+            required: [id, name, genres, seasonFrom, seasonTo, enabled, inForce]
+            description: "A season: a lean toward some genres that comes round by itself every year, on a range of days, such\nas Christmas music from the first of December. It weights the station's choice exactly as a steer\ndoes and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in\nforce at once add their genres together"
+        GenreSeasonList:
+            type: object
+            properties:
+                seasons:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/GenreSeason'
+            required: [seasons]
+            description: 'Every season on the station, oldest first'
         EventDestination:
             type: object
             properties:

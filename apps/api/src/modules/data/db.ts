@@ -442,6 +442,19 @@ export interface DeadairFestivals {
   url: string | null;
 }
 
+export interface DeadairGenreSeasons {
+  createdAt: Generated<DateTime>;
+  enabled: Generated<boolean>;
+  genres: string[];
+  id: Generated<string>;
+  name: string;
+  seasonFrom: string;
+  seasonTo: string;
+  slotIds: Generated<string[]>;
+  stationKey: Generated<string>;
+  updatedAt: Generated<DateTime>;
+}
+
 export interface DeadairGenreSteers {
   createdAt: Generated<DateTime>;
   endsAt: DateTime;
@@ -1538,6 +1551,7 @@ export interface DB {
   "deadair.facts": DeadairFacts;
   "deadair.festivalActs": DeadairFestivalActs;
   "deadair.festivals": DeadairFestivals;
+  "deadair.genreSeasons": DeadairGenreSeasons;
   "deadair.genreSteers": DeadairGenreSteers;
   "deadair.hiddenPlaylists": DeadairHiddenPlaylists;
   "deadair.invitations": DeadairInvitations;

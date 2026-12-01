@@ -43,3 +43,23 @@ contract GenreSteerInput: {
     genres: array(string(min=1, max=100), min=1, max=20)
     hours: int(min=1, max=24) # How long it lasts, from now
 }
+
+# A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+# as Christmas music from the first of December. It weights the station's choice exactly as a steer
+# does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+# force at once add their genres together
+contract GenreSeason: {
+    id: readonly uuid
+    name: string(min=1, max=80) # What you call it ("Christmas"). Only the console shows it
+    genres: array(string(min=1, max=100), min=1, max=20) # What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred
+    seasonFrom: string(min=5, max=5) # First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end
+    seasonTo: string(min=5, max=5) # Last day it leans the station, as `MM-DD`
+    slotIds?: array(string(min=1, max=100)) # Only during these schedule blocks. Absent or empty means every show
+    enabled: boolean = true # Off keeps it for next year without it leaning anything
+    inForce: readonly boolean # Whether it leans the station today, on the station's clock, for what is on air
+}
+
+# Every season on the station, oldest first
+contract GenreSeasonList: {
+    seasons: array(GenreSeason)
+}

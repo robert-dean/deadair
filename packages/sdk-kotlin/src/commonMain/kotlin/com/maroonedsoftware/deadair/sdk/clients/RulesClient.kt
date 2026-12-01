@@ -5,6 +5,8 @@ package com.maroonedsoftware.deadair.sdk.clients
 
 import com.maroonedsoftware.deadair.sdk.models.BlockRuleInput
 import com.maroonedsoftware.deadair.sdk.models.BlockRuleList
+import com.maroonedsoftware.deadair.sdk.models.GenreSeasonInput
+import com.maroonedsoftware.deadair.sdk.models.GenreSeasonList
 import com.maroonedsoftware.deadair.sdk.models.GenreSteerInput
 import com.maroonedsoftware.deadair.sdk.models.GenreSteerReading
 import com.maroonedsoftware.deadair.sdk.runtime.SdkHttp
@@ -67,6 +69,54 @@ class RulesClient(private val http: SdkHttp) {
     suspend fun stopSteering(): GenreSteerReading {
         val response = http.execute(HttpMethod.Delete) {
             path("rules", "steer")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * List genre seasons
+     * Every season on this station, oldest first, each saying whether it leans the station today
+     */
+    suspend fun listGenreSeasons(): GenreSeasonList {
+        val response = http.execute(HttpMethod.Get) {
+            path("rules", "seasons")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Add a genre season
+     * Adds a season. It leans the station from the next record chosen on one of its days
+     */
+    suspend fun addAGenreSeason(body: GenreSeasonInput): GenreSeasonList {
+        val response = http.execute(HttpMethod.Post) {
+            path("rules", "seasons")
+            jsonBody(body, "application/json")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Change a genre season
+     * Replaces a season
+     * @throws SdkError on 404
+     */
+    suspend fun changeAGenreSeason(id: Uuid, body: GenreSeasonInput): GenreSeasonList {
+        val response = http.execute(HttpMethod.Put) {
+            path("rules", "seasons", segment(id))
+            jsonBody(body, "application/json")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Remove a genre season
+     * Removes a season
+     * @throws SdkError on 404
+     */
+    suspend fun removeAGenreSeason(id: Uuid): GenreSeasonList {
+        val response = http.execute(HttpMethod.Delete) {
+            path("rules", "seasons", segment(id))
         }
         return http.decodeJson(response)
     }

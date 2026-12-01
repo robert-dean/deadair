@@ -3,15 +3,26 @@ import { AppConfig } from '@maroonedsoftware/appconfig';
 import { httpError } from '@maroonedsoftware/errors';
 import { DateTime } from 'luxon';
 import { RULE_VERSIONS, ruleActive, type BlockRule as Rule, type RuleContext } from './block.rules.js';
-import { BlockRulesRepository, type BlockRuleDraft, type GenreSteerRow } from './block.rules.repository.js';
+import { BlockRulesRepository, type BlockRuleDraft, type GenreSeasonDraft, type GenreSteerRow } from './block.rules.repository.js';
 import { readClock } from './clock.bands.js';
 import { stationZone } from './clock.words.js';
 import { DirectorService } from './director.service.js';
-import type { BlockRule, BlockRuleInput, BlockRuleList, GenreSteerInput, GenreSteerReading } from './types/rules.types.js';
+import { seasonActive, type GenreSeason as Season } from './genre.steer.js';
+import type {
+    BlockRule,
+    BlockRuleInput,
+    BlockRuleList,
+    GenreSeason,
+    GenreSeasonInput,
+    GenreSeasonList,
+    GenreSteerInput,
+    GenreSteerReading,
+} from './types/rules.types.js';
 
 /**
- * The console's door onto never-play rules and the genre steer. See `block.rules.ts` for what a rule
- * is and `genre.steer.ts` for what a steer is; this only reads, checks and writes them.
+ * The console's door onto never-play rules, the genre steer and its seasons. See `block.rules.ts` for
+ * what a rule is and `genre.steer.ts` for what a steer and a season are; this only reads, checks and
+ * writes them.
  *
  * A rule holds from the next record the station chooses. Records already in the running order are
  * not taken back out, on a dislike's terms: what changes is what is picked, from here on.
@@ -66,6 +77,31 @@ export class BlockRulesService {
     async stopSteering(): Promise<GenreSteerReading> {
         await this.rules.clearSteer();
         return {};
+    }
+
+    /** `GET /rules/seasons`: every season, oldest first, each saying whether it leans the station today. */
+    async listSeasons(): Promise<GenreSeasonList> {
+        const context = this.context();
+        return { seasons: (await this.rules.seasons()).map(season => seasonToContract(season, seasonActive(season, context))) };
+    }
+
+    /** `POST /rules/seasons`. */
+    async addSeason(body: GenreSeasonInput): Promise<GenreSeasonList> {
+        await this.rules.addSeason(seasonDraftOf(body));
+        return await this.listSeasons();
+    }
+
+    /** `PUT /rules/seasons/{id}`. */
+    async changeSeason(id: string, body: GenreSeasonInput): Promise<GenreSeasonList> {
+        const changed = await this.rules.changeSeason(id, seasonDraftOf(body));
+        if (changed === undefined) throw httpError(404).withDetails({ message: `season "${id}" does not exist` });
+        return await this.listSeasons();
+    }
+
+    /** `DELETE /rules/seasons/{id}`. */
+    async removeSeason(id: string): Promise<GenreSeasonList> {
+        if (!(await this.rules.removeSeason(id))) throw httpError(404).withDetails({ message: `season "${id}" does not exist` });
+        return await this.listSeasons();
     }
 
     /** What a rule is judged against now: the station's clock and what is on air. */
@@ -132,6 +168,40 @@ function toContract(rule: Rule, inForce: boolean): BlockRule {
         ...(rule.modes === undefined ? {} : { modes: [...rule.modes] }),
         ...(rule.slotIds === undefined ? {} : { slotIds: [...rule.slotIds] }),
         ...(rule.endsAt === undefined ? {} : { endsAt: DateTime.fromISO(rule.endsAt, { zone: 'utc' }) }),
+        inForce,
+    };
+}
+
+/** A submitted season as a draft, refused with a sentence where the table would refuse it with a code. */
+function seasonDraftOf(body: GenreSeasonInput): GenreSeasonDraft {
+    const name = body.name.trim();
+    if (name === '') throw httpError(400).withDetails({ message: 'a season needs a name' });
+    const genres = [...new Set(body.genres.map(genre => genre.trim()).filter(genre => genre !== ''))];
+    if (genres.length === 0) throw httpError(400).withDetails({ message: 'name at least one genre for the season to lean toward' });
+    for (const day of [body.seasonFrom, body.seasonTo]) {
+        if (!isCalendarDay(day)) throw httpError(400).withDetails({ message: `"${day}" is not a day of the year written as MM-DD` });
+    }
+    const slotIds = [...new Set((body.slotIds ?? []).map(id => id.trim()).filter(id => id !== ''))];
+
+    return {
+        name,
+        genres,
+        seasonFrom: body.seasonFrom,
+        seasonTo: body.seasonTo,
+        ...(slotIds.length === 0 ? {} : { slotIds }),
+        enabled: body.enabled,
+    };
+}
+
+function seasonToContract(season: Season, inForce: boolean): GenreSeason {
+    return {
+        id: season.id,
+        name: season.name,
+        genres: [...season.genres],
+        seasonFrom: season.seasonFrom,
+        seasonTo: season.seasonTo,
+        ...(season.slotIds === undefined ? {} : { slotIds: [...season.slotIds] }),
+        enabled: season.enabled,
         inForce,
     };
 }

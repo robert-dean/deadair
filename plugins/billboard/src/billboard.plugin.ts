@@ -21,6 +21,15 @@ export { billboardManifest } from './billboard.manifest.js';
 const TEST_CHART = 'hot-100';
 
 /**
+ * How old an edition has to be before it is treated as final and cached for good.
+ *
+ * Billboard dates an edition by the Saturday that ENDS its week and publishes it several days before
+ * that, so a date in the last week or so can still be answered by an edition that is about to be
+ * replaced. Two weeks is past any of that.
+ */
+const FINAL_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
  * Billboard's song charts as a chart source.
  *
  * ## Read from the web page, because there is nothing else
@@ -72,11 +81,19 @@ export class BillboardPlugin extends Plugin implements ChartsPluginInstance {
     }
 
     /**
-     * One chart's entries, at most `limit` of them.
+     * One chart's entries, at most `limit` of them, for the edition `date` falls in.
      *
      * An id this plugin never offered answers `[]`, as the capability asks. A failure to read the page
      * propagates, so the host logs it and counts it against the plugin rather than seeing an empty
      * chart and carrying on as if Billboard had nothing to say.
+     *
+     * ## Dated editions
+     *
+     * billboard.com keeps every edition of every chart at `/charts/<chart>/<date>/` and answers any
+     * date with the edition for the week it falls in, so a date needs no rounding here. A date before
+     * the chart began answers its first edition, which is the nearly-right chart the capability asks
+     * for. A date past the latest edition, or one that is not a date at all, answers the current one,
+     * for the same reason.
      */
     async fetchChart(query: ChartQuery): Promise<ChartEntry[]> {
         const host = this.host;
@@ -87,23 +104,56 @@ export class BillboardPlugin extends Plugin implements ChartsPluginInstance {
         const limit = Math.max(0, Math.floor(query.limit));
         if (limit === 0) return [];
 
-        const entries = await this.edition(host, chart.id);
+        const entries = await this.edition(host, chart.id, editionDate(query.date));
         return entries.slice(0, limit);
     }
 
-    /** The current edition of one chart, from the cache or the site. */
-    private async edition(host: PluginHost, chartId: string): Promise<ChartEntry[]> {
-        return await this.editions.get(chartId, async () => await readEdition(host, `${SITE_ROOT}/charts/${chartId}/`), CURRENT_EDITION_TTL_MS);
+    /** One edition of one chart, from the cache or the site. The current one when `date` is absent. */
+    private async edition(host: PluginHost, chartId: string, date?: string, now: number = Date.now()): Promise<ChartEntry[]> {
+        const current = `${SITE_ROOT}/charts/${chartId}/`;
+        if (date === undefined) {
+            return await this.editions.get(chartId, async () => await readEdition(host, current), CURRENT_EDITION_TTL_MS, now);
+        }
+
+        // An empty page for a RECENT date is a week Billboard has not published yet, so it falls back
+        // to the current edition, read through its own key so the two share one cached copy. An empty
+        // page for an old date is the parser no longer understanding the page, and throws: answering
+        // it with this week's chart would air today's hits as 1994's, cached for good.
+        const final = Date.parse(`${date}T00:00:00Z`) < now - FINAL_AFTER_MS;
+        const read = async (): Promise<ChartEntry[]> => {
+            const entries = await readEdition(host, `${current}${date}/`, { emptyIsError: final });
+            return entries.length > 0 ? entries : await this.edition(host, chartId, undefined, now);
+        };
+        return await this.editions.get(`${chartId}@${date}`, read, final ? undefined : CURRENT_EDITION_TTL_MS, now);
     }
+}
+
+/**
+ * The edition a query asks for, as `YYYY-MM-DD`, or `undefined` for the current one.
+ *
+ * A value that is not a real calendar date is the current edition rather than an error, and so is a
+ * date in the future: no request can answer either better, and the capability says a nearly-right
+ * chart beats none.
+ */
+export function editionDate(value: string | undefined, now: number = Date.now()): string | undefined {
+    const date = value?.trim();
+    if (date === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+
+    const at = Date.parse(`${date}T00:00:00Z`);
+    if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== date) return undefined;
+    if (at > now) return undefined;
+
+    return date;
 }
 
 /**
  * One chart page, fetched and parsed.
  *
- * A page with no rows is thrown rather than answered: a chart that exists always has rows, so none
- * means the layout moved underneath the parser, and that has to reach somebody.
+ * A page with no rows is thrown rather than answered, unless the caller says otherwise: a current
+ * chart always has rows, so none means the layout moved underneath the parser, and that has to reach
+ * somebody. A dated page with none is a week not yet published, which the caller handles.
  */
-async function readEdition(host: PluginHost, url: string): Promise<ChartEntry[]> {
+async function readEdition(host: PluginHost, url: string, options: { emptyIsError?: boolean } = {}): Promise<ChartEntry[]> {
     const response = await host.fetch(url, { timeoutMs: REQUEST_TIMEOUT_MS, headers: { accept: 'text/html' } });
     if (!response.ok) {
         await response.body?.cancel().catch(() => {});
@@ -113,7 +163,7 @@ async function readEdition(host: PluginHost, url: string): Promise<ChartEntry[]>
     }
 
     const entries = parseChartPage(await response.text());
-    if (entries.length === 0) {
+    if (entries.length === 0 && options.emptyIsError !== false) {
         throw new PluginError(`billboard.com answered ${url} with no chart rows; the page layout may have changed`).withCode('upstream');
     }
 

@@ -304,7 +304,7 @@ apps/streamdeck        the Elgato Stream Deck plugin
 packages/plugin-sdk    the plugin contract and the host capabilities
 packages/sdk           a typed client, generated from the contracts
 plugins/*              spotify, navidrome, jellyfin, emby, plex, ytmusic, pandora,
-                       apple-music, musicbrainz, lastfm, deezer, wikipedia, lrclib, rss, websearch,
+                       apple-music, musicbrainz, lastfm, billboard, deezer, wikipedia, lrclib, rss, websearch,
                        weather, podcast, telegram, discord, slack, kokoro, chatterbox,
                        rhapsode, elevenlabs, llm, analyzer, cast
 examples/plugins/*     a plugin built from outside the workspace, as anybody else's is

@@ -61,6 +61,23 @@ public class SessionHandlerTests
     }
 
     [Fact]
+    public async Task SendsTheRevokeWithNoBearerAndNeverRefreshesForIt()
+    {
+        var (client, transport, _) = await SignedInAsync();
+        transport.AnswerOnce(HttpStatusCode.Unauthorized);
+
+        var response = await client.PostAsync(
+            new Uri($"{Origin}/api/auth/revoke"),
+            new StringContent("{\"refreshToken\":\"first-refresh\"}", Encoding.UTF8, "application/json"),
+            TestContext.Current.CancellationToken);
+
+        // A refresh here would spend the very token being revoked at sign-out.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var seen = Assert.Single(transport.Seen);
+        Assert.Null(seen.Authorization);
+    }
+
+    [Fact]
     public async Task ReplaysTheBodyRatherThanSendingAnEmptyOne()
     {
         var (client, transport, _) = await SignedInAsync();

@@ -1,7 +1,7 @@
 ---
 title: 'List my sessions'
 sidebar_label: 'List my sessions'
-sidebar_position: 19
+sidebar_position: 20
 mdx:
     format: 'md'
 ---

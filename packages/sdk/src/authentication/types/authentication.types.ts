@@ -458,6 +458,15 @@ export interface ActorPreferences {
 export type ApiKeyScope = 'view' | 'manage';
 
 /**
+ * A refresh token to end the session of
+ * generated from [RevokeRefreshTokenRequest](../../../../../apps/api/data/contracts/authentication/authentication.types.ck)
+ */
+export interface RevokeRefreshTokenRequest {
+    /** The refresh token the station issued at sign-in or at the last refresh */
+    refreshToken: string;
+}
+
+/**
  * generated from [BaseAuthenticationRequest](../../../../../apps/api/data/contracts/authentication/authentication.types.ck)
  */
 export interface BaseAuthenticationRequest {

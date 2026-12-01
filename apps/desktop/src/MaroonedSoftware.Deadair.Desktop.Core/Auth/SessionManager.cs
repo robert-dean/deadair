@@ -523,6 +523,24 @@ public sealed class SessionManager : IDisposable
             // and is still signed in because the station was unreachable has been ignored.
         }
 
+        // The logout above carries no bearer, so on its own it ends nothing on the station. The
+        // refresh token names the session and needs none. A station that predates the route answers
+        // 404, which is the old behaviour, so this is best effort too.
+        if (_session?.RefreshToken is { Length: > 0 } refreshToken)
+        {
+            try
+            {
+                using var sdk = Sdk();
+                await sdk.AuthenticationSessions
+                    .RevokeRefreshTokenAsync(new RevokeRefreshTokenRequest { RefreshToken = refreshToken }, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // As above.
+            }
+        }
+
         await EndAsync(cancellationToken).ConfigureAwait(false);
     }
 

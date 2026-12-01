@@ -1,6 +1,6 @@
 ---
 title: 'PasswordChange'
-sidebar_position: 71
+sidebar_position: 72
 mdx:
     format: 'md'
 ---

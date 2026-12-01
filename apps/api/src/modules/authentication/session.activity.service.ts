@@ -130,6 +130,15 @@ export class SessionActivityService {
         await this.sessionService.deleteSession(sessionToken, 'logout');
     }
 
+    /**
+     * End the session a refresh token belongs to, and every session rotated from it, without spending
+     * the token. Never throws: an expired, malformed, spent-and-revoked or foreign token ends nothing,
+     * which is what a sign-out wants. Answers whether anything was ended.
+     */
+    async revokeByRefreshToken(refreshToken: string): Promise<boolean> {
+        return (await this.sessionService.revokeByRefreshToken(refreshToken)) !== undefined;
+    }
+
     async revokeAllOtherSessions(actorId: string, keepSessionToken: string): Promise<number> {
         const sessions = await this.sessionService.getSessionsForSubject(actorId);
         const targets = sessions.filter(s => s.sessionToken !== keepSessionToken);

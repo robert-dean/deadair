@@ -20,6 +20,21 @@ operation /auth/logout: {
     }
 }
 
+operation /auth/revoke: {
+    post: { # End the session a refresh token belongs to, and every session refreshed from it. For an app that holds its own refresh token: call it when signing out, alongside /auth/logout. Needs no bearer, since the app's may have expired, and answers 204 whatever the token was, because a token that ends nothing (expired, already revoked, not the station's) is a sign-out that already happened.
+        name: Revoke refresh token
+        mcp: exclude
+        service: SessionsService.revokeRefreshToken
+        security: none
+        request: {
+            application/json: RevokeRefreshTokenRequest
+        }
+        response: {
+            204:
+        }
+    }
+}
+
 # ── Who am I ────────────────────────────────────────────────────────────────────────────
 #
 # Roles are resolved per request from the tuple store and never live in the token: the JWT

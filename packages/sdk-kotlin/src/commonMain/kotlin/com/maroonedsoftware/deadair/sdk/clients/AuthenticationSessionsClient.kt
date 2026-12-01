@@ -2,6 +2,7 @@
 package com.maroonedsoftware.deadair.sdk.clients
 
 import com.maroonedsoftware.deadair.sdk.models.AuthSession
+import com.maroonedsoftware.deadair.sdk.models.RevokeRefreshTokenRequest
 import com.maroonedsoftware.deadair.sdk.models.SessionList
 import com.maroonedsoftware.deadair.sdk.models.SessionsEnded
 import com.maroonedsoftware.deadair.sdk.runtime.SdkHttp
@@ -16,6 +17,17 @@ class AuthenticationSessionsClient(private val http: SdkHttp) {
     suspend fun logout() {
         http.execute(HttpMethod.Post) {
             path("auth", "logout")
+        }
+    }
+
+    /**
+     * Revoke refresh token
+     * End the session a refresh token belongs to, and every session refreshed from it. For an app that holds its own refresh token: call it when signing out, alongside /auth/logout. Needs no bearer, since the app's may have expired, and answers 204 whatever the token was, because a token that ends nothing (expired, already revoked, not the station's) is a sign-out that already happened.
+     */
+    suspend fun revokeRefreshToken(body: RevokeRefreshTokenRequest) {
+        http.execute(HttpMethod.Post) {
+            path("auth", "revoke")
+            jsonBody(body, "application/json")
         }
     }
 

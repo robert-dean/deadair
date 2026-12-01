@@ -1314,6 +1314,30 @@ public enum ApiKeyScope: Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// A refresh token to end the session of
+public struct RevokeRefreshTokenRequest: Codable, Equatable, Sendable {
+    /// The refresh token the station issued at sign-in or at the last refresh
+    public var refreshToken: String
+
+    public init(refreshToken: String) {
+        self.refreshToken = refreshToken
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case refreshToken = "refreshToken"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.refreshToken = try container.decode(String.self, forKey: .refreshToken)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.refreshToken, forKey: .refreshToken)
+    }
+}
+
 public struct BaseAuthenticationRequest: Codable, Equatable, Sendable {
     /// The grant type for the request
     public var grantType: AuthenticationGrantType

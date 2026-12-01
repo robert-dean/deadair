@@ -319,6 +319,13 @@ public final class SessionManager: OperatorSession {
             // Best effort. The station revokes the session if it hears about it, and forgets it in
             // thirty days if it does not.
             try? await sdkFor(station) { ["Authorization": "Bearer \(bearer)"] }.authenticationSessions.logout()
+            // The bearer lasts an hour, so it has usually expired by now and the logout above ended
+            // nothing. The refresh token still names the session and needs no bearer to end it. A
+            // station that predates the route answers 404, which is the old behaviour, so this is
+            // best effort too.
+            try? await sdkFor(station) { [:] }.authenticationSessions.revokeRefreshToken(
+                body: RevokeRefreshTokenRequest(refreshToken: session.refreshToken)
+            )
         }
         clear()
     }

@@ -379,6 +379,15 @@ export const ApiKeyScope = z.enum(['view', 'manage']);
 export type ApiKeyScope = z.infer<typeof ApiKeyScope>;
 
 /**
+ * A refresh token to end the session of
+ * generated from [RevokeRefreshTokenRequest](../../../../data/contracts/authentication/authentication.types.ck)
+ */
+export const RevokeRefreshTokenRequest = z.strictObject({
+    refreshToken: z.string().min(1).max(4096).describe('The refresh token the station issued at sign-in or at the last refresh'),
+});
+export type RevokeRefreshTokenRequest = z.infer<typeof RevokeRefreshTokenRequest>;
+
+/**
  * generated from [BaseAuthenticationRequest](../../../../data/contracts/authentication/authentication.types.ck)
  */
 export const BaseAuthenticationRequest = z.strictObject({

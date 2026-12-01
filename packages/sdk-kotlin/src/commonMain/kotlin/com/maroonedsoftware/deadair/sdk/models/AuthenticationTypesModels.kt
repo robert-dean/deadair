@@ -470,6 +470,13 @@ object ApiKeyScopeSerializer : SdkEnumSerializer<ApiKeyScope>(
     ApiKeyScope.MANAGE to "manage",
 )
 
+/** A refresh token to end the session of */
+@Serializable
+data class RevokeRefreshTokenRequest(
+    /** The refresh token the station issued at sign-in or at the last refresh */
+    val refreshToken: String,
+)
+
 @Serializable
 data class BaseAuthenticationRequest(
     /** The grant type for the request */

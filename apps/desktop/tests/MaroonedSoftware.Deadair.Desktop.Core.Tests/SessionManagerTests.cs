@@ -120,6 +120,38 @@ public class SessionManagerTests
     }
 
     [Fact]
+    public async Task SigningOutEndsTheSessionOnTheStationByItsRefreshToken()
+    {
+        var (session, store, transport) = Build();
+        await session.AttachAsync(Station(Origin), TestContext.Current.CancellationToken);
+        await session.SignInAsync("operator@example.com", "hunter2", TestContext.Current.CancellationToken);
+        var refreshToken = (await store.ReadAsync(Origin, TestContext.Current.CancellationToken))!.RefreshToken;
+
+        await session.SignOutAsync(TestContext.Current.CancellationToken);
+
+        // The logout carries no bearer, so the refresh token is what ends the session on the station.
+        var revoke = Assert.Single(transport.Seen, seen => seen.Path.EndsWith("/auth/revoke", StringComparison.Ordinal));
+        Assert.Null(revoke.Authorization);
+        Assert.Contains($"\"refreshToken\":\"{refreshToken}\"", revoke.Body, StringComparison.Ordinal);
+        Assert.IsType<SessionState.SignedOut>(session.State);
+    }
+
+    [Fact]
+    public async Task SigningOutStillClearsTheSessionWhenTheStationPredatesTheRevokeRoute()
+    {
+        var (session, store, transport) = Build();
+        await session.AttachAsync(Station(Origin), TestContext.Current.CancellationToken);
+        await session.SignInAsync("operator@example.com", "hunter2", TestContext.Current.CancellationToken);
+
+        transport.AnswerOnce(System.Net.HttpStatusCode.NoContent);
+        transport.AnswerOnce(System.Net.HttpStatusCode.NotFound);
+        await session.SignOutAsync(TestContext.Current.CancellationToken);
+
+        Assert.IsType<SessionState.SignedOut>(session.State);
+        Assert.Null(await store.ReadAsync(Origin, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task KeepsTheOldRefreshTokenWhenARotationDoesNotSupplyANewOne()
     {
         var (session, store, transport) = Build();

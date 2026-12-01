@@ -15,11 +15,13 @@ namespace MaroonedSoftware.Deadair.Desktop.Core.Auth;
 /// <para>
 /// <b>The token endpoints are exempt.</b> A 401 from the refresh itself is the session ending, and
 /// refreshing in response to it would be an infinite loop; a 401 from sign-in is a wrong password.
+/// Revoking a refresh token at sign-out carries no bearer for a sharper reason: a refresh there would
+/// spend the very token being revoked.
 /// </para>
 /// </remarks>
 public sealed class SessionHandler(Func<SessionManager?> session) : DelegatingHandler
 {
-    private static readonly string[] Exempt = ["/auth/token", "/auth/logout"];
+    private static readonly string[] Exempt = ["/auth/token", "/auth/logout", "/auth/revoke"];
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,

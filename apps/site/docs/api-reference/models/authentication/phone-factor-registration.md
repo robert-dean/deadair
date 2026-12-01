@@ -1,6 +1,6 @@
 ---
 title: 'PhoneFactorRegistration'
-sidebar_position: 69
+sidebar_position: 70
 mdx:
     format: 'md'
 ---

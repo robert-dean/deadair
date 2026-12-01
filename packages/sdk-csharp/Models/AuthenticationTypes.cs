@@ -912,6 +912,14 @@ public sealed class ApiKeyScopeConverter : JsonConverter<ApiKeyScope>
     };
 }
 
+/// <summary>A refresh token to end the session of</summary>
+public sealed record RevokeRefreshTokenRequest
+{
+    /// <summary>The refresh token the station issued at sign-in or at the last refresh</summary>
+    [JsonPropertyName("refreshToken")]
+    public required string RefreshToken { get; init; }
+}
+
 public sealed record BaseAuthenticationRequest
 {
     /// <summary>The grant type for the request</summary>

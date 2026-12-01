@@ -251,8 +251,11 @@ own subject.
   installed app posts it with none, and a route that declares a body answers a bodiless request 411.
   So they call `POST /auth/revoke` with `{ refreshToken }`, which needs no bearer and answers 204
   whatever the token was. A token that ends nothing is a sign-out that already happened, and a
-  different answer would tell a caller which tokens are live. An installed app that does not call it
-  yet behaves exactly as before.
+  different answer would tell a caller which tokens are live. iOS, Android and the desktop call it
+  after `/auth/logout`, with no bearer, and ignore its answer, so a station that predates the route
+  (a 404) signs them out as before. The desktop's `SessionHandler` exempts it as it does the token
+  endpoints, because a refresh there would spend the very token being revoked. An app released
+  before this behaves exactly as it did.
 
 ## What ends a session
 

@@ -379,6 +379,7 @@ export const queryKeys = {
         clock: () => ['director', 'clock'] as const,
         rules: () => ['director', 'rules'] as const,
         steer: () => ['director', 'steer'] as const,
+        seasons: () => ['director', 'seasons'] as const,
         direction: () => ['director', 'direction'] as const,
         /** The kinds of break the operator writes. One key: every write answers with the whole list. */
         breakKinds: () => ['director', 'breakKinds'] as const,

@@ -19,6 +19,10 @@ const readTheTalkDirection = vi.fn();
 const directThePresenters = vi.fn();
 const stopDirectingThePresenters = vi.fn();
 const listSchedule = vi.fn();
+const listGenreSeasons = vi.fn();
+const addAGenreSeason = vi.fn();
+const changeAGenreSeason = vi.fn();
+const removeAGenreSeason = vi.fn();
 
 vi.mock('../../../src/api/client', () => ({
     sdk: {
@@ -32,6 +36,10 @@ vi.mock('../../../src/api/client', () => ({
             readTheTalkDirection: () => readTheTalkDirection(),
             directThePresenters: (body: unknown) => directThePresenters(body),
             stopDirectingThePresenters: () => stopDirectingThePresenters(),
+            listGenreSeasons: () => listGenreSeasons(),
+            addAGenreSeason: (body: unknown) => addAGenreSeason(body),
+            changeAGenreSeason: (id: string, body: unknown) => changeAGenreSeason(id, body),
+            removeAGenreSeason: (id: string) => removeAGenreSeason(id),
         },
         schedule: {
             listSchedule: () => listSchedule(),
@@ -45,6 +53,7 @@ afterEach(() => {
 
 beforeEach(() => {
     readTheTalkDirection.mockResolvedValue({});
+    listGenreSeasons.mockResolvedValue({ seasons: [] });
 });
 
 const slot = (id: string, label: string) => ({ id, label, startsAtMinutes: 0, endsAtMinutes: 60, mode: 'rotation' });
@@ -168,5 +177,80 @@ describe('RulesPanel', () => {
         await waitFor(() => expect(addANeverPlayRule).toHaveBeenCalledWith({ field: 'genre', value: 'Metal', modes: ['setlist'], slotIds: ['s2'] }));
         await waitFor(() => expect(screen.getByPlaceholderText('Every mode')).toBeInTheDocument());
         expect(screen.getByPlaceholderText('Whatever is on')).toBeInTheDocument();
+    });
+
+    it('shows each season with whether it leans today, and switches one off', async () => {
+        listNeverPlayRules.mockResolvedValue({ rules: [] });
+        readTheGenreSteer.mockResolvedValue({});
+        listSchedule.mockResolvedValue({ slots: [slot('b1', 'Breakfast')] });
+        const christmas = {
+            id: 's1',
+            name: 'Christmas',
+            genres: ['christmas', 'holiday'],
+            seasonFrom: '12-01',
+            seasonTo: '12-26',
+            enabled: true,
+            inForce: true,
+        };
+        listGenreSeasons.mockResolvedValue({
+            seasons: [
+                christmas,
+                {
+                    id: 's2',
+                    name: 'Summer',
+                    genres: ['surf'],
+                    seasonFrom: '06-01',
+                    seasonTo: '08-31',
+                    slotIds: ['b1'],
+                    enabled: true,
+                    inForce: false,
+                },
+            ],
+        });
+        changeAGenreSeason.mockResolvedValue({ seasons: [{ ...christmas, enabled: false, inForce: false }] });
+        const user = setupUser();
+        render(<RulesPanel />);
+
+        expect(await screen.findByText('Christmas')).toBeInTheDocument();
+        expect(screen.getByText('On today')).toBeInTheDocument();
+        expect(screen.getByText(/surf · .*06-01.*08-31.* · .*Breakfast/)).toBeInTheDocument();
+
+        await user.click(screen.getByRole('switch', { name: 'Lean on Christmas' }));
+
+        await waitFor(() =>
+            expect(changeAGenreSeason).toHaveBeenCalledWith('s1', {
+                name: 'Christmas',
+                genres: ['christmas', 'holiday'],
+                seasonFrom: '12-01',
+                seasonTo: '12-26',
+                enabled: false,
+            }),
+        );
+    });
+
+    it('adds a season, sending shows only when some were chosen', async () => {
+        listNeverPlayRules.mockResolvedValue({ rules: [] });
+        readTheGenreSteer.mockResolvedValue({});
+        listSchedule.mockResolvedValue({ slots: [] });
+        addAGenreSeason.mockResolvedValue({ seasons: [] });
+        const user = setupUser();
+        render(<RulesPanel />);
+
+        expect(await screen.findByText('No seasons yet.')).toBeInTheDocument();
+        await user.type(screen.getByLabelText('Name'), 'Christmas');
+        await user.type(screen.getByPlaceholderText('Christmas, Holiday'), 'christmas{enter}');
+        await user.type(screen.getByLabelText('First day (MM-DD)'), '12-01');
+        await user.type(screen.getByLabelText('Last day (MM-DD)'), '12-26');
+        await user.click(screen.getByRole('button', { name: 'Add season' }));
+
+        await waitFor(() =>
+            expect(addAGenreSeason).toHaveBeenCalledWith({
+                name: 'Christmas',
+                genres: ['christmas'],
+                seasonFrom: '12-01',
+                seasonTo: '12-26',
+                enabled: true,
+            }),
+        );
     });
 });

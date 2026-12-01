@@ -1,5 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import type { BlockRuleInput, BlockRuleList, GenreSteerInput, GenreSteerReading, TalkDirectionInput, TalkDirectionReading } from '@deadair/sdk';
+import type {
+    BlockRuleInput,
+    BlockRuleList,
+    GenreSeasonInput,
+    GenreSeasonList,
+    GenreSteerInput,
+    GenreSteerReading,
+    TalkDirectionInput,
+    TalkDirectionReading,
+} from '@deadair/sdk';
 
 import { sdk } from './client';
 import { useListWrite } from './mutation.kit';
@@ -54,6 +63,33 @@ export function useSteerTowardGenres() {
 
 export function useStopSteering() {
     return useSteerWrite((_: void) => sdk.director.stopSteering());
+}
+
+/** Every season, each saying whether it leans the station today. Whether one is in force moves with the clock. */
+export function useGenreSeasons() {
+    return useQuery({
+        queryKey: queryKeys.director.seasons(),
+        queryFn: () => sdk.director.listGenreSeasons(),
+        staleTime: RULES_STALE_TIME,
+        refetchInterval: RULES_STALE_TIME,
+    });
+}
+
+/** Every season write answers the whole list, which is written straight into the cache. */
+function useSeasonWrite<TArgs>(mutationFn: (args: TArgs) => Promise<GenreSeasonList>) {
+    return useListWrite(queryKeys.director.seasons(), mutationFn);
+}
+
+export function useAddGenreSeason() {
+    return useSeasonWrite((season: GenreSeasonInput) => sdk.director.addAGenreSeason(season));
+}
+
+export function useChangeGenreSeason() {
+    return useSeasonWrite(({ id, season }: { id: string; season: GenreSeasonInput }) => sdk.director.changeAGenreSeason(id, season));
+}
+
+export function useRemoveGenreSeason() {
+    return useSeasonWrite((id: string) => sdk.director.removeAGenreSeason(id));
 }
 
 /** The talk direction in force, if any. It runs out with the clock, as a lean does. */

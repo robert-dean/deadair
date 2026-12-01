@@ -106,6 +106,51 @@ export const GenreSteerInput = z.strictObject({
 export type GenreSteerInput = z.infer<typeof GenreSteerInput>;
 
 /**
+ * A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+ * as Christmas music from the first of December. It weights the station's choice exactly as a steer
+ * does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+ * force at once add their genres together
+ * generated from [GenreSeason](../../../../data/contracts/director/rules.types.ck)
+ */
+export const GenreSeason = z.strictObject({
+    id: z.uuid(),
+    name: z.string().min(1).max(80).describe('What you call it ("Christmas"). Only the console shows it'),
+    genres: z
+        .array(z.string().min(1).max(100))
+        .min(1)
+        .max(20)
+        .describe('What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred'),
+    seasonFrom: z.string().min(5).max(5).describe('First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end'),
+    seasonTo: z.string().min(5).max(5).describe('Last day it leans the station, as `MM-DD`'),
+    slotIds: z.array(z.string().min(1).max(100)).optional().describe('Only during these schedule blocks. Absent or empty means every show'),
+    enabled: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .default(true)
+        .describe('Off keeps it for next year without it leaning anything'),
+    inForce: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .describe("Whether it leans the station today, on the station's clock, for what is on air"),
+});
+export type GenreSeason = z.infer<typeof GenreSeason>;
+
+export const GenreSeasonInput = z.strictObject({
+    name: z.string().min(1).max(80).describe('What you call it ("Christmas"). Only the console shows it'),
+    genres: z
+        .array(z.string().min(1).max(100))
+        .min(1)
+        .max(20)
+        .describe('What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred'),
+    seasonFrom: z.string().min(5).max(5).describe('First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end'),
+    seasonTo: z.string().min(5).max(5).describe('Last day it leans the station, as `MM-DD`'),
+    slotIds: z.array(z.string().min(1).max(100)).optional().describe('Only during these schedule blocks. Absent or empty means every show'),
+    enabled: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .default(true)
+        .describe('Off keeps it for next year without it leaning anything'),
+});
+export type GenreSeasonInput = z.infer<typeof GenreSeasonInput>;
+
+/**
  * Every rule on the station, newest first
  * generated from [BlockRuleList](../../../../data/contracts/director/rules.types.ck)
  */
@@ -127,3 +172,17 @@ export const GenreSteerReading = z.strictObject({
     steer: GenreSteer.optional().describe('Absent when nothing is leaning the station, including once one has run out'),
 });
 export type GenreSteerReading = z.infer<typeof GenreSteerReading>;
+
+/**
+ * Every season on the station, oldest first
+ * generated from [GenreSeasonList](../../../../data/contracts/director/rules.types.ck)
+ */
+export const GenreSeasonList = z.strictObject({
+    seasons: z.array(GenreSeason),
+});
+export type GenreSeasonList = z.infer<typeof GenreSeasonList>;
+
+export const GenreSeasonListInput = z.strictObject({
+    seasons: z.array(GenreSeasonInput),
+});
+export type GenreSeasonListInput = z.infer<typeof GenreSeasonListInput>;

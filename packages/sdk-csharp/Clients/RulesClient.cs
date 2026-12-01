@@ -88,6 +88,62 @@ public sealed class RulesClient(SdkHttp http)
     }
 
     /// <summary>
+    /// List genre seasons
+    /// Every season on this station, oldest first, each saying whether it leans the station today
+    /// </summary>
+    public async Task<GenreSeasonList> ListGenreSeasonsAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Get,
+            http.Path("rules", "seasons"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<GenreSeasonList>(response);
+    }
+
+    /// <summary>
+    /// Add a genre season
+    /// Adds a season. It leans the station from the next record chosen on one of its days
+    /// </summary>
+    public async Task<GenreSeasonList> AddAGenreSeasonAsync(GenreSeasonInput body, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Post,
+            http.Path("rules", "seasons"),
+            content: http.JsonContent(body, "application/json"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<GenreSeasonList>(response);
+    }
+
+    /// <summary>
+    /// Change a genre season
+    /// Replaces a season
+    /// </summary>
+    /// <exception cref="SdkException">On 404.</exception>
+    public async Task<GenreSeasonList> ChangeAGenreSeasonAsync(Guid id, GenreSeasonInput body, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Put,
+            http.Path("rules", "seasons", http.Segment(id)),
+            content: http.JsonContent(body, "application/json"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<GenreSeasonList>(response);
+    }
+
+    /// <summary>
+    /// Remove a genre season
+    /// Removes a season
+    /// </summary>
+    /// <exception cref="SdkException">On 404.</exception>
+    public async Task<GenreSeasonList> RemoveAGenreSeasonAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Delete,
+            http.Path("rules", "seasons", http.Segment(id)),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<GenreSeasonList>(response);
+    }
+
+    /// <summary>
     /// Change a never-play rule
     /// Replaces a rule
     /// </summary>

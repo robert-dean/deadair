@@ -86,6 +86,53 @@ data class GenreSteerInput(
     val hours: Long,
 )
 
+/**
+ * A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+ * as Christmas music from the first of December. It weights the station's choice exactly as a steer
+ * does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+ * force at once add their genres together
+ */
+@Serializable
+data class GenreSeason(
+    val id: Uuid,
+    /** What you call it ("Christmas"). Only the console shows it */
+    val name: String,
+    /** What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred */
+    val genres: List<String>,
+    /** First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end */
+    val seasonFrom: String,
+    /** Last day it leans the station, as `MM-DD` */
+    val seasonTo: String,
+    /** Only during these schedule blocks. Absent or empty means every show */
+    val slotIds: List<String>? = null,
+    /** Off keeps it for next year without it leaning anything */
+    val enabled: Boolean? = true,
+    /** Whether it leans the station today, on the station's clock, for what is on air */
+    val inForce: Boolean,
+)
+
+/**
+ * A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+ * as Christmas music from the first of December. It weights the station's choice exactly as a steer
+ * does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+ * force at once add their genres together
+ */
+@Serializable
+data class GenreSeasonInput(
+    /** What you call it ("Christmas"). Only the console shows it */
+    val name: String,
+    /** What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred */
+    val genres: List<String>,
+    /** First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end */
+    val seasonFrom: String,
+    /** Last day it leans the station, as `MM-DD` */
+    val seasonTo: String,
+    /** Only during these schedule blocks. Absent or empty means every show */
+    val slotIds: List<String>? = null,
+    /** Off keeps it for next year without it leaning anything */
+    val enabled: Boolean? = true,
+)
+
 /** Every rule on the station, newest first */
 @Serializable
 data class BlockRuleList(
@@ -103,6 +150,18 @@ data class BlockRuleListInput(
 data class GenreSteerReading(
     /** Absent when nothing is leaning the station, including once one has run out */
     val steer: GenreSteer? = null,
+)
+
+/** Every season on the station, oldest first */
+@Serializable
+data class GenreSeasonList(
+    val seasons: List<GenreSeason>,
+)
+
+/** Every season on the station, oldest first */
+@Serializable
+data class GenreSeasonListInput(
+    val seasons: List<GenreSeasonInput>,
 )
 
 /** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire") */

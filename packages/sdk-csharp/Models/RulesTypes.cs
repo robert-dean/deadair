@@ -146,6 +146,81 @@ public sealed record GenreSteerInput
     public required long Hours { get; init; }
 }
 
+/// <summary>
+/// A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+/// as Christmas music from the first of December. It weights the station's choice exactly as a steer
+/// does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+/// force at once add their genres together
+/// </summary>
+public sealed record GenreSeason
+{
+    [JsonPropertyName("id")]
+    public required Guid Id { get; init; }
+
+    /// <summary>What you call it ("Christmas"). Only the console shows it</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred</summary>
+    [JsonPropertyName("genres")]
+    public required List<string> Genres { get; init; }
+
+    /// <summary>First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end</summary>
+    [JsonPropertyName("seasonFrom")]
+    public required string SeasonFrom { get; init; }
+
+    /// <summary>Last day it leans the station, as `MM-DD`</summary>
+    [JsonPropertyName("seasonTo")]
+    public required string SeasonTo { get; init; }
+
+    /// <summary>Only during these schedule blocks. Absent or empty means every show</summary>
+    [JsonPropertyName("slotIds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? SlotIds { get; init; }
+
+    /// <summary>Off keeps it for next year without it leaning anything</summary>
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Whether it leans the station today, on the station's clock, for what is on air</summary>
+    [JsonPropertyName("inForce")]
+    public required bool InForce { get; init; }
+}
+
+/// <summary>
+/// A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+/// as Christmas music from the first of December. It weights the station's choice exactly as a steer
+/// does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+/// force at once add their genres together
+/// </summary>
+public sealed record GenreSeasonInput
+{
+    /// <summary>What you call it ("Christmas"). Only the console shows it</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred</summary>
+    [JsonPropertyName("genres")]
+    public required List<string> Genres { get; init; }
+
+    /// <summary>First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end</summary>
+    [JsonPropertyName("seasonFrom")]
+    public required string SeasonFrom { get; init; }
+
+    /// <summary>Last day it leans the station, as `MM-DD`</summary>
+    [JsonPropertyName("seasonTo")]
+    public required string SeasonTo { get; init; }
+
+    /// <summary>Only during these schedule blocks. Absent or empty means every show</summary>
+    [JsonPropertyName("slotIds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? SlotIds { get; init; }
+
+    /// <summary>Off keeps it for next year without it leaning anything</summary>
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; init; } = true;
+}
+
 /// <summary>Every rule on the station, newest first</summary>
 public sealed record BlockRuleList
 {
@@ -167,6 +242,20 @@ public sealed record GenreSteerReading
     [JsonPropertyName("steer")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GenreSteer? Steer { get; init; }
+}
+
+/// <summary>Every season on the station, oldest first</summary>
+public sealed record GenreSeasonList
+{
+    [JsonPropertyName("seasons")]
+    public required List<GenreSeason> Seasons { get; init; }
+}
+
+/// <summary>Every season on the station, oldest first</summary>
+public sealed record GenreSeasonListInput
+{
+    [JsonPropertyName("seasons")]
+    public required List<GenreSeasonInput> Seasons { get; init; }
 }
 
 /// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire")</summary>

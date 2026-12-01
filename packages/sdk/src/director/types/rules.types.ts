@@ -98,6 +98,46 @@ export interface GenreSteerInput {
 }
 
 /**
+ * A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+ * as Christmas music from the first of December. It weights the station's choice exactly as a steer
+ * does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+ * force at once add their genres together
+ * generated from [GenreSeason](../../../../../apps/api/data/contracts/director/rules.types.ck)
+ */
+export interface GenreSeason {
+    id: string;
+    /** What you call it ("Christmas"). Only the console shows it */
+    name: string;
+    /** What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred */
+    genres: string[];
+    /** First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end */
+    seasonFrom: string;
+    /** Last day it leans the station, as `MM-DD` */
+    seasonTo: string;
+    /** Only during these schedule blocks. Absent or empty means every show */
+    slotIds?: string[];
+    /** Off keeps it for next year without it leaning anything */
+    enabled?: boolean;
+    /** Whether it leans the station today, on the station's clock, for what is on air */
+    inForce: boolean;
+}
+
+export interface GenreSeasonInput {
+    /** What you call it ("Christmas"). Only the console shows it */
+    name: string;
+    /** What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred */
+    genres: string[];
+    /** First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end */
+    seasonFrom: string;
+    /** Last day it leans the station, as `MM-DD` */
+    seasonTo: string;
+    /** Only during these schedule blocks. Absent or empty means every show */
+    slotIds?: string[];
+    /** Off keeps it for next year without it leaning anything */
+    enabled?: boolean;
+}
+
+/**
  * Every rule on the station, newest first
  * generated from [BlockRuleList](../../../../../apps/api/data/contracts/director/rules.types.ck)
  */
@@ -137,4 +177,16 @@ export function reviveGenreSteerReading(raw: GenreSteerReading): GenreSteerReadi
         reviveGenreSteer(__o0['steer'] as never);
     }
     return raw;
+}
+
+/**
+ * Every season on the station, oldest first
+ * generated from [GenreSeasonList](../../../../../apps/api/data/contracts/director/rules.types.ck)
+ */
+export interface GenreSeasonList {
+    seasons: GenreSeason[];
+}
+
+export interface GenreSeasonListInput {
+    seasons: GenreSeasonInput[];
 }

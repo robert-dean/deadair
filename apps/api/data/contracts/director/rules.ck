@@ -12,7 +12,7 @@ options {
     }
 }
 
-# Never-play rules, and the one lean the station can be given. Every write answers the whole list,
+# Never-play rules, the one lean the station can be given, and the seasons that lean it every year. Every write answers the whole list,
 # as the clock does, because a console holding one row is holding a list it has to refetch anyway.
 
 operation /rules: {
@@ -77,6 +77,66 @@ operation /rules/steer: {
             200: {
                 application/json: GenreSteerReading
             }
+        }
+    }
+}
+
+# Before `/rules/{id}` for the reason the steer is.
+
+operation /rules/seasons: {
+    get: { # Every season on this station, oldest first, each saying whether it leans the station today
+        name: List genre seasons
+        service: BlockRulesService.listSeasons
+        security: {
+            policy: platform.view
+        }
+        response: {
+            200: {
+                application/json: GenreSeasonList
+            }
+        }
+    }
+    post: { # Adds a season. It leans the station from the next record chosen on one of its days
+        name: Add a genre season
+        service: BlockRulesService.addSeason
+        request: {
+            application/json: GenreSeason
+        }
+        response: {
+            200: {
+                application/json: GenreSeasonList
+            }
+        }
+    }
+}
+
+operation /rules/seasons/{id}: {
+    params: {
+        id: uuid
+    }
+
+    put: { # Replaces a season
+        name: Change a genre season
+        service: BlockRulesService.changeSeason
+        request: {
+            application/json: GenreSeason
+        }
+        response: {
+            200: {
+                application/json: GenreSeasonList
+            }
+            404:
+        }
+    }
+
+    delete: { # Removes a season
+        name: Remove a genre season
+        service: BlockRulesService.removeSeason
+        response: {
+            200: {
+                application/json: GenreSeasonList
+            }
+            404:
         }
     }
 }

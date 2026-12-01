@@ -51,6 +51,42 @@ public final class RulesClient: Sendable {
         return try http.decodeJSON(GenreSteerReading.self, from: response)
     }
 
+    /// List genre seasons
+    /// Every season on this station, oldest first, each saying whether it leans the station today
+    public func listGenreSeasons() async throws -> GenreSeasonList {
+        let request = SdkRequest(method: "GET", path: ["rules", "seasons"])
+        let response = try await http.execute(request)
+        return try http.decodeJSON(GenreSeasonList.self, from: response)
+    }
+
+    /// Add a genre season
+    /// Adds a season. It leans the station from the next record chosen on one of its days
+    public func addAGenreSeason(body: GenreSeasonInput) async throws -> GenreSeasonList {
+        var request = SdkRequest(method: "POST", path: ["rules", "seasons"])
+        try http.setJSONBody(&request, body, contentType: "application/json")
+        let response = try await http.execute(request)
+        return try http.decodeJSON(GenreSeasonList.self, from: response)
+    }
+
+    /// Change a genre season
+    /// Replaces a season
+    /// - Throws: `SdkError` on 404
+    public func changeAGenreSeason(id: UUID, body: GenreSeasonInput) async throws -> GenreSeasonList {
+        var request = try SdkRequest(method: "PUT", path: ["rules", "seasons", http.segment(id)])
+        try http.setJSONBody(&request, body, contentType: "application/json")
+        let response = try await http.execute(request)
+        return try http.decodeJSON(GenreSeasonList.self, from: response)
+    }
+
+    /// Remove a genre season
+    /// Removes a season
+    /// - Throws: `SdkError` on 404
+    public func removeAGenreSeason(id: UUID) async throws -> GenreSeasonList {
+        let request = try SdkRequest(method: "DELETE", path: ["rules", "seasons", http.segment(id)])
+        let response = try await http.execute(request)
+        return try http.decodeJSON(GenreSeasonList.self, from: response)
+    }
+
     /// Change a never-play rule
     /// Replaces a rule
     /// - Throws: `SdkError` on 404

@@ -220,6 +220,131 @@ public struct GenreSteerInput: Codable, Equatable, Sendable {
     }
 }
 
+/// A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+/// as Christmas music from the first of December. It weights the station's choice exactly as a steer
+/// does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+/// force at once add their genres together
+public struct GenreSeason: Codable, Equatable, Sendable {
+    public var id: UUID
+    /// What you call it ("Christmas"). Only the console shows it
+    public var name: String
+    /// What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred
+    public var genres: [String]
+    /// First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end
+    public var seasonFrom: String
+    /// Last day it leans the station, as `MM-DD`
+    public var seasonTo: String
+    /// Only during these schedule blocks. Absent or empty means every show
+    public var slotIds: [String]?
+    /// Off keeps it for next year without it leaning anything
+    public var enabled: Bool
+    /// Whether it leans the station today, on the station's clock, for what is on air
+    public var inForce: Bool
+
+    public init(id: UUID, name: String, genres: [String], seasonFrom: String, seasonTo: String, slotIds: [String]? = nil, enabled: Bool = true, inForce: Bool) {
+        self.id = id
+        self.name = name
+        self.genres = genres
+        self.seasonFrom = seasonFrom
+        self.seasonTo = seasonTo
+        self.slotIds = slotIds
+        self.enabled = enabled
+        self.inForce = inForce
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id = "id"
+        case name = "name"
+        case genres = "genres"
+        case seasonFrom = "seasonFrom"
+        case seasonTo = "seasonTo"
+        case slotIds = "slotIds"
+        case enabled = "enabled"
+        case inForce = "inForce"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.genres = try container.decode([String].self, forKey: .genres)
+        self.seasonFrom = try container.decode(String.self, forKey: .seasonFrom)
+        self.seasonTo = try container.decode(String.self, forKey: .seasonTo)
+        self.slotIds = try container.decodeIfPresent([String].self, forKey: .slotIds)
+        self.enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        self.inForce = try container.decode(Bool.self, forKey: .inForce)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.id, forKey: .id)
+        try container.encode(self.name, forKey: .name)
+        try container.encode(self.genres, forKey: .genres)
+        try container.encode(self.seasonFrom, forKey: .seasonFrom)
+        try container.encode(self.seasonTo, forKey: .seasonTo)
+        try container.encodeIfPresent(self.slotIds, forKey: .slotIds)
+        try container.encode(self.enabled, forKey: .enabled)
+        try container.encode(self.inForce, forKey: .inForce)
+    }
+}
+
+/// A season: a lean toward some genres that comes round by itself every year, on a range of days, such
+/// as Christmas music from the first of December. It weights the station's choice exactly as a steer
+/// does and never keeps anything off the air. A steer set by hand wins while it is in force; seasons in
+/// force at once add their genres together
+public struct GenreSeasonInput: Codable, Equatable, Sendable {
+    /// What you call it ("Christmas"). Only the console shows it
+    public var name: String
+    /// What to favour, as genres. A record tagged with any of them, or a kind of one, is preferred
+    public var genres: [String]
+    /// First day it leans the station, as `MM-DD`. A season starting after it ends wraps the year end
+    public var seasonFrom: String
+    /// Last day it leans the station, as `MM-DD`
+    public var seasonTo: String
+    /// Only during these schedule blocks. Absent or empty means every show
+    public var slotIds: [String]?
+    /// Off keeps it for next year without it leaning anything
+    public var enabled: Bool
+
+    public init(name: String, genres: [String], seasonFrom: String, seasonTo: String, slotIds: [String]? = nil, enabled: Bool = true) {
+        self.name = name
+        self.genres = genres
+        self.seasonFrom = seasonFrom
+        self.seasonTo = seasonTo
+        self.slotIds = slotIds
+        self.enabled = enabled
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name = "name"
+        case genres = "genres"
+        case seasonFrom = "seasonFrom"
+        case seasonTo = "seasonTo"
+        case slotIds = "slotIds"
+        case enabled = "enabled"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.genres = try container.decode([String].self, forKey: .genres)
+        self.seasonFrom = try container.decode(String.self, forKey: .seasonFrom)
+        self.seasonTo = try container.decode(String.self, forKey: .seasonTo)
+        self.slotIds = try container.decodeIfPresent([String].self, forKey: .slotIds)
+        self.enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.name, forKey: .name)
+        try container.encode(self.genres, forKey: .genres)
+        try container.encode(self.seasonFrom, forKey: .seasonFrom)
+        try container.encode(self.seasonTo, forKey: .seasonTo)
+        try container.encodeIfPresent(self.slotIds, forKey: .slotIds)
+        try container.encode(self.enabled, forKey: .enabled)
+    }
+}
+
 /// Every rule on the station, newest first
 public struct BlockRuleList: Codable, Equatable, Sendable {
     public var rules: [BlockRule]
@@ -287,6 +412,52 @@ public struct GenreSteerReading: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(self.steer, forKey: .steer)
+    }
+}
+
+/// Every season on the station, oldest first
+public struct GenreSeasonList: Codable, Equatable, Sendable {
+    public var seasons: [GenreSeason]
+
+    public init(seasons: [GenreSeason]) {
+        self.seasons = seasons
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case seasons = "seasons"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.seasons = try container.decode([GenreSeason].self, forKey: .seasons)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.seasons, forKey: .seasons)
+    }
+}
+
+/// Every season on the station, oldest first
+public struct GenreSeasonListInput: Codable, Equatable, Sendable {
+    public var seasons: [GenreSeasonInput]
+
+    public init(seasons: [GenreSeasonInput]) {
+        self.seasons = seasons
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case seasons = "seasons"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.seasons = try container.decode([GenreSeasonInput].self, forKey: .seasons)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.seasons, forKey: .seasons)
     }
 }
 

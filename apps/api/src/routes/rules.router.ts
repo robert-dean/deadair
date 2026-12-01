@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { ServerKitRouter, bodyParserMiddleware, requirePolicy } from '@maroonedsoftware/koa';
 import { BlockRulesService } from '#src/modules/director/block.rules.service.js';
-import { BlockRuleInput, BlockRuleList, GenreSteerInput, GenreSteerReading } from '../modules/director/types/rules.types.js';
+import {
+    BlockRuleInput,
+    BlockRuleList,
+    GenreSeasonInput,
+    GenreSeasonList,
+    GenreSteerInput,
+    GenreSteerReading,
+} from '../modules/director/types/rules.types.js';
 import { parseAndValidate } from '@maroonedsoftware/zod';
 
 /**
@@ -72,6 +79,76 @@ RulesRouter.put('/rules/steer', requirePolicy({ policy: 'platform.manage' }), bo
 RulesRouter.delete('/rules/steer', requirePolicy({ policy: 'platform.manage' }), async ctx => {
     const service = ctx.container.get(BlockRulesService);
     const result: GenreSteerReading = await service.stopSteering();
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Every season on this station, oldest first, each saying whether it leans the station today
+ * from [rules.ck](../../data/contracts/director/rules.ck) `GET /rules/seasons`
+ */
+RulesRouter.get('/rules/seasons', requirePolicy({ policy: 'platform.view' }), async ctx => {
+    const service = ctx.container.get(BlockRulesService);
+    const result: GenreSeasonList = await service.listSeasons();
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Adds a season. It leans the station from the next record chosen on one of its days
+ * from [rules.ck](../../data/contracts/director/rules.ck) `POST /rules/seasons`
+ */
+RulesRouter.post('/rules/seasons', requirePolicy({ policy: 'platform.manage' }), bodyParserMiddleware(['json']), async ctx => {
+    const body = await parseAndValidate(ctx.parsedBody, GenreSeasonInput);
+
+    const service = ctx.container.get(BlockRulesService);
+    const result: GenreSeasonList = await service.addSeason(body);
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Replaces a season
+ * from [rules.ck](../../data/contracts/director/rules.ck) `PUT /rules/seasons/{id}`
+ */
+RulesRouter.put('/rules/seasons/:id', requirePolicy({ policy: 'platform.manage' }), bodyParserMiddleware(['json']), async ctx => {
+    const { id } = await parseAndValidate(
+        ctx.params,
+        z.strictObject({
+            id: z.uuid(),
+        }),
+    );
+
+    const body = await parseAndValidate(ctx.parsedBody, GenreSeasonInput);
+
+    const service = ctx.container.get(BlockRulesService);
+    const result: GenreSeasonList = await service.changeSeason(id, body);
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Removes a season
+ * from [rules.ck](../../data/contracts/director/rules.ck) `DELETE /rules/seasons/{id}`
+ */
+RulesRouter.delete('/rules/seasons/:id', requirePolicy({ policy: 'platform.manage' }), async ctx => {
+    const { id } = await parseAndValidate(
+        ctx.params,
+        z.strictObject({
+            id: z.uuid(),
+        }),
+    );
+
+    const service = ctx.container.get(BlockRulesService);
+    const result: GenreSeasonList = await service.removeSeason(id);
 
     ctx.status = 200;
     ctx.type = 'application/json';

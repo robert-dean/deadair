@@ -97,3 +97,77 @@ describe('BlockRulesService', () => {
         expect(await statusOf(service.steer({ genres: ['  '], hours: 3 }))).toBe(400);
     });
 });
+
+describe('BlockRulesService seasons', () => {
+    const christmas = {
+        id: '6f1d3a3e-0000-4000-8000-000000000001',
+        name: 'Christmas',
+        genres: ['christmas'],
+        seasonFrom: '12-01',
+        seasonTo: '12-26',
+        enabled: true,
+    };
+
+    function seasonal(options: { seasons?: (typeof christmas & { slotIds?: string[] })[]; slotId?: string } = {}) {
+        const rules = {
+            seasons: vi.fn(async () => options.seasons ?? []),
+            addSeason: vi.fn(async () => undefined),
+            changeSeason: vi.fn(async (id: string) => options.seasons?.find(season => season.id === id)),
+            removeSeason: vi.fn(async (id: string) => options.seasons?.some(season => season.id === id) ?? false),
+        };
+        const director = {
+            order: vi.fn(() => undefined),
+            status: vi.fn(() => ({ active: true, ...(options.slotId === undefined ? {} : { slotId: options.slotId }) })),
+        };
+        const config = { get: vi.fn((key: string, fallback: unknown) => (key === 'station.timezone' ? 'UTC' : fallback)) };
+        return { service: new BlockRulesService(rules as never, director as never, config as never), rules };
+    }
+
+    it('says which seasons lean the station today, for the show on air', async () => {
+        vi.useFakeTimers({ now: Date.parse('2026-12-10T12:00:00Z') });
+        try {
+            const { service } = seasonal({
+                seasons: [christmas, { ...christmas, id: 'b', name: 'Breakfast', slotIds: ['breakfast'] }, { ...christmas, id: 'c', enabled: false }],
+                slotId: 'drive',
+            });
+            const { seasons } = await service.listSeasons();
+            expect(seasons.map(season => season.inForce)).toEqual([true, false, false]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('trims and de-duplicates what it stores, and stores no show list when it names none', async () => {
+        const { service, rules } = seasonal();
+        await service.addSeason({
+            name: ' Christmas ',
+            genres: [' christmas ', 'christmas', ''],
+            seasonFrom: '12-01',
+            seasonTo: '12-26',
+            slotIds: [],
+            enabled: true,
+        });
+        expect(rules.addSeason).toHaveBeenCalledWith({
+            name: 'Christmas',
+            genres: ['christmas'],
+            seasonFrom: '12-01',
+            seasonTo: '12-26',
+            enabled: true,
+        });
+    });
+
+    it('refuses a season with no genre, no name or a day that is not MM-DD, with a sentence', async () => {
+        const { service, rules } = seasonal();
+        expect(await statusOf(service.addSeason({ ...christmas, genres: [' '] }))).toBe(400);
+        expect(await statusOf(service.addSeason({ ...christmas, name: ' ' }))).toBe(400);
+        expect(await statusOf(service.addSeason({ ...christmas, seasonTo: '13-01' }))).toBe(400);
+        expect(rules.addSeason).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for a season this station does not have', async () => {
+        const { service } = seasonal({ seasons: [christmas] });
+        expect(await statusOf(service.changeSeason('missing', christmas))).toBe(404);
+        expect(await statusOf(service.removeSeason('missing'))).toBe(404);
+        expect(await statusOf(service.removeSeason(christmas.id))).toBeUndefined();
+    });
+});

@@ -16,13 +16,17 @@ const christmas: GenreSeason = {
     enabled: true,
 };
 
-function build(options: { steer?: string[]; seasons?: GenreSeason[] } = {}) {
+function build(options: { steer?: string[]; seasons?: GenreSeason[]; seasonsFail?: boolean } = {}) {
     const rules = {
         steer: vi.fn(async () => (options.steer === undefined ? undefined : { genres: options.steer, endsAt: '2099-01-01T00:00:00.000Z' })),
-        seasons: vi.fn(async () => options.seasons ?? []),
+        seasons: vi.fn(async () => {
+            if (options.seasonsFail) throw new Error('the seasons table is gone');
+            return options.seasons ?? [];
+        }),
     };
     const config = { get: vi.fn((key: string, fallback: unknown) => (key === 'station.timezone' ? 'UTC' : fallback)) };
-    return { steers: new SteerInForce(rules as never, config as never), rules };
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    return { steers: new SteerInForce(rules as never, config as never, logger as never), rules };
 }
 
 describe('SteerInForce', () => {
@@ -45,6 +49,10 @@ describe('SteerInForce', () => {
         expect(await steers.steer({ slotId: 'breakfast' })).toEqual({ genres: ['christmas', 'holiday'] });
         expect(await steers.steer({ slotId: 'drive' })).toBeUndefined();
         expect(await steers.steer()).toBeUndefined();
+    });
+
+    it('answers no lean rather than failing when the seasons cannot be read', async () => {
+        expect(await build({ seasonsFail: true }).steers.steer()).toBeUndefined();
     });
 
     it('answers undefined outside every season', async () => {

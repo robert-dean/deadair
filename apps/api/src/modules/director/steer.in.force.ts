@@ -1,5 +1,7 @@
 import { Injectable } from 'injectkit';
 import { AppConfig } from '@maroonedsoftware/appconfig';
+import { Logger } from '@maroonedsoftware/logger';
+import { errorText } from '#modules/shared/error.text.js';
 import { BlockRulesRepository } from './block.rules.repository.js';
 import { readClock } from './clock.bands.js';
 import { stationZone } from './clock.words.js';
@@ -30,6 +32,7 @@ export class SteerInForce {
     constructor(
         private readonly rules: BlockRulesRepository,
         private readonly config: AppConfig,
+        private readonly logger: Logger,
     ) {}
 
     /** The lean for this broadcast, or `undefined` when nothing leans the station. */
@@ -37,7 +40,13 @@ export class SteerInForce {
         const steer = await this.rules.steer();
         if (steer !== undefined) return { genres: steer.genres };
 
-        const genres = seasonalGenres(await this.rules.seasons(), {
+        // A seasons table that cannot be read costs the lean and never the batch: the catalog draw
+        // asking here is the floor, and a season only ever weights it.
+        const seasons = await this.rules.seasons().catch((error: unknown) => {
+            this.logger.debug(`director: could not read the genre seasons, so none leans this refill (${errorText(error)})`);
+            return [];
+        });
+        const genres = seasonalGenres(seasons, {
             clock: readClock(Date.now(), stationZone(this.config)),
             ...(broadcast?.slotId === undefined ? {} : { slotId: broadcast.slotId }),
         });

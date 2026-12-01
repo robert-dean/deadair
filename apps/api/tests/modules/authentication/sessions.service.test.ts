@@ -11,6 +11,14 @@ import { AuthorizationContext } from '../../../src/modules/permissions/authoriza
 import type { SystemActor, UserActor } from '../../../src/modules/permissions/authorization.context.js';
 import type { SessionActivityService } from '../../../src/modules/authentication/session.activity.service.js';
 import type { ResponseCookieJar } from '../../../src/modules/authentication/response.cookie.jar.js';
+import { RequestCookieJar } from '../../../src/modules/authentication/request.cookie.jar.js';
+
+/** A request that presented the given refresh cookie, or none. */
+const presenting = (refreshToken?: string): RequestCookieJar => {
+    const jar = new RequestCookieJar();
+    if (refreshToken !== undefined) jar.setRefreshToken(refreshToken);
+    return jar;
+};
 
 const userActor = (actorId: string, roles: ReadonlyArray<'admin' | 'listener'> = []): UserActor => ({
     kind: 'user',
@@ -24,7 +32,7 @@ const systemActor: SystemActor = { kind: 'system', sessionToken: '', source: 'te
 
 /** Neither collaborator is reached by the read under test; they exist so the constructor is honest. */
 const serviceFor = (actor: UserActor | SystemActor) =>
-    new SessionsService({} as SessionActivityService, new AuthorizationContext(actor), {} as ResponseCookieJar);
+    new SessionsService({} as SessionActivityService, new AuthorizationContext(actor), {} as ResponseCookieJar, presenting());
 
 describe('SessionsService.readCurrentSession', () => {
     it('names the operator as an admin', async () => {
@@ -64,12 +72,94 @@ describe('SessionsService.revokeCurrentSession', () => {
             activity as unknown as SessionActivityService,
             new AuthorizationContext(keyActor),
             cookies as unknown as ResponseCookieJar,
+            presenting(),
         );
 
         await expect(service.revokeCurrentSession()).resolves.toBeUndefined();
         expect(cookies.clearRefreshToken).toHaveBeenCalledOnce();
         expect(activity.listSessionsForActor).not.toHaveBeenCalled();
         expect(activity.revokeSession).not.toHaveBeenCalled();
+    });
+
+    // An hour-long bearer has usually expired by the time somebody signs out, so the request arrives
+    // anonymous. The refresh cookie still names the session, and that is what ends it on the station.
+    it('ends the session behind the refresh cookie when the bearer has expired', async () => {
+        const activity = { listSessionsForActor: vi.fn(), revokeSession: vi.fn(), revokeByRefreshToken: vi.fn(async () => true) };
+        const cookies = { clearRefreshToken: vi.fn() };
+        const service = new SessionsService(
+            activity as unknown as SessionActivityService,
+            new AuthorizationContext(systemActor),
+            cookies as unknown as ResponseCookieJar,
+            presenting('rt-1'),
+        );
+
+        await expect(service.revokeCurrentSession()).resolves.toBeUndefined();
+        expect(activity.revokeByRefreshToken).toHaveBeenCalledWith('rt-1');
+        expect(cookies.clearRefreshToken).toHaveBeenCalledOnce();
+        expect(activity.listSessionsForActor).not.toHaveBeenCalled();
+    });
+
+    it('does not refuse a live bearer whose session the cookie just ended', async () => {
+        // The cookie and the bearer name the same session, so it is already off the caller's list by
+        // the time the bearer is checked; that is a finished sign-out, not somebody else's session.
+        const activity = { listSessionsForActor: vi.fn(async () => []), revokeSession: vi.fn(), revokeByRefreshToken: vi.fn(async () => true) };
+        const service = new SessionsService(
+            activity as unknown as SessionActivityService,
+            new AuthorizationContext(userActor('u-6', ['listener'])),
+            { clearRefreshToken: vi.fn() } as unknown as ResponseCookieJar,
+            presenting('rt-2'),
+        );
+
+        await expect(service.revokeCurrentSession()).resolves.toBeUndefined();
+        expect(activity.revokeSession).not.toHaveBeenCalled();
+    });
+
+    it('still ends the bearer session when no cookie came with the request', async () => {
+        // An installed app signing out with a live bearer: exactly what logout did before.
+        const activity = {
+            listSessionsForActor: vi.fn(async () => [{ sessionToken: 'test-session' }]),
+            revokeSession: vi.fn(async () => undefined),
+            revokeByRefreshToken: vi.fn(),
+        };
+        const service = new SessionsService(
+            activity as unknown as SessionActivityService,
+            new AuthorizationContext(userActor('u-7', ['listener'])),
+            { clearRefreshToken: vi.fn() } as unknown as ResponseCookieJar,
+            presenting(),
+        );
+
+        await service.revokeCurrentSession();
+        expect(activity.revokeByRefreshToken).not.toHaveBeenCalled();
+        expect(activity.revokeSession).toHaveBeenCalledWith('test-session');
+    });
+});
+
+describe('SessionsService.revokeRefreshToken', () => {
+    it('ends the session the token belongs to, with no bearer at all', async () => {
+        const activity = { revokeByRefreshToken: vi.fn(async () => true) };
+        const service = new SessionsService(
+            activity as unknown as SessionActivityService,
+            new AuthorizationContext(systemActor),
+            {} as ResponseCookieJar,
+            presenting(),
+        );
+
+        await expect(service.revokeRefreshToken({ refreshToken: 'rt-3' })).resolves.toBeUndefined();
+        expect(activity.revokeByRefreshToken).toHaveBeenCalledWith('rt-3');
+    });
+
+    it('answers the same for a token that ended nothing', async () => {
+        // Expired, already revoked or not the station's: the sign-out has already happened, and a
+        // different answer would tell a caller which tokens are live.
+        const activity = { revokeByRefreshToken: vi.fn(async () => false) };
+        const service = new SessionsService(
+            activity as unknown as SessionActivityService,
+            new AuthorizationContext(systemActor),
+            {} as ResponseCookieJar,
+            presenting(),
+        );
+
+        await expect(service.revokeRefreshToken({ refreshToken: 'stale' })).resolves.toBeUndefined();
     });
 });
 
@@ -93,7 +183,7 @@ describe('SessionsService, the caller’s own devices', () => {
     });
 
     const serviceOver = (activity: ReturnType<typeof activityWith>, actor: UserActor = userActor('u-1', ['listener'])) =>
-        new SessionsService(activity as unknown as SessionActivityService, new AuthorizationContext(actor), {} as ResponseCookieJar);
+        new SessionsService(activity as unknown as SessionActivityService, new AuthorizationContext(actor), {} as ResponseCookieJar, presenting());
 
     it('lists them newest first, with the one asking marked', async () => {
         const activity = activityWith(listed('older', '2026-11-01T00:00:00.000Z'), listed('test-session', '2026-11-20T00:00:00.000Z'));

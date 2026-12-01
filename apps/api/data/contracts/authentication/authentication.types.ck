@@ -411,3 +411,7 @@ contract ApiKeyIssued: { # A key and its token. The only time the token is ever 
     key: ApiKey # The key as it will appear in the list
     token: string # The bearer token, sent as `Authorization: Bearer <token>`
 }
+
+contract RevokeRefreshTokenRequest: { # A refresh token to end the session of
+    refreshToken: string(min=1, max=4096) # The refresh token the station issued at sign-in or at the last refresh
+}

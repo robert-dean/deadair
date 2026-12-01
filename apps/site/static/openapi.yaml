@@ -645,6 +645,21 @@ paths:
             responses:
                 '204':
                     description: 'No content'
+    '/auth/revoke':
+        post:
+            operationId: revokeRefreshToken
+            summary: 'Revoke refresh token'
+            description: "End the session a refresh token belongs to, and every session refreshed from it. For an app that holds its own refresh token: call it when signing out, alongside /auth/logout. Needs no bearer, since the app's may have expired, and answers 204 whatever the token was, because a token that ends nothing (expired, already revoked, not the station's) is a sign-out that already happened."
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/RevokeRefreshTokenRequest'
+            security: []
+            responses:
+                '204':
+                    description: 'No content'
     '/auth/session':
         get:
             operationId: readCurrentSession
@@ -9035,6 +9050,16 @@ components:
                     description: 'The bearer token, sent as `Authorization: Bearer <token>`'
             required: [key, token]
             description: 'A key and its token. The only time the token is ever returned: store it now, because nothing can show it again'
+        RevokeRefreshTokenRequest:
+            type: object
+            properties:
+                refreshToken:
+                    type: string
+                    minLength: 1
+                    maxLength: 4096
+                    description: 'The refresh token the station issued at sign-in or at the last refresh'
+            required: [refreshToken]
+            description: 'A refresh token to end the session of'
         PhoneFactorRegistration:
             type: object
             properties:

@@ -16,6 +16,14 @@ public final class AuthenticationSessionsClient: Sendable {
         _ = try await http.execute(request)
     }
 
+    /// Revoke refresh token
+    /// End the session a refresh token belongs to, and every session refreshed from it. For an app that holds its own refresh token: call it when signing out, alongside /auth/logout. Needs no bearer, since the app's may have expired, and answers 204 whatever the token was, because a token that ends nothing (expired, already revoked, not the station's) is a sign-out that already happened.
+    public func revokeRefreshToken(body: RevokeRefreshTokenRequest) async throws {
+        var request = SdkRequest(method: "POST", path: ["auth", "revoke"])
+        try http.setJSONBody(&request, body, contentType: "application/json")
+        _ = try await http.execute(request)
+    }
+
     /// Read session
     /// Who the caller is and which platform roles they hold
     public func readSession() async throws -> AuthSession {

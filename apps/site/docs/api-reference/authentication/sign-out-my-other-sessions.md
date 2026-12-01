@@ -1,7 +1,7 @@
 ---
 title: 'Sign out my other sessions'
 sidebar_label: 'Sign out my other sessions'
-sidebar_position: 20
+sidebar_position: 21
 mdx:
     format: 'md'
 ---

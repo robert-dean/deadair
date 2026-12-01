@@ -4,7 +4,8 @@ import { ErrorCodes } from '@deadair/error-codes';
 import { parseAndValidateArray } from '@maroonedsoftware/zod';
 import { AuthorizationContext } from '#modules/permissions/authorization.context.js';
 import { SessionActivityService } from './session.activity.service.js';
-import { AuthSession, Session, SessionList, SessionsEnded } from '#modules/authentication/types/authentication.types.js';
+import { AuthSession, RevokeRefreshTokenRequest, Session, SessionList, SessionsEnded } from '#modules/authentication/types/authentication.types.js';
+import { RequestCookieJar } from './request.cookie.jar.js';
 import { ResponseCookieJar } from './response.cookie.jar.js';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class SessionsService {
         private readonly activity: SessionActivityService,
         private readonly authz: AuthorizationContext,
         private readonly responseCookieJar: ResponseCookieJar,
+        private readonly requestCookieJar: RequestCookieJar,
     ) {}
 
     async listForActor(actorId: string): Promise<{ data: Session[] }> {
@@ -65,6 +67,12 @@ export class SessionsService {
         // token. refreshCookieMiddleware drains this on the way out, error paths included.
         this.responseCookieJar.clearRefreshToken();
 
+        // The refresh cookie names the session whether or not the bearer is still live, and an hour-long
+        // bearer usually is not by the time somebody signs out. Ending it by the cookie means signing out
+        // ends the session on the station too, rather than only forgetting the token in this browser.
+        const presented = this.requestCookieJar.getRefreshToken();
+        const endedByCookie = presented !== undefined && (await this.activity.revokeByRefreshToken(presented));
+
         // No human actor (expired/absent/invalid bearer) means there is no session to revoke.
         // The cookie is already cleared, so report success rather than 401.
         const actor = this.authz.actor;
@@ -82,10 +90,26 @@ export class SessionsService {
         // Anything not on that index is either someone else's session or already gone.
         const mine = await this.activity.listSessionsForActor(actorId);
         const owns = mine.some(s => s.sessionToken === sessionToken);
+        // Already ended through the cookie above, which is the same session in every case but one
+        // stale cookie: either way this sign-out has done what it was asked.
+        if (!owns && endedByCookie) return;
         if (!owns) {
             throw httpError(403).withDetails({ code: ErrorCodes.SESSION_NOT_OWNED_BY_CALLER, message: 'session does not belong to caller' });
         }
         await this.activity.revokeSession(sessionToken);
+    }
+
+    /**
+     * Sign out an app that holds its refresh token itself: end that token's session on the station.
+     *
+     * `/auth/logout` takes no body, and every installed app posts it without one, so the token cannot
+     * ride there: a declared body makes a bodiless request a 411. This is its own route for that reason.
+     * It needs no bearer, because an app signing out an hour after its last request holds an expired
+     * one, and it always answers 204: the token itself is the credential, and a token that ends nothing
+     * (expired, already revoked, not one of the station's) is a sign-out that has already happened.
+     */
+    async revokeRefreshToken(body: RevokeRefreshTokenRequest): Promise<void> {
+        await this.activity.revokeByRefreshToken(body.refreshToken);
     }
 
     /**

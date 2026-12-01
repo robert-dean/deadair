@@ -1,7 +1,7 @@
-import type { AuthSession, SessionList, SessionsEnded } from './types/authentication.types.js';
+import type { AuthSession, RevokeRefreshTokenRequest, SessionList, SessionsEnded } from './types/authentication.types.js';
 import { reviveSessionList } from './types/authentication.types.js';
 import type { SdkFetch } from '../sdk-options.js';
-import { parseJson } from '../sdk-options.js';
+import { bigIntReplacer, parseJson } from '../sdk-options.js';
 
 /**
  * generated from [authentication.sessions.ck](../../../../apps/api/data/contracts/authentication/authentication.sessions.ck)
@@ -15,6 +15,18 @@ export class AuthenticationSessionsClient {
      */
     async logout(): Promise<void> {
         await this.fetch(`/auth/logout`, { method: 'POST' });
+    }
+
+    /**
+     * @name Revoke refresh token
+     * @description End the session a refresh token belongs to, and every session refreshed from it. For an app that holds its own refresh token: call it when signing out, alongside /auth/logout. Needs no bearer, since the app's may have expired, and answers 204 whatever the token was, because a token that ends nothing (expired, already revoked, not the station's) is a sign-out that already happened.
+     */
+    async revokeRefreshToken(body: RevokeRefreshTokenRequest): Promise<void> {
+        await this.fetch(`/auth/revoke`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
     }
 
     /**

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { ServerKitRouter, requirePolicy } from '@maroonedsoftware/koa';
+import { ServerKitRouter, bodyParserMiddleware, requirePolicy } from '@maroonedsoftware/koa';
 import { SessionsService } from '#src/modules/authentication/sessions.service.js';
-import { AuthSession, SessionList, SessionsEnded } from '../modules/authentication/types/authentication.types.js';
+import { AuthSession, RevokeRefreshTokenRequest, SessionList, SessionsEnded } from '../modules/authentication/types/authentication.types.js';
 import { parseAndValidate } from '@maroonedsoftware/zod';
 
 /**
@@ -17,6 +17,20 @@ export const AuthenticationSessionsRouter = ServerKitRouter();
 AuthenticationSessionsRouter.post('/auth/logout', async ctx => {
     const service = ctx.container.get(SessionsService);
     await service.revokeCurrentSession();
+
+    ctx.status = 204;
+});
+
+/**
+ * End the session a refresh token belongs to, and every session refreshed from it. For an app that holds its own refresh token: call it when signing out, alongside /auth/logout. Needs no bearer, since the app's may have expired, and answers 204 whatever the token was, because a token that ends nothing (expired, already revoked, not the station's) is a sign-out that already happened.
+ * from [authentication.sessions.ck](../../data/contracts/authentication/authentication.sessions.ck) `POST /auth/revoke`
+ * anonymous access, no security required
+ */
+AuthenticationSessionsRouter.post('/auth/revoke', bodyParserMiddleware(['json']), async ctx => {
+    const body = await parseAndValidate(ctx.parsedBody, RevokeRefreshTokenRequest);
+
+    const service = ctx.container.get(SessionsService);
+    await service.revokeRefreshToken(body);
 
     ctx.status = 204;
 });

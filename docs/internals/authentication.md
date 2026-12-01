@@ -234,6 +234,26 @@ session; an hour's token would drop every guest an hour into the party.
 `expiration` keep the session's `expiresAt`, so proving a factor twenty-nine days in leaves one day
 rather than restarting the thirty.
 
+## Signing out ends the session on the station
+
+**A sign-out ends the session by its refresh token, because the bearer has usually expired.** With an
+hour-long access token, most sign-outs arrive with a dead bearer, and `/auth/logout` used to revoke
+only the session a live bearer named. So the client forgot its tokens and the station kept the refresh
+token valid for the rest of its thirty days. `revokeByRefreshToken` (`@maroonedsoftware/authentication`
+6.10) verifies a refresh token without spending it and ends its session and every session refreshed
+from it, recorded as a logout and never as a theft. It never throws, and it touches only the token's
+own subject.
+
+- **The console** presents its httpOnly refresh cookie to `POST /auth/logout`, which
+  `SessionsService.revokeCurrentSession` reads from the `RequestCookieJar` and revokes before it checks
+  the bearer. A bearer whose session the cookie has just ended is a finished sign-out, not a 403.
+- **The apps** hold the refresh token themselves, and `/auth/logout` cannot take it in a body: every
+  installed app posts it with none, and a route that declares a body answers a bodiless request 411.
+  So they call `POST /auth/revoke` with `{ refreshToken }`, which needs no bearer and answers 204
+  whatever the token was. A token that ends nothing is a sign-out that already happened, and a
+  different answer would tell a caller which tokens are live. An installed app that does not call it
+  yet behaves exactly as before.
+
 ## What ends a session
 
 **A client ends a session when the station itself refuses the refresh, and on nothing else.** All

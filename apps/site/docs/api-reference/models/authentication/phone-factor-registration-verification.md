@@ -1,6 +1,6 @@
 ---
 title: 'PhoneFactorRegistrationVerification'
-sidebar_position: 85
+sidebar_position: 86
 mdx:
     format: 'md'
 ---

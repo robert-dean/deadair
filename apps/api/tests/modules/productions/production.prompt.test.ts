@@ -582,7 +582,7 @@ describe('a programme nobody briefed', () => {
             expect(user).toContain('- "Enter Sandman" by Metallica\n    - It opened the album.\n- "Holy Wars" by Megadeth');
             expect(user).toContain('Judith rang about one of those records');
             expect(user).toContain('which is a year given wrongly. That is their angle on the record');
-            expect(user).toContain('What Dale keeps coming back to about records is songs nobody rated until they did.');
+            expect(user).toContain("Dale's own thing at the moment is songs nobody rated until they did, which they may bring to the records.");
         });
 
         // The records are the source material. Telling the outline it has none, and that the station

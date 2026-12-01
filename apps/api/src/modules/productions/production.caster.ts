@@ -10,7 +10,7 @@ import { triviaOf } from '#modules/personas/persona.sheet.js';
 import { PersonaRepository } from '#modules/personas/persona.repository.js';
 import { SegmentRepository } from '#modules/render/segment.repository.js';
 import { errorText } from '#modules/shared/error.text.js';
-import { rotationOf } from '#modules/shared/rotation.js';
+import { drawOf, rotationOf } from '#modules/shared/rotation.js';
 import {
     callerCount,
     callerMember,
@@ -38,6 +38,28 @@ export const CALL_RECORDS = 4;
  * and its artist, so a call has something about each rather than four things about the first.
  */
 const CALL_FACTS: FactBudget = { limit: 2, spread: true };
+
+/**
+ * The share of banters that are about what the show has just played, rather than about the host's
+ * preoccupation.
+ *
+ * Half, because both halves are the show: the presenters riffing on the record that just finished is
+ * what a co-hosted show sounds like, and the characters' own business (the guitar in the shop window,
+ * the car that will not start) is what stops it sounding like a review. Every banter was about a
+ * preoccupation until 2026-12-01, and on Wayne's World that meant the same handful of subjects came
+ * round several times a show, one of them twice in forty minutes.
+ */
+export const BANTER_RECORDS_SHARE = 0.5;
+
+/**
+ * Whether this banter is one of the share about the records.
+ *
+ * `drawOf` rather than `rotationOf`, and salted, so the draw is independent of the preoccupation,
+ * which `rotationOf` spreads over the same production id: two draws over one linear hash move in step,
+ * and the records would always land on the same preoccupations. Deterministic, so a banter re-cast
+ * after a lost pass is about what it was about the first time.
+ */
+export const banterIsAboutTheRecords = (productionId: string): boolean => drawOf(`${productionId}:records`) < BANTER_RECORDS_SHARE;
 
 /**
  * Who is on this programme.
@@ -72,6 +94,10 @@ const CALL_FACTS: FactBudget = { limit: 2, spread: true };
  * other host's callers ring about the host's preoccupation and are handed no records at all, since
  * a list of titles in a prompt is a call about the titles, which is what the conspiracy show's
  * calls were before anybody meant them to be.
+ *
+ * A banter is the presenters on their own show, so the records are theirs to talk about whoever is
+ * presenting: half of them are handed the records ({@link BANTER_RECORDS_SHARE}), and a keen host's
+ * every one. The rest are about the host's preoccupation, as every banter was before.
  *
  * ## A station with no callers is an ordinary state
  *
@@ -108,7 +134,11 @@ export class ProductionCaster {
         const host = hostMember(presenting, production.id, this.config.get(TEMPLATE_KEYS.djName, ''));
         if (!this.wantsCallers(production.kind)) return [host];
         if (production.kind.trim().toLowerCase() === VISIT_KIND) return [host, await this.guest(presenting?.id, production)];
-        if (production.kind.trim().toLowerCase() === BANTER_KIND) return [host, ...(await this.coHosts(presenting?.id, production))];
+        if (production.kind.trim().toLowerCase() === BANTER_KIND) {
+            const coHosts = await this.coHosts(presenting?.id, production);
+            const aboutTheRecords = triviaOf(presenting) === 'keen' || banterIsAboutTheRecords(production.id);
+            return [await this.withRecords(host, production, aboutTheRecords), ...coHosts];
+        }
 
         try {
             // Whoever may ring THIS host: the ones tied to them, and everybody tied to nobody.
@@ -200,9 +230,9 @@ export class ProductionCaster {
         return coHosts;
     }
 
-    /** The host, carrying what their show has just played when their show is about the records. */
-    private async withRecords(host: CastMember, production: Production, keen: boolean): Promise<CastMember> {
-        if (!keen || production.broadcastId === undefined) return host;
+    /** The host, carrying what their show has just played when this programme is about the records. */
+    private async withRecords(host: CastMember, production: Production, wanted: boolean): Promise<CastMember> {
+        if (!wanted || production.broadcastId === undefined) return host;
 
         const records = await this.records(production.broadcastId, production.id);
         return records.length === 0 ? host : { ...host, records };
@@ -232,9 +262,12 @@ export class ProductionCaster {
                 return { title, artist, ...(known === undefined || known.length === 0 ? {} : { facts: known }) };
             });
         } catch (error) {
-            this.logger.warn(`productions: could not read what this show has played, so the call is about the host instead (${errorText(error)})`, {
-                production: productionId,
-            });
+            this.logger.warn(
+                `productions: could not read what this show has played, so the programme is about the host instead (${errorText(error)})`,
+                {
+                    production: productionId,
+                },
+            );
             return [];
         }
     }

@@ -5,7 +5,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { ProductionCaster } from '../../../src/modules/productions/production.caster.js';
+import { BANTER_RECORDS_SHARE, banterIsAboutTheRecords, ProductionCaster } from '../../../src/modules/productions/production.caster.js';
+import { rotationOf } from '../../../src/modules/shared/rotation.js';
 import type { Production } from '../../../src/modules/productions/production.js';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -335,5 +336,71 @@ describe('casting a banter', () => {
         const { caster } = build({ roster: [host('lemmy')], onAir: { broadcastId: 'b-2', coHostPersonaIds: ['id-lemmy'] } });
 
         await expect(caster.cast(production({ kind: 'banter', broadcastId: 'b-1' }), 9)).rejects.toThrow();
+    });
+});
+
+// Every banter used to be about a preoccupation, so on Wayne's World the same few subjects came round
+// several times a show. Half of them are about what the show just played now, whoever is presenting.
+describe('the records a banter is about', () => {
+    const host = (key: string) => ({ ...caller(key), kinds: ['host' as const] });
+    const played = [{ trackId: 't1', title: 'Whole Lotta Love', artist: 'Led Zeppelin' }];
+    const onAir = { broadcastId: 'b-1', coHostPersonaIds: ['id-garth'] };
+    const ids = Array.from({ length: 2000 }, (_, index) => `prod-${index}`);
+    const aboutTheRecords = ids.find(banterIsAboutTheRecords) ?? '';
+    const aboutTheHost = ids.find(id => !banterIsAboutTheRecords(id)) ?? '';
+
+    it('hands the show’s records to the host on a banter that is about them, keen or not', async () => {
+        const { caster, plays } = build({ roster: [host('garth')], onAir, played, facts: new Map([['t1', ['It opened the album.']]]) });
+
+        const cast = await caster.cast(production({ id: aboutTheRecords, kind: 'banter', broadcastId: 'b-1' }), 9);
+
+        expect(plays.recordsDuringBroadcast).toHaveBeenCalledWith('b-1', 4);
+        expect(cast.map(member => member.role)).toEqual(['host', 'cohost']);
+        expect(cast[0]?.records).toEqual([{ title: 'Whole Lotta Love', artist: 'Led Zeppelin', facts: ['It opened the album.'] }]);
+    });
+
+    it('reads nothing for a banter about the host’s own business', async () => {
+        const { caster, plays } = build({ roster: [host('garth')], onAir, played });
+
+        const cast = await caster.cast(production({ id: aboutTheHost, kind: 'banter', broadcastId: 'b-1' }), 9);
+
+        expect(cast[0]).not.toHaveProperty('records');
+        expect(plays.recordsDuringBroadcast).not.toHaveBeenCalled();
+    });
+
+    it('hands a keen host the records on every banter', async () => {
+        const { caster } = build({ roster: [host('garth')], onAir, played, keen: true });
+
+        const cast = await caster.cast(production({ id: aboutTheHost, kind: 'banter', broadcastId: 'b-1' }), 9);
+
+        expect(cast[0]?.records).toEqual([{ title: 'Whole Lotta Love', artist: 'Led Zeppelin' }]);
+    });
+
+    // The records make a banter better and never make it possible.
+    it('keeps the banter when the records cannot be read', async () => {
+        const { caster } = build({ roster: [host('garth')], onAir, playsThrow: true });
+
+        const cast = await caster.cast(production({ id: aboutTheRecords, kind: 'banter', broadcastId: 'b-1' }), 9);
+
+        expect(cast.map(member => member.role)).toEqual(['host', 'cohost']);
+        expect(cast[0]).not.toHaveProperty('records');
+    });
+
+    it('is about the records on about half of them', () => {
+        const share = ids.filter(banterIsAboutTheRecords).length / ids.length;
+
+        expect(share).toBeGreaterThan(BANTER_RECORDS_SHARE - 0.05);
+        expect(share).toBeLessThan(BANTER_RECORDS_SHARE + 0.05);
+    });
+
+    // Drawn over the same id as the preoccupation, a linear hash would tie the records to the same
+    // preoccupations every time. The draw is salted and avalanched, so each preoccupation gets both.
+    it('draws independently of the preoccupation', () => {
+        for (let slot = 0; slot < 6; slot++) {
+            const inSlot = ids.filter(id => rotationOf(id) % 6 === slot);
+            const share = inSlot.filter(banterIsAboutTheRecords).length / inSlot.length;
+            expect(share).toBeGreaterThan(0.35);
+            expect(share).toBeLessThan(0.65);
+        }
     });
 });

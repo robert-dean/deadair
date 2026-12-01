@@ -144,6 +144,9 @@ describe('joining a party', () => {
         expect(claims).toEqual({ actorType: 'guest', partyPassId: 'pass-1' });
         expect(factor.kind).toBe('possession');
         expect(Math.round(lifetime.as('hours'))).toBe(3);
+        // No refresh token, so the one access token lasts as long as the pass rather than an hour.
+        const [, accessLifetime] = sessions.issueTokenForSession.mock.calls[0] as unknown as [string, { as: (u: string) => number }];
+        expect(Math.round(accessLifetime.as('hours'))).toBe(3);
         // The bearer only: a refresh token would outlive nothing and is never handed over.
         expect(joined).toEqual({ accessToken: 'jwt', expiresAt: pass.expiresAt });
         expect(JSON.stringify(joined)).not.toContain('never-sent');

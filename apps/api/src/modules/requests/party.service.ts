@@ -91,14 +91,18 @@ export class PartyService {
         // already means: it never counts as a second factor or a recent one (`auth.recent.factor`
         // excludes it), so a guest's session can never pass a step-up. The method list is closed, and
         // a guest is told apart by its `actorType` claim, never by this.
-        const lifetime = pass.expiresAt.diffNow();
+        //
+        // A guest is given no refresh token, so its one access token has to last as long as the pass
+        // does, rather than the hour a signed-in operator's does.
+        const remaining = pass.expiresAt.diffNow();
+        const lifetime = remaining.as('milliseconds') > 0 ? remaining : Duration.fromMillis(1);
         const session = await this.sessions.createSession(
             actor.id,
             { actorType: 'guest', partyPassId: pass.id },
             { method: 'apikey', methodId: pass.id, kind: 'possession', issuedAt: DateTime.utc(), authenticatedAt: DateTime.utc() },
-            lifetime.as('milliseconds') > 0 ? lifetime : Duration.fromMillis(1),
+            lifetime,
         );
-        const token = await this.sessions.issueTokenForSession(session.sessionToken);
+        const token = await this.sessions.issueTokenForSession(session.sessionToken, lifetime);
         return { accessToken: token.accessToken, expiresAt: pass.expiresAt };
     }
 

@@ -1,6 +1,6 @@
 ---
 title: 'FidoFactorRegistrationVerification'
-sidebar_position: 86
+sidebar_position: 88
 mdx:
     format: 'md'
 ---

@@ -265,6 +265,61 @@ public struct UserSignIn: Codable, Equatable, Sendable {
     }
 }
 
+public enum UserAuditAction: Codable, CaseIterable, Hashable, Sendable {
+    case roleChanged
+    case deactivated
+    case reactivated
+    case signedOut
+    case mfaReset
+
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: encoding it throws an `EncodingError`.
+    case unknown
+
+    /// The members the contract declares. `unknown` is not one of them.
+    public static let allCases: [UserAuditAction] = [.roleChanged, .deactivated, .reactivated, .signedOut, .mfaReset]
+
+    /// The wire spelling, or `nil` for `unknown`, which has none.
+    public var rawValue: String? {
+        switch self {
+        case .roleChanged: return "role_changed"
+        case .deactivated: return "deactivated"
+        case .reactivated: return "reactivated"
+        case .signedOut: return "signed_out"
+        case .mfaReset: return "mfa_reset"
+        case .unknown: return nil
+        }
+    }
+
+    /// The member a wire spelling names, or `nil` for one this SDK does not know.
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "role_changed": self = .roleChanged
+        case "deactivated": self = .deactivated
+        case "reactivated": self = .reactivated
+        case "signed_out": self = .signedOut
+        case "mfa_reset": self = .mfaReset
+        default: return nil
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = Self(rawValue: try container.decode(String.self)) ?? .unknown
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        guard let rawValue else {
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "UserAuditAction.unknown has no wire spelling, so it cannot be sent")
+            )
+        }
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
 /// The role a person should hold
 public struct UserRoleChange: Codable, Equatable, Sendable {
     /// Replaces whatever role they held
@@ -345,6 +400,66 @@ public struct UserPageInput: Codable, Equatable, Sendable {
     }
 }
 
+/// Something an admin did to a person's account
+public struct UserAuditEvent: Codable, Equatable, Sendable {
+    /// When
+    public var occurredAt: Date
+    /// What was done
+    public var action: UserAuditAction
+    /// The admin who did it. Absent once that account is gone
+    public var actorId: UUID?
+    /// The admin's address, when they have one
+    public var actorEmail: String?
+    /// For a role change, the role they held before
+    public var fromRole: PlatformRole?
+    /// For a role change, the role they were given
+    public var toRole: PlatformRole?
+    /// The address the admin's request came from
+    public var ip: String?
+
+    public init(occurredAt: Date, action: UserAuditAction, actorId: UUID? = nil, actorEmail: String? = nil, fromRole: PlatformRole? = nil, toRole: PlatformRole? = nil, ip: String? = nil) {
+        self.occurredAt = occurredAt
+        self.action = action
+        self.actorId = actorId
+        self.actorEmail = actorEmail
+        self.fromRole = fromRole
+        self.toRole = toRole
+        self.ip = ip
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case occurredAt = "occurredAt"
+        case action = "action"
+        case actorId = "actorId"
+        case actorEmail = "actorEmail"
+        case fromRole = "fromRole"
+        case toRole = "toRole"
+        case ip = "ip"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.occurredAt = try container.decode(Date.self, forKey: .occurredAt)
+        self.action = try container.decode(UserAuditAction.self, forKey: .action)
+        self.actorId = try container.decodeIfPresent(UUID.self, forKey: .actorId)
+        self.actorEmail = try container.decodeIfPresent(String.self, forKey: .actorEmail)
+        self.fromRole = try container.decodeIfPresent(PlatformRole.self, forKey: .fromRole)
+        self.toRole = try container.decodeIfPresent(PlatformRole.self, forKey: .toRole)
+        self.ip = try container.decodeIfPresent(String.self, forKey: .ip)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.occurredAt, forKey: .occurredAt)
+        try container.encode(self.action, forKey: .action)
+        try container.encodeIfPresent(self.actorId, forKey: .actorId)
+        try container.encodeIfPresent(self.actorEmail, forKey: .actorEmail)
+        try container.encodeIfPresent(self.fromRole, forKey: .fromRole)
+        try container.encodeIfPresent(self.toRole, forKey: .toRole)
+        try container.encodeIfPresent(self.ip, forKey: .ip)
+    }
+}
+
 /// A person, with how they sign in and where they are signed in
 public struct UserDetail: Codable, Equatable, Sendable {
     /// The person's account id
@@ -367,8 +482,10 @@ public struct UserDetail: Codable, Equatable, Sendable {
     public var sessions: [Session]
     /// Their most recent sign-ins, newest first
     public var signIns: [UserSignIn]
+    /// What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step
+    public var adminActions: [UserAuditEvent]
 
-    public init(id: UUID, email: String? = nil, role: PlatformRole? = nil, active: Bool, createdAt: Date, lastSignInAt: Date? = nil, hasStrongFactor: Bool, factors: [UserFactor], sessions: [Session], signIns: [UserSignIn]) {
+    public init(id: UUID, email: String? = nil, role: PlatformRole? = nil, active: Bool, createdAt: Date, lastSignInAt: Date? = nil, hasStrongFactor: Bool, factors: [UserFactor], sessions: [Session], signIns: [UserSignIn], adminActions: [UserAuditEvent]) {
         self.id = id
         self.email = email
         self.role = role
@@ -379,6 +496,7 @@ public struct UserDetail: Codable, Equatable, Sendable {
         self.factors = factors
         self.sessions = sessions
         self.signIns = signIns
+        self.adminActions = adminActions
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -392,6 +510,7 @@ public struct UserDetail: Codable, Equatable, Sendable {
         case factors = "factors"
         case sessions = "sessions"
         case signIns = "signIns"
+        case adminActions = "adminActions"
     }
 
     public init(from decoder: Decoder) throws {
@@ -406,6 +525,7 @@ public struct UserDetail: Codable, Equatable, Sendable {
         self.factors = try container.decode([UserFactor].self, forKey: .factors)
         self.sessions = try container.decode([Session].self, forKey: .sessions)
         self.signIns = try container.decode([UserSignIn].self, forKey: .signIns)
+        self.adminActions = try container.decode([UserAuditEvent].self, forKey: .adminActions)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -420,6 +540,7 @@ public struct UserDetail: Codable, Equatable, Sendable {
         try container.encode(self.factors, forKey: .factors)
         try container.encode(self.sessions, forKey: .sessions)
         try container.encode(self.signIns, forKey: .signIns)
+        try container.encode(self.adminActions, forKey: .adminActions)
     }
 }
 
@@ -445,8 +566,10 @@ public struct UserDetailInput: Codable, Equatable, Sendable {
     public var sessions: [SessionInput]
     /// Their most recent sign-ins, newest first
     public var signIns: [UserSignIn]
+    /// What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step
+    public var adminActions: [UserAuditEvent]
 
-    public init(id: UUID, email: String? = nil, role: PlatformRole? = nil, active: Bool, createdAt: Date, lastSignInAt: Date? = nil, hasStrongFactor: Bool, factors: [UserFactor], sessions: [SessionInput], signIns: [UserSignIn]) {
+    public init(id: UUID, email: String? = nil, role: PlatformRole? = nil, active: Bool, createdAt: Date, lastSignInAt: Date? = nil, hasStrongFactor: Bool, factors: [UserFactor], sessions: [SessionInput], signIns: [UserSignIn], adminActions: [UserAuditEvent]) {
         self.id = id
         self.email = email
         self.role = role
@@ -457,6 +580,7 @@ public struct UserDetailInput: Codable, Equatable, Sendable {
         self.factors = factors
         self.sessions = sessions
         self.signIns = signIns
+        self.adminActions = adminActions
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -470,6 +594,7 @@ public struct UserDetailInput: Codable, Equatable, Sendable {
         case factors = "factors"
         case sessions = "sessions"
         case signIns = "signIns"
+        case adminActions = "adminActions"
     }
 
     public init(from decoder: Decoder) throws {
@@ -484,6 +609,7 @@ public struct UserDetailInput: Codable, Equatable, Sendable {
         self.factors = try container.decode([UserFactor].self, forKey: .factors)
         self.sessions = try container.decode([SessionInput].self, forKey: .sessions)
         self.signIns = try container.decode([UserSignIn].self, forKey: .signIns)
+        self.adminActions = try container.decode([UserAuditEvent].self, forKey: .adminActions)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -498,6 +624,7 @@ public struct UserDetailInput: Codable, Equatable, Sendable {
         try container.encode(self.factors, forKey: .factors)
         try container.encode(self.sessions, forKey: .sessions)
         try container.encode(self.signIns, forKey: .signIns)
+        try container.encode(self.adminActions, forKey: .adminActions)
     }
 }
 

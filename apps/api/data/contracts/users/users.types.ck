@@ -39,10 +39,23 @@ contract UserSignIn: { # One time a person signed in
     userAgent?: string(max=512) # The app or browser that asked
 }
 
+contract UserAuditAction: enum(role_changed, deactivated, reactivated, signed_out, mfa_reset)
+
+contract UserAuditEvent: { # Something an admin did to a person's account
+    occurredAt: datetime # When
+    action: UserAuditAction # What was done
+    actorId?: uuid # The admin who did it. Absent once that account is gone
+    actorEmail?: string(max=320) # The admin's address, when they have one
+    fromRole?: PlatformRole # For a role change, the role they held before
+    toRole?: PlatformRole # For a role change, the role they were given
+    ip?: string(max=64) # The address the admin's request came from
+}
+
 contract UserDetail: UserSummary & { # A person, with how they sign in and where they are signed in
     factors: array(UserFactor) # Every way they can sign in
     sessions: array(Session) # Where they are signed in now
     signIns: array(UserSignIn) # Their most recent sign-ins, newest first
+    adminActions: array(UserAuditEvent) # What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step
 }
 
 contract UserRoleChange: { # The role a person should hold

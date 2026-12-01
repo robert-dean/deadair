@@ -12,11 +12,15 @@ import { AfterCommit } from '#modules/data/after.commit.js';
 import { MailService } from '#modules/mail/mail.service.js';
 import { Logger } from '@maroonedsoftware/logger';
 import { UsersRepository, type UserRow } from './users.repository.js';
+import { UserAuditRepository, type UserAuditAction, type UserAuditDetail } from './user.audit.repository.js';
 import { UserDetail, UserPage, UserSummary, type UserQueryInput, type UserRoleChange, type UserSignIn } from './types/users.types.js';
 import { errorText } from '#modules/shared/error.text.js';
 
 /** How many recent sign-ins a person's page shows. */
 export const RECENT_SIGN_INS = 20;
+
+/** How many of the admin actions taken on a person their page shows. */
+export const RECENT_ADMIN_ACTIONS = 50;
 
 /** The highest role a person holds, by `PLATFORM_ROLE_NAMES` order, for an account older than the one-role rule. */
 const roleFrom = (roles: ReadonlyArray<string>) => PLATFORM_ROLE_NAMES.find(role => roles.filter(isPlatformRoleName).includes(role));
@@ -44,6 +48,7 @@ const toSummary = (row: UserRow): UserSummary => {
 export class UsersService {
     constructor(
         private readonly users: UsersRepository,
+        private readonly audit: UserAuditRepository,
         private readonly actors: ActorsRepository,
         private readonly sessions: SessionActivityService,
         private readonly authz: AuthorizationContext,
@@ -76,10 +81,11 @@ export class UsersService {
         const row = await this.users.get(id);
         if (!row) throw httpError(404);
 
-        const [factors, sessions, signIns] = await Promise.all([
+        const [factors, sessions, signIns, adminActions] = await Promise.all([
             this.actors.listFactors(id, true),
             this.sessions.listSessionsForActor(id),
             this.sessions.listLoginsForActor(id, { limit: RECENT_SIGN_INS, offset: 0 }),
+            this.audit.listForSubject(id, RECENT_ADMIN_ACTIONS),
         ]);
 
         return await parseAndValidate(
@@ -99,6 +105,15 @@ export class UsersService {
                     ...(event.ip == null ? {} : { ip: event.ip }),
                     ...(event.userAgent == null ? {} : { userAgent: event.userAgent }),
                 })),
+                adminActions: adminActions.map(entry => ({
+                    occurredAt: entry.occurredAt,
+                    action: entry.action,
+                    ...(entry.actorId === undefined ? {} : { actorId: entry.actorId }),
+                    ...(entry.actorEmail === undefined ? {} : { actorEmail: entry.actorEmail }),
+                    ...(entry.detail?.fromRole === undefined ? {} : { fromRole: entry.detail.fromRole }),
+                    ...(entry.detail?.toRole === undefined ? {} : { toRole: entry.detail.toRole }),
+                    ...(entry.ip === undefined ? {} : { ip: entry.ip }),
+                })),
             },
             UserDetail,
         );
@@ -107,9 +122,10 @@ export class UsersService {
     /** Give a person `role`, which replaces the one they held. */
     async changeRole(id: string, body: UserRoleChange): Promise<UserSummary> {
         const callerId = await this.beginWrite();
-        await this.requirePerson(id);
+        const before = roleFrom((await this.requirePerson(id)).roles);
         await this.platformRoles.assertMayReassign(callerId, id, body.role);
         await this.platformRoles.assign(id, body.role, callerId);
+        await this.record(callerId, id, 'role_changed', { ...(before === undefined ? {} : { fromRole: before }), toRole: body.role });
         return await this.summaryOf(id);
     }
 
@@ -125,20 +141,23 @@ export class UsersService {
         await this.platformRoles.assertMayDeactivate(callerId, id);
         await this.actors.update(id, false);
         await this.sessionService.revokeAllForSubject(id, 'logout');
+        await this.record(callerId, id, 'deactivated');
         return await this.summaryOf(id);
     }
 
     async reactivate(id: string): Promise<UserSummary> {
-        await this.beginWrite();
+        const callerId = await this.beginWrite();
         await this.requirePerson(id);
         await this.actors.update(id, true);
+        await this.record(callerId, id, 'reactivated');
         return await this.summaryOf(id);
     }
 
     async signOut(id: string): Promise<void> {
-        await this.beginWrite();
+        const callerId = await this.beginWrite();
         await this.requirePerson(id);
         await this.sessionService.revokeAllForSubject(id, 'logout');
+        await this.record(callerId, id, 'signed_out');
     }
 
     /**
@@ -148,12 +167,13 @@ export class UsersService {
      * still signed in on the console is exactly who needs it.
      */
     async resetMfa(id: string): Promise<void> {
-        await this.beginWrite();
+        const callerId = await this.beginWrite();
         await this.requirePerson(id);
         const [authenticators, passkeys] = await Promise.all([this.authenticatorFactors.listFactors(id), this.fidoFactors.listFactors(id)]);
         for (const factor of authenticators) await this.authenticatorFactors.deleteFactor(id, factor.id);
         for (const factor of passkeys) await this.fidoFactors.deleteFactor(id, factor.id);
         await this.sessionService.revokeAllForSubject(id, 'logout');
+        await this.record(callerId, id, 'mfa_reset');
 
         // A notice to the person, so a reset they did not ask for is noticed. After the commit, and
         // never allowed to undo the reset: a station with no mail server, or one that refuses,
@@ -167,6 +187,21 @@ export class UsersService {
                 });
             });
         }
+    }
+
+    /**
+     * Write down who did what to whom, in the request's transaction, so the action and its record
+     * commit together. The address is the one the rate limiter keys on, never a raw peer behind the edge.
+     */
+    private async record(callerId: string, subjectId: string, action: UserAuditAction, detail?: UserAuditDetail): Promise<void> {
+        const ip = this.authz.request.clientAddress ?? this.authz.request.ipAddress;
+        await this.audit.append({
+            actorId: callerId,
+            subjectId,
+            action,
+            ...(detail === undefined ? {} : { detail }),
+            ...(ip === undefined ? {} : { ip }),
+        });
     }
 
     /** An admin, who has proved a strong factor recently if they hold one. Answers who is acting. */

@@ -15,6 +15,7 @@ import { isAuthenticated, isSessionActive, useSession } from '../auth/session.st
 import { usePlayoutStatus } from '../api/playout.queries';
 import { useStationAttention } from '../api/station.queries';
 import { ApiStatusBanner } from '../components/shared/api.status.banner';
+import { OperatorMfaBanner } from '../components/shell/operator.mfa.banner';
 import { ErrorAlert } from '../components/shared/error.alert';
 import { usePhone } from '../components/shared/use.phone';
 import { JumpTo } from '../components/shell/jump.to';
@@ -174,6 +175,9 @@ export function RootLayout() {
                     its own spacing and renders nothing at all while the station answers, so there
                     is no wrapper here holding a gap open for a banner that is not there. */}
                 <ApiStatusBanner />
+                {/* An admin with nothing but a password is warned on every page but the one that
+                    fixes it, where the cards below already say what to add. */}
+                <OperatorMfaBanner enabled={desk && !pathname.startsWith('/settings/security')} />
                 {logoutError ? (
                     <Box mb="lg">
                         <ErrorAlert

@@ -309,6 +309,17 @@ export const SessionFactorInput = z.strictObject({
 export type SessionFactorInput = z.infer<typeof SessionFactorInput>;
 
 /**
+ * What signing out the other devices did
+ * generated from [SessionsEnded](../../../../data/contracts/authentication/authentication.types.ck)
+ */
+export const SessionsEnded = z.strictObject({
+    ended: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
+        .describe('How many sessions were ended'),
+});
+export type SessionsEnded = z.infer<typeof SessionsEnded>;
+
+/**
  * Optional metadata supplied to a revoke action
  * generated from [SessionRevoke](../../../../data/contracts/authentication/authentication.types.ck)
  */
@@ -803,6 +814,20 @@ export const PublicKeyCredentialWithAttestation = PublicKeyCredential.extend({
     response: FidoAuthenticatorAttestationResponse.describe('The authenticator attestation response'),
 });
 export type PublicKeyCredentialWithAttestation = z.infer<typeof PublicKeyCredentialWithAttestation>;
+
+/**
+ * Every device an account is signed in on, newest first
+ * generated from [SessionList](../../../../data/contracts/authentication/authentication.types.ck)
+ */
+export const SessionList = z.strictObject({
+    sessions: z.array(Session),
+});
+export type SessionList = z.infer<typeof SessionList>;
+
+export const SessionListInput = z.strictObject({
+    sessions: z.array(SessionInput),
+});
+export type SessionListInput = z.infer<typeof SessionListInput>;
 
 /**
  * Every API key the account holds, newest first, revoked and expired keys included

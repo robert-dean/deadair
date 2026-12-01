@@ -72,3 +72,73 @@ describe('SessionsService.revokeCurrentSession', () => {
         expect(activity.revokeSession).not.toHaveBeenCalled();
     });
 });
+
+describe('SessionsService, the caller’s own devices', () => {
+    const listed = (sessionToken: string, issuedAt: string) => ({
+        sessionToken,
+        actorId: '6f1c1b1e-9d1a-4c43-9f3e-2a7c1f0b5d10',
+        issuedAt,
+        expiresAt: '2026-12-30T00:00:00.000Z',
+        lastAccessedAt: issuedAt,
+        factors: [],
+        ip: null,
+        userAgent: null,
+        isCurrent: sessionToken === 'test-session',
+    });
+
+    const activityWith = (...sessions: ReturnType<typeof listed>[]) => ({
+        listSessionsForActor: vi.fn(async () => sessions),
+        revokeSession: vi.fn(async () => undefined),
+        revokeAllOtherSessions: vi.fn(async () => sessions.length - 1),
+    });
+
+    const serviceOver = (activity: ReturnType<typeof activityWith>, actor: UserActor = userActor('u-1', ['listener'])) =>
+        new SessionsService(activity as unknown as SessionActivityService, new AuthorizationContext(actor), {} as ResponseCookieJar);
+
+    it('lists them newest first, with the one asking marked', async () => {
+        const activity = activityWith(listed('older', '2026-11-01T00:00:00.000Z'), listed('test-session', '2026-11-20T00:00:00.000Z'));
+
+        const { sessions } = await serviceOver(activity).listForCurrentUser();
+
+        expect(sessions.map(s => s.sessionToken)).toEqual(['test-session', 'older']);
+        expect(sessions[0]?.isCurrent).toBe(true);
+        expect(activity.listSessionsForActor).toHaveBeenCalledWith('u-1', 'test-session');
+    });
+
+    it('ends one of the caller’s own sessions', async () => {
+        const activity = activityWith(listed('test-session', '2026-11-20T00:00:00.000Z'), listed('phone', '2026-11-01T00:00:00.000Z'));
+
+        await serviceOver(activity).revokeMine('phone');
+
+        expect(activity.revokeSession).toHaveBeenCalledWith('phone');
+    });
+
+    it('never ends somebody else’s session, however well its token is known', async () => {
+        // The caller's list is the only place a token is looked up, so a token from anybody
+        // else's account is simply not found: 404, the same as one that never existed.
+        const activity = activityWith(listed('test-session', '2026-11-20T00:00:00.000Z'));
+
+        await expect(serviceOver(activity).revokeMine('somebody-elses')).rejects.toMatchObject({ statusCode: 404 });
+        expect(activity.revokeSession).not.toHaveBeenCalled();
+        expect(activity.listSessionsForActor).toHaveBeenCalledWith('u-1');
+    });
+
+    it('signs out every other device and says how many', async () => {
+        const activity = activityWith(
+            listed('test-session', '2026-11-20T00:00:00.000Z'),
+            listed('a', '2026-11-02T00:00:00.000Z'),
+            listed('b', '2026-11-01T00:00:00.000Z'),
+        );
+
+        await expect(serviceOver(activity).revokeMyOtherSessions()).resolves.toEqual({ ended: 2 });
+        expect(activity.revokeAllOtherSessions).toHaveBeenCalledWith('u-1', 'test-session');
+    });
+
+    it('refuses a request made with an API key', async () => {
+        const activity = activityWith(listed('test-session', '2026-11-20T00:00:00.000Z'));
+        const keyed: UserActor = { ...userActor('u-1', ['listener']), apiKey: {} } as unknown as UserActor;
+
+        await expect(serviceOver(activity, keyed).revokeMine('test-session')).rejects.toSatisfy(IsHttpError);
+        expect(activity.revokeSession).not.toHaveBeenCalled();
+    });
+});

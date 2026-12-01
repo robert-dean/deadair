@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Alert, Button, Divider, Drawer, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import type { PlatformRole, UserDetail } from '@deadair/sdk';
+import type { TFunction } from 'i18next';
+import type { PlatformRole, UserAuditEvent, UserDetail } from '@deadair/sdk';
 
 import { useChangeUserRole, useDeactivateUser, useReactivateUser, useResetUserMfa, useSignOutUser, useUser } from '../../api/users.queries';
 import { ConfirmModal } from '../shared/confirm.modal';
@@ -196,9 +197,56 @@ function PersonDetail({ person, isSelf }: { person: UserDetail; isSelf: boolean 
                 )}
             </Stack>
 
+            <Stack gap="xs">
+                <Title order={3} size="h5">
+                    {t('people.drawer.adminActions.title')}
+                </Title>
+                {person.adminActions.length === 0 ? (
+                    <Text size="sm" c="dimmed">
+                        {t('people.drawer.adminActions.empty')}
+                    </Text>
+                ) : (
+                    person.adminActions.map(entry => <AdminActionLine key={`${entry.occurredAt.toISO()}-${entry.action}`} entry={entry} />)
+                )}
+            </Stack>
+
             <StepUpDialog gate={gate} />
         </Stack>
     );
+}
+
+/** One thing an admin did to this account: what, when, who, and from where. */
+function AdminActionLine({ entry }: { entry: UserAuditEvent }) {
+    const { t } = useTranslation('settings');
+    const who = entry.actorEmail ?? t('people.drawer.adminActions.formerAdmin');
+    const date = formatDate(entry.occurredAt);
+    return (
+        <Stack gap={0}>
+            <Text size="sm">{describeAdminAction(t, entry)}</Text>
+            <Text size="xs" c="dimmed" className="da-num">
+                {entry.ip ? t('people.drawer.adminActions.byFrom', { date, who, ip: entry.ip }) : t('people.drawer.adminActions.by', { date, who })}
+            </Text>
+        </Stack>
+    );
+}
+
+function describeAdminAction(t: TFunction<'settings'>, entry: UserAuditEvent): string {
+    switch (entry.action) {
+        case 'role_changed': {
+            const to = entry.toRole ? t(`people.role.${entry.toRole}`) : t('people.role.none');
+            return entry.fromRole
+                ? t('people.drawer.adminActions.action.roleChanged', { from: t(`people.role.${entry.fromRole}`), to })
+                : t('people.drawer.adminActions.action.roleGiven', { to });
+        }
+        case 'deactivated':
+            return t('people.drawer.adminActions.action.deactivated');
+        case 'reactivated':
+            return t('people.drawer.adminActions.action.reactivated');
+        case 'signed_out':
+            return t('people.drawer.adminActions.action.signedOut');
+        case 'mfa_reset':
+            return t('people.drawer.adminActions.action.mfaReset');
+    }
 }
 
 /**

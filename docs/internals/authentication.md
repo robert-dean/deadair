@@ -249,6 +249,42 @@ The console's no-cookie case is the same rule from the other side: `invalid_requ
 anonymous verdict, which is what stops a page with no cookie asking once per redirect, and anything
 that is not a refusal caches nothing, so the next navigation asks again.
 
+## Where you are signed in
+
+**A person lists and ends their own sessions, and nobody else's.** `GET /auth/sessions`,
+`DELETE /auth/sessions/{sessionToken}` and `POST /auth/sessions/sign-out-others`
+(`authentication.sessions.ck`, `SessionsService`) read the library's per-subject index for the
+caller and nothing else. Ending one looks the token up in the caller's own list first, so somebody
+else's token answers 404, the same as one that never existed: knowing a session's token is never
+enough to end it. All three go through `requireAuthentication`, so an API key or a connected app is
+refused. Neither ending asks for a step-up, as disconnecting an app does not: a stolen session gains nothing by
+ending sessions, and the person who lost a device must be able to end it without the factor they lost. The console draws them as Signed-in devices in Settings,
+Sign-in and security, with the device asking marked and offered no sign-out of its own.
+
+## What admins did to an account
+
+**Every admin action on somebody else's account is written down, in the same transaction as the
+action.** Changing a role, switching an account off or on, signing it out everywhere and resetting
+its second step each append a row to `deadair.user_audit_events` (`UserAuditRepository`) naming the
+admin, the person, the action, the address the rate limiter keys on, and for a role change the role
+before and after. Inside the transaction rather than best-effort, so an action that cannot be recorded
+is not made. Not `station_events`, although that table has an `actor_id`: the activity feed is
+readable by every listener and swept after the activity retention, and this is for those who manage
+people and is kept. It is read on a person's page (`GET /users/{id}`, `platform.manage`) as
+`adminActions`, newest first, and the console's person drawer lists it under "Changed by an admin".
+Nothing was recorded before migration 0149, so an older account's history starts empty.
+
+## An operator with only a password
+
+**An admin who signs in with nothing stronger than a password is warned, not refused.** That was
+decided, not defaulted: a station is often one person's on a home server, and locking its operator out
+of the console until they find their phone is the outcome to avoid. `OperatorMfaBanner` reads the same
+`GET /auth/factors` the security page does, only for an admin, and shows a warning on every page but
+Sign-in and security until the account has an authenticator, a passkey or a linked provider. The
+linked provider counts here, though `StrongFactorGate` never takes one as a step-up, because the
+provider asks for its own second step. It cannot be dismissed, and a failed read of the factors shows
+nothing rather than warning on a guess.
+
 ## Password lockout
 
 **Five wrong passwords lock out the CALLER for five minutes, not the account.** The library's

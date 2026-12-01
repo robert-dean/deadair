@@ -4,7 +4,7 @@ import { ErrorCodes } from '@deadair/error-codes';
 import { parseAndValidateArray } from '@maroonedsoftware/zod';
 import { AuthorizationContext } from '#modules/permissions/authorization.context.js';
 import { SessionActivityService } from './session.activity.service.js';
-import { AuthSession, Session } from '#modules/authentication/types/authentication.types.js';
+import { AuthSession, Session, SessionList, SessionsEnded } from '#modules/authentication/types/authentication.types.js';
 import { ResponseCookieJar } from './response.cookie.jar.js';
 
 @Injectable()
@@ -25,9 +25,25 @@ export class SessionsService {
         await this.activity.revokeSession(sessionToken);
     }
 
-    async listForCurrentUser(): Promise<{ data: Session[] }> {
+    /** Every device the caller is signed in on, newest first, with the one asking marked. */
+    async listForCurrentUser(): Promise<SessionList> {
         const { actorId, sessionToken } = this.authz.requireAuthentication();
-        return this.list(actorId, sessionToken);
+        const { data } = await this.list(actorId, sessionToken);
+        return { sessions: data.sort((a, b) => b.issuedAt.toMillis() - a.issuedAt.toMillis()) };
+    }
+
+    /**
+     * End one of the caller's own sessions.
+     *
+     * The token is looked up in the caller's OWN list and nowhere else, so knowing somebody else's
+     * session token is never enough to end it: theirs is not on the list, and the answer is the same
+     * 404 a token that never existed gets, which says nothing about whether it did.
+     */
+    async revokeMine(sessionToken: string): Promise<void> {
+        const { actorId } = this.authz.requireAuthentication();
+        const mine = await this.activity.listSessionsForActor(actorId);
+        if (!mine.some(session => session.sessionToken === sessionToken)) throw httpError(404);
+        await this.activity.revokeSession(sessionToken);
     }
 
     private async list(actorId: string, currentSessionToken?: string): Promise<{ data: Session[] }> {
@@ -86,8 +102,9 @@ export class SessionsService {
         return { actorId: actor.actorId, roles: [...actor.platformRoles].sort() };
     }
 
-    async revokeMyOtherSessions(): Promise<void> {
+    /** Sign out every device but the one asking. Answers how many sessions were ended. */
+    async revokeMyOtherSessions(): Promise<SessionsEnded> {
         const { actorId, sessionToken } = this.authz.requireAuthentication();
-        await this.activity.revokeAllOtherSessions(actorId, sessionToken);
+        return { ended: await this.activity.revokeAllOtherSessions(actorId, sessionToken) };
     }
 }

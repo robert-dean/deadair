@@ -657,6 +657,45 @@ paths:
                         'application/json':
                             schema:
                                 '$ref': '#/components/schemas/AuthSession'
+    '/auth/sessions':
+        get:
+            operationId: listForCurrentUser
+            summary: 'List my sessions'
+            description: 'Every device the caller is signed in on, newest first. The one making this request is marked `isCurrent`'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/SessionList'
+    '/auth/sessions/sign-out-others':
+        post:
+            operationId: revokeMyOtherSessions
+            summary: 'Sign out my other sessions'
+            description: 'Sign out every device the caller is signed in on except this one'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/SessionsEnded'
+    '/auth/sessions/{sessionToken}':
+        delete:
+            operationId: revokeMine
+            summary: 'End my session'
+            description: "Sign out one of the caller's own devices. A session that is not the caller's answers 404, as one that does not exist does"
+            parameters:
+                - name: sessionToken
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      maxLength: 255
+            responses:
+                '204':
+                    description: 'No content'
     '/catalog/artists':
         get:
             operationId: listArtists
@@ -8879,6 +8918,24 @@ components:
                 - factors
                 - isCurrent
             description: 'An active authentication session'
+        SessionList:
+            type: object
+            properties:
+                sessions:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/Session'
+            required: [sessions]
+            description: 'Every device an account is signed in on, newest first'
+        SessionsEnded:
+            type: object
+            properties:
+                ended:
+                    type: integer
+                    minimum: 0
+                    description: 'How many sessions were ended'
+            required: [ended]
+            description: 'What signing out the other devices did'
         PlatformRole:
             type: string
             enum: [admin, listener]
@@ -19854,6 +19911,39 @@ components:
                     description: 'The app or browser that asked'
             required: [occurredAt, method, mfaSatisfied]
             description: 'One time a person signed in'
+        UserAuditAction:
+            type: string
+            enum: [role_changed, deactivated, reactivated, signed_out, mfa_reset]
+        UserAuditEvent:
+            type: object
+            properties:
+                occurredAt:
+                    type: string
+                    format: date-time
+                    description: When
+                action:
+                    '$ref': '#/components/schemas/UserAuditAction'
+                    description: 'What was done'
+                actorId:
+                    type: string
+                    format: uuid
+                    description: 'The admin who did it. Absent once that account is gone'
+                actorEmail:
+                    type: string
+                    maxLength: 320
+                    description: "The admin's address, when they have one"
+                fromRole:
+                    '$ref': '#/components/schemas/PlatformRole'
+                    description: 'For a role change, the role they held before'
+                toRole:
+                    '$ref': '#/components/schemas/PlatformRole'
+                    description: 'For a role change, the role they were given'
+                ip:
+                    type: string
+                    maxLength: 64
+                    description: "The address the admin's request came from"
+            required: [occurredAt, action]
+            description: "Something an admin did to a person's account"
         UserDetail:
             allOf:
                 - '$ref': '#/components/schemas/UserSummary'
@@ -19874,7 +19964,12 @@ components:
                           items:
                               '$ref': '#/components/schemas/UserSignIn'
                           description: 'Their most recent sign-ins, newest first'
-                  required: [factors, sessions, signIns]
+                      adminActions:
+                          type: array
+                          items:
+                              '$ref': '#/components/schemas/UserAuditEvent'
+                          description: 'What admins have done to this account, newest first: role changes, switching it off or on, signing it out everywhere and resetting its second step'
+                  required: [factors, sessions, signIns, adminActions]
         UserRoleChange:
             type: object
             properties:

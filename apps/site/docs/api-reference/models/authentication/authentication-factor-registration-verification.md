@@ -1,6 +1,6 @@
 ---
 title: 'AuthenticationFactorRegistrationVerification'
-sidebar_position: 87
+sidebar_position: 89
 mdx:
     format: 'md'
 ---

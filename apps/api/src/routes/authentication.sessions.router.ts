@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { ServerKitRouter, requirePolicy } from '@maroonedsoftware/koa';
 import { SessionsService } from '#src/modules/authentication/sessions.service.js';
-import { AuthSession } from '../modules/authentication/types/authentication.types.js';
+import { AuthSession, SessionList, SessionsEnded } from '../modules/authentication/types/authentication.types.js';
+import { parseAndValidate } from '@maroonedsoftware/zod';
 
 /**
  * generated from [authentication.sessions.ck](../../data/contracts/authentication/authentication.sessions.ck)
@@ -30,4 +32,48 @@ AuthenticationSessionsRouter.get('/auth/session', requirePolicy({ policy: 'platf
     ctx.status = 200;
     ctx.type = 'application/json';
     ctx.body = result;
+});
+
+/**
+ * Every device the caller is signed in on, newest first. The one making this request is marked `isCurrent`
+ * from [authentication.sessions.ck](../../data/contracts/authentication/authentication.sessions.ck) `GET /auth/sessions`
+ */
+AuthenticationSessionsRouter.get('/auth/sessions', requirePolicy({ policy: 'platform.view' }), async ctx => {
+    const service = ctx.container.get(SessionsService);
+    const result: SessionList = await service.listForCurrentUser();
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Sign out every device the caller is signed in on except this one
+ * from [authentication.sessions.ck](../../data/contracts/authentication/authentication.sessions.ck) `POST /auth/sessions/sign-out-others`
+ */
+AuthenticationSessionsRouter.post('/auth/sessions/sign-out-others', requirePolicy({ policy: 'platform.view' }), async ctx => {
+    const service = ctx.container.get(SessionsService);
+    const result: SessionsEnded = await service.revokeMyOtherSessions();
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Sign out one of the caller's own devices. A session that is not the caller's answers 404, as one that does not exist does
+ * from [authentication.sessions.ck](../../data/contracts/authentication/authentication.sessions.ck) `DELETE /auth/sessions/{sessionToken}`
+ */
+AuthenticationSessionsRouter.delete('/auth/sessions/:sessionToken', requirePolicy({ policy: 'platform.view' }), async ctx => {
+    const { sessionToken } = await parseAndValidate(
+        ctx.params,
+        z.strictObject({
+            sessionToken: z.string().max(255),
+        }),
+    );
+
+    const service = ctx.container.get(SessionsService);
+    await service.revokeMine(sessionToken);
+
+    ctx.status = 204;
 });

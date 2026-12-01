@@ -19,6 +19,7 @@ import { PeopleCard } from './people.card';
 import { PluginGrantsCard } from './plugin.grants.card';
 import { ProvidersCard } from './providers.card';
 import { SecurityCard } from './security.card';
+import { SignedInDevicesCard } from './signed.in.devices.card';
 import { ApiKeysCard } from './api.keys.card';
 import { ChatAccountsCard } from './chat.accounts.card';
 import { SETTINGS_SECTIONS, type SettingsSection, type SettingsSectionId } from './settings.shell';
@@ -70,6 +71,7 @@ export function SettingsSectionPage({ section: id }: SettingsSectionPageProps) {
                     <Eyebrow>{t('page.security.account')}</Eyebrow>
                     <Stack gap="lg">
                         <SecurityCard />
+                        <SignedInDevicesCard />
                         <ApiKeysCard />
                         <ChatAccountsCard />
                         <ConnectedAppsCard />

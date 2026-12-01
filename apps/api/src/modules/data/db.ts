@@ -1491,6 +1491,16 @@ export interface DeadairTrackVocalOverrides {
   updatedAt: Generated<DateTime>;
 }
 
+export interface DeadairUserAuditEvents {
+  action: "role_changed" | "deactivated" | "reactivated" | "signed_out" | "mfa_reset";
+  actorId: string | null;
+  createdAt: Generated<DateTime>;
+  detail: Json | null;
+  id: Generated<string>;
+  ip: string | null;
+  subjectId: string;
+}
+
 export interface SchemaMigrations {
   version: string;
 }
@@ -1601,5 +1611,6 @@ export interface DB {
   "deadair.trackSkips": DeadairTrackSkips;
   "deadair.trackSources": DeadairTrackSources;
   "deadair.trackVocalOverrides": DeadairTrackVocalOverrides;
+  "deadair.userAuditEvents": DeadairUserAuditEvents;
   schemaMigrations: SchemaMigrations;
 }

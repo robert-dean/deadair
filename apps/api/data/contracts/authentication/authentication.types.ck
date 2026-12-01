@@ -338,6 +338,14 @@ contract Session: { # An active authentication session
     isCurrent: readonly boolean # True when this session matches the requesting session
 }
 
+contract SessionList: { # Every device an account is signed in on, newest first
+    sessions: array(Session)
+}
+
+contract SessionsEnded: { # What signing out the other devices did
+    ended: int(min=0) # How many sessions were ended
+}
+
 contract SessionRevoke: { # Optional metadata supplied to a revoke action
     reason?: string(max=255) | null # Free-form reason recorded with the revoke
 }

@@ -55,6 +55,7 @@ const detail = (person: typeof FRIEND | typeof ME) => ({
     factors: [{ method: 'password', methodId: 'p', kind: 'knowledge', label: 'password' }],
     sessions: [],
     signIns: [],
+    adminActions: [] as unknown[],
 });
 
 describe('PeopleCard', () => {
@@ -117,5 +118,36 @@ describe('PeopleCard', () => {
         expect(within(drawer).getAllByLabelText('Role')[0]).toBeDisabled();
         expect(within(drawer).queryByRole('button', { name: 'Switch off' })).not.toBeInTheDocument();
         expect(within(drawer).getByRole('button', { name: 'Reset second step' })).toBeInTheDocument();
+    });
+});
+
+describe('PersonDrawer, what admins did', () => {
+    it('says who changed the account, from where, and what they did', async () => {
+        readSession.mockResolvedValue({ actorId: 'u-me', roles: ['admin'] });
+        listUsers.mockResolvedValue(page([FRIEND]));
+        getUser.mockResolvedValue({
+            ...detail(FRIEND),
+            adminActions: [
+                {
+                    occurredAt: CREATED,
+                    action: 'role_changed',
+                    actorEmail: 'operator@example.com',
+                    fromRole: 'admin',
+                    toRole: 'listener',
+                    ip: '203.0.113.7',
+                },
+                { occurredAt: CREATED, action: 'mfa_reset' },
+            ],
+        });
+        const user = setupUser();
+        render(<PeopleCard />);
+
+        await user.click(await screen.findByRole('button', { name: 'Manage' }));
+
+        expect(await screen.findByText('Changed by an admin')).toBeInTheDocument();
+        expect(screen.getByText('Role changed from Admin to Listener')).toBeInTheDocument();
+        expect(screen.getByText(/operator@example\.com from 203\.0\.113\.7/)).toBeInTheDocument();
+        expect(screen.getByText('Second step reset')).toBeInTheDocument();
+        expect(screen.getByText(/an admin no longer here/)).toBeInTheDocument();
     });
 });

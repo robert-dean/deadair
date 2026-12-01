@@ -9,6 +9,12 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.109.0] — 2026-12-01
+
+- About half the banters on a co-hosted show are now about the records the show has just played, with what the station knows about each. The rest stay on the presenters' own preoccupations, as every banter was before. A host whose Trivia is set to Keen talks about the records in every banter. Before this, a show with only a handful of preoccupations kept returning to the same few subjects.
+- The Billboard plugin now offers the Billboard Holiday 100, the chart of the most popular holiday songs in the US. It is seasonal: Billboard publishes it from late November into early January, and every edition back to December 2011 can be read. A refill whose brief asks for Christmas music reaches it, so a December show can draw on what people are actually playing at Christmas rather than only the Christmas records in your library. Out of season, and for a week with no edition, it answers with the nearest edition billboard.com has.
+- Seasons, on Programme's Leans and rules tab, lean the station toward some genres on the same days every year, such as Christmas music from the first to the twenty-sixth of December. They favour those genres the way Lean toward does and never stop anything else playing, on every show or only the ones you pick. A lean you set by hand wins while it lasts, seasons on the same day add their genres together, and switching one off keeps it for next year.
+
 ## [0.108.1] — 2026-12-01
 
 - Adding an authenticator app or a passkey now starts a fresh sign-in session for the page you added it from, as signing in again with a second factor already did. You stay signed in, and your other devices are not affected. If somebody had copied your session token before you added the second factor, that copy no longer works.
@@ -2184,7 +2190,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.108.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.0...HEAD
+[0.109.0]: https://github.com/robert-dean/deadair/compare/v0.108.1...v0.109.0
 [0.108.1]: https://github.com/robert-dean/deadair/compare/v0.108.0...v0.108.1
 [0.108.0]: https://github.com/robert-dean/deadair/compare/v0.107.0...v0.108.0
 [0.107.0]: https://github.com/robert-dean/deadair/compare/v0.106.3...v0.107.0

@@ -44,6 +44,7 @@ export const bundledPluginDirs: string[] = [
     resolveBundledPluginDir('plugins/pandora'),
     resolveBundledPluginDir('plugins/musicbrainz'),
     resolveBundledPluginDir('plugins/lastfm'),
+    resolveBundledPluginDir('plugins/billboard'),
     resolveBundledPluginDir('plugins/deezer'),
     resolveBundledPluginDir('plugins/wikipedia'),
     resolveBundledPluginDir('plugins/lrclib'),

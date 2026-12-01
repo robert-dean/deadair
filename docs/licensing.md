@@ -79,6 +79,14 @@ nothing stops Deezer changing or closing the endpoints, as Spotify closed the eq
 applications in November 2024. The station degrades quietly if that happens: with no similarity
 source it programmes from your own library.
 
+**Billboard** is read for suggestions and never for audio, as Deezer is: a chart names records, and
+each one is then fetched from whichever provider holds it. Billboard publishes no API, so the plugin
+reads the chart pages billboard.com serves to anybody, a handful of pages a week: the current
+edition is read again every six hours, and an edition more than two weeks old is kept once read. Billboard's terms of use do not contemplate a program reading them, so whether that matters to
+you is your call rather than this project's, and nothing stops a redesign of those pages breaking the
+plugin until it is updated. The chart data is Billboard's; the station shows it to you and says a
+record's position on air, and republishing it is not something this project can license you to do.
+
 **YouTube Music** does not. There is no published playback API for it, the plugin authenticates with
 a cookie copied from a browser, and the audio is resolved by `ytaudio/`, a bundled service built on
 **yt-dlp**. Three things follow, and none of them is the software's to decide for you:

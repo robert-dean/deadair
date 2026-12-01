@@ -180,6 +180,18 @@ export class ChartSetGenerator extends SetGenerator {
      * The brief is matched against the NAME, the country and the genre of each chart, which is a
      * choice between documents rather than a filter over one. An operator's explicit setting wins
      * over the brief, because it is the more deliberate of the two.
+     *
+     * Each is matched as WHOLE words ({@link mentions}). It was containment, and a country is a
+     * two-letter code: every chart a US service offers is `US`, which "country music", "house" and
+     * "classics" all contain, so whichever US chart came first answered every one of those briefs
+     * and a genre chart further down the menu was never chosen. A genre of `pop` had the same
+     * problem with "a popular hits hour".
+     *
+     * Whole words are not enough for a country, so it is also matched in CAPITALS and LAST. The
+     * pronoun "us" and the Spanish "de" are whole words, and codes are written in capitals where
+     * those are not. And the menu is searched once per field (every name, then every genre, then
+     * every country) rather than once per chart, so "US country hits" reaches the country chart
+     * instead of stopping at the first chart whose code it names.
      */
     private async chooseChart(brief?: string): Promise<string | undefined> {
         const configured = this.config.get(CHART_GENERATOR_KEYS.chart, '').trim();
@@ -188,14 +200,12 @@ export class ChartSetGenerator extends SetGenerator {
         const charts = await this.charts.listCharts();
         if (charts.length === 0) return undefined;
 
-        const wanted = brief?.trim().toLowerCase();
+        const wanted = brief?.trim();
         if (wanted !== undefined && wanted.length > 0) {
-            const matched = charts.find(
-                chart =>
-                    wanted.includes(chart.name.toLowerCase()) ||
-                    (chart.genre !== undefined && wanted.includes(chart.genre.toLowerCase())) ||
-                    (chart.country !== undefined && wanted.includes(chart.country.toLowerCase())),
-            );
+            const matched =
+                charts.find(chart => mentions(wanted, chart.name)) ??
+                charts.find(chart => chart.genre !== undefined && mentions(wanted, chart.genre)) ??
+                charts.find(chart => chart.country !== undefined && mentions(wanted, chart.country.toUpperCase(), { exactCase: true }));
             if (matched) return matched.id;
         }
 
@@ -228,6 +238,22 @@ export class ChartSetGenerator extends SetGenerator {
     private discovering(): boolean {
         return settingIsOn(this.config, DISCOVER_KEY, DISCOVER_DEFAULT);
     }
+}
+
+/**
+ * Whether `text` holds `term` as whole words: a letter, a digit or a hyphen may not touch it on
+ * either side. "a night of heavy rock" mentions `rock`; "country music" does not mention `US`, and
+ * "k-pop" does not mention `pop`. A hyphen or a space inside the term matches either, so `hip-hop`
+ * is mentioned by "hip hop" too. Case is ignored unless `exactCase` asks otherwise.
+ */
+function mentions(text: string, term: string, options: { exactCase?: boolean } = {}): boolean {
+    const words = term
+        .trim()
+        .split(/[\s-]+/)
+        .filter(word => word.length > 0);
+    if (words.length === 0) return false;
+    const pattern = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]+');
+    return new RegExp(`(?<![\\p{L}\\p{N}-])${pattern}(?![\\p{L}\\p{N}-])`, options.exactCase === true ? 'u' : 'iu').test(text);
 }
 
 /**

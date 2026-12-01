@@ -10,7 +10,7 @@ choose can ask it what is on air with `/now` and ask for a record with `/request
 record to a channel as it goes to air, and your own chat account can skip a record or take the station
 off the air.
 
-[Plugins](../features/plugins.md#the-bundled-twenty-seven) says what each of the three chat plugins does
+[Plugins](../features/plugins.md#the-bundled-twenty-eight) says what each of the three chat plugins does
 and why none of them needs a public address.
 
 **You need** a station on air with music, signed in as an operator, and an account on the platform with

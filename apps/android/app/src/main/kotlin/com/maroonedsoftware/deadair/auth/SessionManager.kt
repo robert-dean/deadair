@@ -17,6 +17,7 @@ import com.maroonedsoftware.deadair.sdk.models.MfaChallengeFactor
 import com.maroonedsoftware.deadair.sdk.models.MfaRequiredResponse
 import com.maroonedsoftware.deadair.sdk.models.PasswordAuthenticationRequest
 import com.maroonedsoftware.deadair.sdk.models.RefreshTokenAuthenticationRequest
+import com.maroonedsoftware.deadair.sdk.models.RevokeRefreshTokenRequest
 import com.maroonedsoftware.deadair.sdk.runtime.SdkError
 import com.maroonedsoftware.deadair.settings.ListenerSettings
 import com.maroonedsoftware.deadair.station.StationUrl
@@ -476,6 +477,15 @@ class SessionManager(
             } catch (error: Exception) {
                 // Best effort. The station revokes the session on its side if it hears about it,
                 // and forgets it in thirty days if it does not.
+            }
+            // The bearer lasts an hour, so it has usually expired by now and the logout above ended
+            // nothing. The refresh token still names the session, and needs no bearer to end it. A
+            // station that predates the route answers 404, which is the old behaviour, so it is
+            // best effort too.
+            try {
+                sdkFor(station) { emptyMap() }.authenticationSessions.revokeRefreshToken(RevokeRefreshTokenRequest(refreshToken = session.refreshToken))
+            } catch (error: Exception) {
+                // As above.
             }
         }
 

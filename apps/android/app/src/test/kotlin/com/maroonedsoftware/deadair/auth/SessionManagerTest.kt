@@ -441,9 +441,29 @@ class SessionManagerTest {
 
         manager.signOut()
 
-        val logout = engine.requestHistory.single()
+        val (logout, revoke) = engine.requestHistory
         assertTrue(logout.url.encodedPath.endsWith("/auth/logout"))
         assertEquals("Bearer access-1", logout.headers[HttpHeaders.Authorization])
+        // The bearer has usually expired by the time somebody signs out, so the refresh token is what
+        // ends the session on the station, and it goes without one.
+        assertTrue(revoke.url.encodedPath.endsWith("/auth/revoke"))
+        assertNull(revoke.headers[HttpHeaders.Authorization])
+        assertTrue((revoke.body as OutgoingContent.ByteArrayContent).bytes().decodeToString().contains("\"refreshToken\":\"refresh-1\""))
+        assertEquals(2, engine.requestHistory.size)
+        assertNull(store.state.value)
+    }
+
+    @Test
+    fun `still signs out when the station predates the revoke route`() = runTest {
+        val store = FakeStore(signedIn())
+        val (manager, engine) = managerOver(store, backgroundScope) { request ->
+            if (request.url.encodedPath.endsWith("/auth/revoke")) respondError(HttpStatusCode.NotFound)
+            else respond(content = "", status = HttpStatusCode.NoContent)
+        }
+
+        manager.signOut()
+
+        assertEquals(2, engine.requestHistory.size)
         assertNull(store.state.value)
     }
 

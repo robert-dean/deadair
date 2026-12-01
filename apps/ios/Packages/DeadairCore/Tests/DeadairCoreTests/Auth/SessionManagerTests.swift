@@ -250,9 +250,25 @@ struct SessionManagerTests {
 
         await manager.signOut()
 
-        #expect(fake.requests.count == 1)
+        #expect(fake.requests.count == 2)
         #expect(fake.requests.first?.path.hasSuffix("/auth/logout") == true)
         #expect(fake.requests.first?.authorization == "Bearer access-1")
+        // The bearer has usually expired by the time somebody signs out, so the refresh token is what
+        // ends the session on the station, and it goes without one.
+        #expect(fake.requests.last?.path.hasSuffix("/auth/revoke") == true)
+        #expect(fake.requests.last?.authorization == nil)
+        #expect(fake.requests.last?.body.contains(#""refreshToken":"refresh-1""#) == true)
+        #expect(storage.session == nil)
+    }
+
+    @Test func stillSignsOutWhenTheStationPredatesTheRevokeRoute() async {
+        let storage = MemorySessionStorage(signedIn())
+        let fake = FakeStation { request in request.path.hasSuffix("/auth/revoke") ? .empty(404) : .empty(204) }
+        let manager = manager(storage, fake)
+
+        await manager.signOut()
+
+        #expect(fake.requests.count == 2)
         #expect(storage.session == nil)
     }
 

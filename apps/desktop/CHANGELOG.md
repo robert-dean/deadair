@@ -8,6 +8,10 @@ changes are in the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.19.3] — 2026-12-01
+
+- Signing out now ends the sign-in on the station as well as on this device, even when the app has not talked to the station for a while. Before, an app that signed out with an expired token forgot its own copy and left the sign-in valid on the station for up to thirty days.
+
 ## [0.19.2] — 2026-11-30
 
 - Starting a new show from Plan no longer fails when the brief runs past about 200 characters. The app sent the brief as the show's name too, and a name is held to 200; it now leaves the name to the station, which names the show after the brief. Needs a station on this release or later, or the new show is called "The station".
@@ -224,7 +228,8 @@ changes are in the [root changelog](../../CHANGELOG.md).
   address on first run. Listening needs no account; the desk appears when you sign in as the
   operator.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.2...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.3...HEAD
+[0.19.3]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.2...desktop-v0.19.3
 [0.19.2]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.1...desktop-v0.19.2
 [0.19.1]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.0...desktop-v0.19.1
 [0.19.0]: https://github.com/robert-dean/deadair/compare/desktop-v0.18.3...desktop-v0.19.0

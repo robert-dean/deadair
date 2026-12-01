@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.108.0] — 2026-12-01
+
+- A bundled Billboard plugin offers the Billboard song charts: the Hot 100, the Global 200 and eight genre charts, each with its records' positions last week, peaks and weeks on the chart. Any week's edition can be read back to each chart's first, and it needs no account or API key. Billboard publishes no API, so the plugin reads billboard.com's chart pages, and it reports a page it can no longer read as a failure rather than an empty chart.
+- A refill's chart share now finds a chart's name or genre in the brief only as words of their own, and its country code only when written in capitals, after every name and genre on the menu has had its chance. Before, a brief such as "an hour of country music" contained the letters of `US` and was answered from the first US chart on the menu, so a genre chart further down was never chosen.
+
 ## [0.107.0] — 2026-12-01
 
 - The station now records what an admin does to somebody's account: changing their role, switching them off or back on, signing them out everywhere and resetting their second step. Each record says who did it, when, and from which address. Open a person under Settings, People to see it, under "Changed by an admin". Only admins can read it, and it is kept rather than swept with the activity feed. Nothing was recorded before this release, so the history starts empty.
@@ -2175,7 +2180,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.107.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.108.0...HEAD
+[0.108.0]: https://github.com/robert-dean/deadair/compare/v0.107.0...v0.108.0
 [0.107.0]: https://github.com/robert-dean/deadair/compare/v0.106.3...v0.107.0
 [0.106.3]: https://github.com/robert-dean/deadair/compare/v0.106.2...v0.106.3
 [0.106.2]: https://github.com/robert-dean/deadair/compare/v0.106.1...v0.106.2

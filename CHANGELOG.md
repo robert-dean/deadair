@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.108.1] — 2026-12-01
+
+- Adding an authenticator app or a passkey now starts a fresh sign-in session for the page you added it from, as signing in again with a second factor already did. You stay signed in, and your other devices are not affected. If somebody had copied your session token before you added the second factor, that copy no longer works.
+
 ## [0.108.0] — 2026-12-01
 
 - A bundled Billboard plugin offers the Billboard song charts: the Hot 100, the Global 200 and eight genre charts, each with its records' positions last week, peaks and weeks on the chart. Any week's edition can be read back to each chart's first, and it needs no account or API key. Billboard publishes no API, so the plugin reads billboard.com's chart pages, and it reports a page it can no longer read as a failure rather than an empty chart.
@@ -2180,7 +2184,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.108.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.108.1...HEAD
+[0.108.1]: https://github.com/robert-dean/deadair/compare/v0.108.0...v0.108.1
 [0.108.0]: https://github.com/robert-dean/deadair/compare/v0.107.0...v0.108.0
 [0.107.0]: https://github.com/robert-dean/deadair/compare/v0.106.3...v0.107.0
 [0.106.3]: https://github.com/robert-dean/deadair/compare/v0.106.2...v0.106.3

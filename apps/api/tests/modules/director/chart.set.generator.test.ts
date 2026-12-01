@@ -199,6 +199,79 @@ describe('choosing which chart', () => {
         expect(fetchChart.mock.calls[0]![0]).toBe('deadair.lastfm:rock');
     });
 
+    it('matches a country code as a word, so a brief that merely contains its letters does not pick it', async () => {
+        // Every chart a US service offers is `US`, and "country music" contains "us". Matched by
+        // containment, the first US chart answered every such brief and the genre chart was unreachable.
+        const { generator, fetchChart } = build({
+            charts: [
+                { id: 'deadair.billboard:hot-100', pluginId: 'deadair.billboard', name: 'Billboard Hot 100', country: 'US' },
+                { id: 'deadair.billboard:country-songs', pluginId: 'deadair.billboard', name: 'Hot Country Songs', country: 'US', genre: 'country' },
+            ],
+        });
+
+        await generator.generate(inputs({ brief: 'an hour of country music' }));
+
+        expect(fetchChart.mock.calls[0]![0]).toBe('deadair.billboard:country-songs');
+    });
+
+    it.each([
+        ['give us an hour of country music', 'the pronoun "us" is a whole word, and codes are matched in capitals'],
+        ['US country hits', 'a genre named anywhere on the menu beats a country code'],
+    ])('reaches the genre chart from "%s" (%s)', async brief => {
+        const { generator, fetchChart } = build({
+            charts: [
+                { id: 'deadair.billboard:hot-100', pluginId: 'deadair.billboard', name: 'Billboard Hot 100', country: 'US' },
+                { id: 'deadair.billboard:country-songs', pluginId: 'deadair.billboard', name: 'Hot Country Songs', country: 'US', genre: 'country' },
+            ],
+        });
+
+        await generator.generate(inputs({ brief }));
+
+        expect(fetchChart.mock.calls[0]![0]).toBe('deadair.billboard:country-songs');
+    });
+
+    it('treats a hyphen and a space alike inside a genre, and a hyphen as part of the word around it', async () => {
+        const charts = [
+            { id: 'deadair.billboard:hot-100', pluginId: 'deadair.billboard', name: 'Billboard Hot 100' },
+            { id: 'deadair.billboard:r-b-hip-hop-songs', pluginId: 'deadair.billboard', name: 'Hot R&B/Hip-Hop Songs', genre: 'hip-hop' },
+            { id: 'deadair.billboard:pop-songs', pluginId: 'deadair.billboard', name: 'Pop Airplay', genre: 'pop' },
+        ];
+
+        const hipHop = build({ charts });
+        await hipHop.generator.generate(inputs({ brief: 'an hour of hip hop' }));
+        expect(hipHop.fetchChart.mock.calls[0]![0]).toBe('deadair.billboard:r-b-hip-hop-songs');
+
+        const kPop = build({ charts });
+        await kPop.generator.generate(inputs({ brief: 'a k-pop special' }));
+        expect(kPop.fetchChart.mock.calls[0]![0]).toBe('deadair.billboard:hot-100');
+    });
+
+    it('still matches a country code the brief names on its own', async () => {
+        const { generator, fetchChart } = build({
+            charts: [
+                { id: 'deadair.lastfm:global', pluginId: 'deadair.lastfm', name: 'Global' },
+                { id: 'deadair.lastfm:geo:United States', pluginId: 'deadair.lastfm', name: 'Top tracks in United States', country: 'US' },
+            ],
+        });
+
+        await generator.generate(inputs({ brief: 'what the US is playing' }));
+
+        expect(fetchChart.mock.calls[0]![0]).toBe('deadair.lastfm:geo:United States');
+    });
+
+    it('does not read a genre inside a longer word', async () => {
+        const { generator, fetchChart } = build({
+            charts: [
+                { id: 'deadair.lastfm:global', pluginId: 'deadair.lastfm', name: 'Global' },
+                { id: 'deadair.lastfm:pop', pluginId: 'deadair.lastfm', name: 'Pop', genre: 'pop' },
+            ],
+        });
+
+        await generator.generate(inputs({ brief: 'a popular hits hour' }));
+
+        expect(fetchChart.mock.calls[0]![0]).toBe('deadair.lastfm:global');
+    });
+
     it('falls back to the first chart when the brief matches none, rather than filtering one', async () => {
         // The rule the deterministic layer lives by: approximating an instruction is not allowed,
         // so an unmatched brief changes which document is read and never what is taken from it.

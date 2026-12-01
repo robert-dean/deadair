@@ -33,6 +33,18 @@ export const BILLBOARD_CHARTS: readonly ChartDescriptor[] = [
         name: 'Billboard Global 200',
         description: 'The most popular songs worldwide, from streaming and sales in more than 200 territories. Weekly since September 2020.',
     },
+    {
+        // The slug is the chart's old name, Hot Holiday Songs. Ahead of the genre charts so a brief asking for
+        // "Christmas country" reaches this one rather than Hot Country Songs, since the season is the more
+        // specific ask. `christmas` rather than `holiday`, because that is the word a December brief uses and
+        // "a holiday weekend" in May should not reach it.
+        id: 'hot-holiday-songs',
+        name: 'Billboard Holiday 100',
+        country: 'US',
+        genre: 'christmas',
+        description:
+            'The most popular holiday songs in the US, across streaming, sales and radio. Seasonal: published each year from late November into early January, since December 2011.',
+    },
     { id: 'country-songs', name: 'Hot Country Songs', country: 'US', genre: 'country', description: 'The top country songs in the US.' },
     {
         id: 'r-b-hip-hop-songs',
@@ -70,4 +82,30 @@ export const BILLBOARD_CHARTS: readonly ChartDescriptor[] = [
 /** The chart with this id, or `undefined` for one this plugin never offered. */
 export function chartById(id: string): ChartDescriptor | undefined {
     return BILLBOARD_CHARTS.find(chart => chart.id === id);
+}
+
+/**
+ * The seasonal charts and when Billboard publishes them, in words. Kept beside the menu rather than on
+ * it because `ChartDescriptor` is the SDK's shape and carries no season.
+ *
+ * ## What a seasonal chart answers out of season
+ *
+ * billboard.com never answers a seasonal chart's page with nothing. Out of season its current page is
+ * the nearest edition it has, and a dated page for a week with no edition is the edition after that
+ * week (the next season's first), or the very first edition for a date before the chart began. So the
+ * plugin passes those on as it does any other edition: a nearly-right chart, as the capability asks.
+ *
+ * That makes an empty page a fault in season and out of it, and it is reported as one (`upstream`,
+ * which counts towards the breaker). Calling it "not published this week" instead would hide a
+ * redesign from the station for the ten months the chart is out of season, because this chart is not
+ * the one `testConnection` reads. The season only adds a sentence to the error, so whoever reads it
+ * knows the chart is seasonal before they go looking.
+ */
+const SEASONS: Readonly<Record<string, string>> = {
+    'hot-holiday-songs': 'from late November into early January',
+};
+
+/** When a seasonal chart is published, in words, or `undefined` for a chart published all year. */
+export function chartSeason(id: string): string | undefined {
+    return SEASONS[id];
 }

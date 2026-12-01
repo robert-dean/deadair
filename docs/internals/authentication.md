@@ -210,6 +210,30 @@ while mail is configured). An account created through a provider starts out exac
 a second step (an authenticator's code, an emailed one, or on Android a passkey). Password sign-in
 stays.
 
+## How long a sign-in lasts
+
+**A session lasts thirty days and its access token one hour, and the two are set separately.** Both
+live in `session.options.ts`. `SESSION_TOKEN_LIFETIME` is the refresh token's life and the default
+lifetime of every session created without one of its own, which is every console and app sign-in; a
+refresh never extends a session, so it is also the longest a sign-in lasts. `ACCESS_TOKEN_LIFETIME` is
+the bearer's alone. They were one value until `@maroonedsoftware/authentication` 6.9, so the bearer
+lasted thirty days, and shortening it would have ended every sign-in after an hour.
+
+Nothing has to happen on the hour. The console, iOS, Android and the desktop all answer a 401 by
+refreshing once and retrying the request, so the first call after the hour costs one refresh. The
+Stream Deck uses an API key, and nothing holds a bearer open on a socket. OAuth grants share these
+options (the code grant and the refresh both mint through the same `AuthenticationSessionService`
+with no lifetime of their own), so an MCP app's access token is an hour too, while its session keeps
+the explicit `OAUTH_SESSION_LIFETIME`.
+
+**A party guest's one token lasts as long as the pass.** A guest is given no refresh token, so
+`PartyService.join` passes the pass's remaining lifetime to `issueTokenForSession` as well as to the
+session; an hour's token would drop every guest an hour into the party.
+
+**A step-up keeps the session's expiry.** Since 6.9 `rotateSession` and `updateSession` with no
+`expiration` keep the session's `expiresAt`, so proving a factor twenty-nine days in leaves one day
+rather than restarting the thirty.
+
 ## What ends a session
 
 **A client ends a session when the station itself refuses the refresh, and on nothing else.** All

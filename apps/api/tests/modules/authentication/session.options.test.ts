@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { authenticationSessionOptions, REFRESH_REUSE_GRACE } from '../../../src/modules/authentication/session.options.js';
+import { ACCESS_TOKEN_LIFETIME, authenticationSessionOptions, REFRESH_REUSE_GRACE } from '../../../src/modules/authentication/session.options.js';
 
 describe('authenticationSessionOptions', () => {
     it('forgives a repeated refresh for thirty seconds', () => {
@@ -11,9 +11,17 @@ describe('authenticationSessionOptions', () => {
         expect(REFRESH_REUSE_GRACE.as('seconds')).toBe(30);
     });
 
-    it('keeps tokens for thirty days', () => {
+    it('keeps sessions and refresh tokens for thirty days', () => {
         const options = authenticationSessionOptions();
         expect(options.expiresIn.as('days')).toBe(30);
         expect(options.refreshExpiresIn.as('days')).toBe(30);
+    });
+
+    // The session's default lifetime and the access token's are separate: shortening the token must not
+    // end every sign-in after an hour.
+    it('issues access tokens that last an hour', () => {
+        const options = authenticationSessionOptions();
+        expect(options.accessTokenExpiresIn?.as('hours')).toBe(1);
+        expect(ACCESS_TOKEN_LIFETIME.as('hours')).toBe(1);
     });
 });

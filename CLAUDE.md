@@ -138,8 +138,9 @@ plugins/*             bundled plugins: spotify, navidrome, jellyfin, emby, plex,
                       developer key at all; its audio is CAPTURED from Apple's own web player by
                       stream/apple-player), pandora (unofficial, US only; airs records with Premium,
                       signed in the way Pandora's Android app is), musicbrainz, lastfm,
-                      billboard (the Billboard song charts and any week's edition of them, read from
-                      billboard.com's pages, since Billboard publishes no API),
+                      billboard (the Billboard song charts, the seasonal Holiday 100 among them, and
+                      any week's edition of them, read from billboard.com's pages, since Billboard
+                      publishes no API),
                       deezer (who sounds like whom, with no API key, so a fresh install has a
                       similarity source at all),
                       wikipedia (the prose the station's facts are extracted from, and what happened

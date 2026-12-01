@@ -10,7 +10,7 @@ import {
     type PluginHost,
 } from '@deadair/plugin-sdk';
 
-import { BILLBOARD_CHARTS, chartById } from './billboard.charts.js';
+import { BILLBOARD_CHARTS, chartById, chartSeason } from './billboard.charts.js';
 import { CURRENT_EDITION_TTL_MS, EditionCache } from './billboard.editions.js';
 import { REQUEST_TIMEOUT_MS, SITE_ROOT } from './billboard.manifest.js';
 import { parseChartPage } from './billboard.parse.js';
@@ -94,6 +94,10 @@ export class BillboardPlugin extends Plugin implements ChartsPluginInstance {
      * the chart began answers its first edition, which is the nearly-right chart the capability asks
      * for. A date past the latest edition, or one that is not a date at all, answers the current one,
      * for the same reason.
+     *
+     * A seasonal chart (the Holiday 100) is answered the same way all year, because billboard.com
+     * answers a week with no edition with the nearest one it has. See `SEASONS` in
+     * `billboard.charts.ts`.
      */
     async fetchChart(query: ChartQuery): Promise<ChartEntry[]> {
         const host = this.host;
@@ -112,7 +116,7 @@ export class BillboardPlugin extends Plugin implements ChartsPluginInstance {
     private async edition(host: PluginHost, chartId: string, date?: string, now: number = Date.now()): Promise<ChartEntry[]> {
         const current = `${SITE_ROOT}/charts/${chartId}/`;
         if (date === undefined) {
-            return await this.editions.get(chartId, async () => await readEdition(host, current), CURRENT_EDITION_TTL_MS, now);
+            return await this.editions.get(chartId, async () => await readEdition(host, current, { chartId }), CURRENT_EDITION_TTL_MS, now);
         }
 
         // An empty page for a RECENT date is a week Billboard has not published yet, so it falls back
@@ -121,7 +125,7 @@ export class BillboardPlugin extends Plugin implements ChartsPluginInstance {
         // it with this week's chart would air today's hits as 1994's, cached for good.
         const final = Date.parse(`${date}T00:00:00Z`) < now - FINAL_AFTER_MS;
         const read = async (): Promise<ChartEntry[]> => {
-            const entries = await readEdition(host, `${current}${date}/`, { emptyIsError: final });
+            const entries = await readEdition(host, `${current}${date}/`, { chartId, emptyIsError: final });
             return entries.length > 0 ? entries : await this.edition(host, chartId, undefined, now);
         };
         return await this.editions.get(`${chartId}@${date}`, read, final ? undefined : CURRENT_EDITION_TTL_MS, now);
@@ -146,14 +150,23 @@ export function editionDate(value: string | undefined, now: number = Date.now())
     return date;
 }
 
+interface ReadOptions {
+    /** The chart being read, so an error about a seasonal one can say it is seasonal. */
+    chartId: string;
+    /** Whether a page with no rows throws. Default true. */
+    emptyIsError?: boolean;
+}
+
 /**
  * One chart page, fetched and parsed.
  *
  * A page with no rows is thrown rather than answered, unless the caller says otherwise: a current
  * chart always has rows, so none means the layout moved underneath the parser, and that has to reach
- * somebody. A dated page with none is a week not yet published, which the caller handles.
+ * somebody. A dated page with none is a week not yet published, which the caller handles. For a
+ * seasonal chart the error also says when it is published, and is still a fault: billboard.com answers
+ * an off-season week with the nearest edition, never with an empty page.
  */
-async function readEdition(host: PluginHost, url: string, options: { emptyIsError?: boolean } = {}): Promise<ChartEntry[]> {
+async function readEdition(host: PluginHost, url: string, options: ReadOptions): Promise<ChartEntry[]> {
     const response = await host.fetch(url, { timeoutMs: REQUEST_TIMEOUT_MS, headers: { accept: 'text/html' } });
     if (!response.ok) {
         await response.body?.cancel().catch(() => {});
@@ -164,7 +177,10 @@ async function readEdition(host: PluginHost, url: string, options: { emptyIsErro
 
     const entries = parseChartPage(await response.text());
     if (entries.length === 0 && options.emptyIsError !== false) {
-        throw new PluginError(`billboard.com answered ${url} with no chart rows; the page layout may have changed`).withCode('upstream');
+        const season = chartSeason(options.chartId);
+        const seasonal =
+            season === undefined ? '' : ` (Billboard publishes this chart only ${season}, but answers other weeks with its nearest edition)`;
+        throw new PluginError(`billboard.com answered ${url} with no chart rows; the page layout may have changed${seasonal}`).withCode('upstream');
     }
 
     host.logger.debug('billboard read a chart', { url, records: entries.length });

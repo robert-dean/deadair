@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginError } from '@deadair/plugin-sdk';
 import { createFakePluginHost, type FakePluginHost } from '@deadair/plugin-sdk/testing';
@@ -198,5 +198,85 @@ describe('testing the connection', () => {
         const result = await plugin.testConnection();
         expect(result.ok).toBe(false);
         expect(result.message).toContain('500');
+    });
+});
+
+describe('the Holiday 100', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    /** Pins the clock without faking timers, so the host's own timeouts still run. */
+    function today(date: string): void {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.parse(`${date}T12:00:00Z`));
+    }
+
+    it('is on the menu under its billboard.com slug, as a US Christmas chart', async () => {
+        const { plugin } = await loaded();
+        const holiday = (await plugin.listCharts()).find(chart => chart.id === 'hot-holiday-songs');
+        expect(holiday).toMatchObject({ name: 'Billboard Holiday 100', country: 'US', genre: 'christmas' });
+    });
+
+    it('reads its own page like any other chart', async () => {
+        const { plugin, host } = await loaded();
+        host.queueResponse({ body: chartPage(ROWS) });
+
+        const entries = await plugin.fetchChart({ chartId: 'hot-holiday-songs', limit: 100 });
+
+        expect(host.calls[0]?.url).toBe('https://www.billboard.com/charts/hot-holiday-songs/');
+        expect(entries).toHaveLength(3);
+    });
+
+    it('passes on whatever edition billboard.com answers an off-season week with', async () => {
+        // The site answers a week with no edition with the nearest one (the next season's first), so
+        // a July date is an ordinary read, not an error.
+        today('2026-12-01');
+        const { plugin, host } = await loaded();
+        host.queueResponse({ body: chartPage(ROWS) });
+
+        const entries = await plugin.fetchChart({ chartId: 'hot-holiday-songs', limit: 10, date: '2025-07-05' });
+
+        expect(host.calls[0]?.url).toBe('https://www.billboard.com/charts/hot-holiday-songs/2025-07-05/');
+        expect(entries).toHaveLength(3);
+    });
+
+    it('reports an empty page as a fault even out of season, and says the chart is seasonal', async () => {
+        // billboard.com answers an off-season week with its nearest edition, never an empty page, so
+        // no rows is the layout moving. Calling it "not published" would hide that for ten months.
+        today('2026-07-01');
+        const { plugin, host } = await loaded();
+        host.queueResponse({ body: chartPage([]) });
+
+        const failure = await plugin.fetchChart({ chartId: 'hot-holiday-songs', limit: 10 }).catch((error: unknown) => error);
+
+        expect(failure).toBeInstanceOf(PluginError);
+        expect((failure as PluginError).code).toBe('upstream');
+        expect((failure as PluginError).message).toContain('late November into early January');
+    });
+
+    it('falls back to the current edition for a recent empty week, as any chart does', async () => {
+        today('2026-07-01');
+        const { plugin, host } = await loaded();
+        host.queueResponse({ body: chartPage([]) });
+        host.queueResponse({ body: chartPage(ROWS) });
+
+        const entries = await plugin.fetchChart({ chartId: 'hot-holiday-songs', limit: 10, date: '2026-06-27' });
+
+        expect(host.calls.map(call => call.url)).toEqual([
+            'https://www.billboard.com/charts/hot-holiday-songs/2026-06-27/',
+            'https://www.billboard.com/charts/hot-holiday-songs/',
+        ]);
+        expect(entries).toHaveLength(3);
+    });
+
+    it('adds no season to the error for a chart published all year', async () => {
+        const { plugin, host } = await loaded();
+        host.queueResponse({ body: chartPage([]) });
+
+        const failure = await plugin.fetchChart({ chartId: 'hot-100', limit: 10 }).catch((error: unknown) => error);
+
+        expect((failure as PluginError).code).toBe('upstream');
+        expect((failure as PluginError).message).not.toContain('publishes this chart only');
     });
 });

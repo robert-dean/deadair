@@ -7,7 +7,7 @@ import { createGunzip } from 'node:zlib';
 import { Injectable } from 'injectkit';
 import { httpError } from '@maroonedsoftware/errors';
 import type { MultipartBody } from '@maroonedsoftware/multipart';
-import { Parser, extract, type ReadEntry } from 'tar';
+import { entries, extract, type ReadEntry } from 'tar';
 import { PluginLoader, PluginLoaderOptions, hasImportedPluginEntry } from './plugin.loader.js';
 import { PluginLog } from './plugin.log.js';
 import { PluginPeerLinker } from './plugin.peers.js';
@@ -165,61 +165,53 @@ function checkEntry(entry: Pick<ReadEntry, 'path' | 'type' | 'size'>, tally: Arc
  * {@link MAX_PLUGIN_UNPACKED_BYTES} of inflated stream rather than inflated in full to discover that
  * it was one. Every refusal is thrown from here, before extraction starts.
  */
-function inspectArchive(archive: string): Promise<ArchiveTally> {
+async function inspectArchive(archive: string): Promise<ArchiveTally> {
     const tally: ArchiveTally = { entries: 0, bytes: 0, sawPackageJson: false };
+    try {
+        for await (const entry of entries(inflateCounted(archive), { strict: true })) checkEntry(entry, tally);
+    } catch (error) {
+        if (error instanceof ArchiveRefusal) throw error;
+        if (error instanceof ArchiveSourceError) throw error.cause;
+        throw new ArchiveRefusal(400, `that file could not be read as a tarball: ${errorText(error)}`);
+    }
+    return tally;
+}
 
-    return new Promise((resolvePromise, rejectPromise) => {
-        let settled = false;
-        let inflated = 0;
-        const source = createReadStream(archive);
-        const gunzip = createGunzip();
+/** A failure reading the file itself, as opposed to reading what is in it. Unwrapped before it leaves. */
+class ArchiveSourceError extends Error {}
 
-        const fail = (error: unknown): void => {
-            if (settled) return;
-            settled = true;
-            source.destroy();
-            gunzip.destroy();
-            rejectPromise(error);
-        };
+/**
+ * The tarball's inflated bytes, counted as they go by and stopped past
+ * {@link MAX_PLUGIN_UNPACKED_BYTES}. Decompressed here rather than by tar, because tar's own guard is
+ * a ratio, and a ratio bounds nothing absolutely.
+ */
+async function* inflateCounted(archive: string): AsyncGenerator<Uint8Array> {
+    const source = createReadStream(archive);
+    const gunzip = createGunzip();
+    let sourceError: unknown;
+    source.on('error', error => {
+        sourceError = error;
+        gunzip.destroy(error);
+    });
+    source.pipe(gunzip);
 
-        const parser = new Parser({
-            strict: true,
-            onReadEntry: entry => {
-                try {
-                    checkEntry(entry, tally);
-                } catch (error) {
-                    fail(error);
-                }
-                entry.resume();
-            },
-        });
-        parser.on('error', (error: unknown) => fail(new ArchiveRefusal(400, `that file could not be read as a tarball: ${errorText(error)}`)));
-        parser.on('end', () => {
-            if (settled) return;
-            settled = true;
-            resolvePromise(tally);
-        });
-
-        source.on('error', fail);
-        gunzip.on('error', error => fail(new ArchiveRefusal(400, `that file could not be decompressed: ${errorText(error)}`)));
-        gunzip.on('data', (chunk: Buffer) => {
-            if (settled) return;
+    let inflated = 0;
+    try {
+        for await (const chunk of gunzip as AsyncIterable<Buffer>) {
             inflated += chunk.length;
             if (inflated > MAX_PLUGIN_UNPACKED_BYTES) {
-                fail(new ArchiveRefusal(413, `the tarball unpacks to more than ${MAX_PLUGIN_UNPACKED_BYTES / (1024 * 1024)} MB`));
-                return;
+                throw new ArchiveRefusal(413, `the tarball unpacks to more than ${MAX_PLUGIN_UNPACKED_BYTES / (1024 * 1024)} MB`);
             }
-            if (!parser.write(chunk)) {
-                gunzip.pause();
-                parser.once('drain', () => gunzip.resume());
-            }
-        });
-        gunzip.on('end', () => {
-            if (!settled) parser.end();
-        });
-
-        source.pipe(gunzip);
-    });
+            yield chunk;
+        }
+    } catch (error) {
+        if (error instanceof ArchiveRefusal) throw error;
+        if (sourceError !== undefined) throw new ArchiveSourceError('the tarball could not be read', { cause: sourceError });
+        throw new ArchiveRefusal(400, `that file could not be decompressed: ${errorText(error)}`);
+    } finally {
+        source.destroy();
+        gunzip.destroy();
+    }
 }
 
 /** Whether a file starts with gzip's magic number. */

@@ -195,8 +195,8 @@ importers:
         specifier: ^7.8.6
         version: 7.8.6
       tar:
-        specifier: ^8.0.0
-        version: 8.0.0
+        specifier: ^8.0.2
+        version: 8.0.2
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -10394,8 +10394,8 @@ packages:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
 
-  tar@8.0.0:
-    resolution: {integrity: sha512-tpXKQS/jFJRDHsrSWBJf4SFCS7R2L/l7yDlujqDVMtb/Vafxcix6pbpHRjAsWUC0MwUfgjo+LYcYwQEpxbGV5Q==}
+  tar@8.0.2:
+    resolution: {integrity: sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==}
     engines: {node: '>=22'}
 
   temporal-spec@1.0.1:
@@ -22325,7 +22325,7 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  tar@8.0.0: {}
+  tar@8.0.2: {}
 
   temporal-spec@1.0.1: {}
 

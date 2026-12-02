@@ -14,9 +14,10 @@ Both are ordinary slots on the timetable, set up once and aired every week.
 [Make a show](./make-a-show.md) walks through the show's page field by field; this page uses it twice,
 for two different shapes of show.
 
-**You need** a station on air with music. The countdown needs the **Last.fm** plugin with an API key,
-because its charts come from Last.fm, and the key's account needs a Last.fm Pro subscription. It also needs **Play records the station does not own yet** on
-under Settings → Rotation, because a chart names records your library mostly does not hold. The
+**You need** a station on air with music. The countdown needs the **Billboard** plugin enabled,
+because its chart comes from Billboard. It needs no account and no API key. It also needs **Play
+records the station does not own yet** on under Settings → Rotation, because a chart names records
+your library mostly does not hold. The
 Boneyard is steered by its brief, which works best with **Let a model choose what plays** switched on
 under Settings → Words ([Give the station a model](./connect-a-model.md)).
 
@@ -59,7 +60,7 @@ Open **Programme → Timetable** and click 09:00 on a Friday. Fill in the **New 
 | **Name** | `US Countdown` |
 | **Starts at** / **Ends at** | `09:00` and `13:00` |
 | Days | Friday only. |
-| **Playing from** | **Top tracks in United States**, from the **Charts** group. Last.fm publishes a chart for each country, and one for the world. |
+| **Playing from** | **Billboard Hot 100**, from the **Charts** group. |
 | **Played** | **Countdown, ending on number one**. |
 | **Hosted by** | **Countdown host**. |
 | **Mode** | **Setlist**, so the records play exactly in the chart's order with nothing added. |
@@ -71,7 +72,22 @@ week's chart they would leave almost nothing to count down.
 Save. Each Friday at nine the station reads the chart as it stands that week, keeps as much of the top
 of it as fits in four hours, and counts down to number one. Number one may start just before 13:00 and
 finish a few minutes into the next show. Turn on **Say each record's chart position** as well if you
-want the presenter to give the position, and the record's highest one where the chart says.
+want the presenter to give the position, and the record's highest one where the chart says. Billboard
+says where each record was last week, its peak and how many weeks it has been on the chart, so the
+presenter has all three to work with.
+
+### Another chart
+
+The same slot counts down any chart in the **Charts** group:
+
+- **Billboard's other charts**: the **Billboard Global 200** for the world, or a genre chart such as
+  **Hot Country Songs** or **Hot Rock & Alternative Songs** for a show of one style.
+- **The Billboard Holiday 100**, for a Christmas countdown. Billboard publishes it from late November
+  into early January, so give it a [special](./holiday-special.md) in December rather than a weekly
+  slot. Out of season it answers with the nearest edition it has, which is last year's.
+- **A country's chart from Last.fm**, such as **Top tracks in United Kingdom**. Last.fm publishes one
+  for each country and one for the world, but its plugin needs an API key whose account has a Last.fm
+  Pro subscription.
 
 ### A countdown of your own station
 
@@ -86,8 +102,9 @@ same chart. A slot holds about fourteen records an hour, so a full forty needs a
 
 ### A countdown from a range of years
 
-The charts the plugins publish are this week's. For "the biggest records of 1980 to 1989", play a
-playlist instead:
+A block always airs a chart as it stands this week, even Billboard's, whose past editions the
+station can read but not air. For "the biggest records of
+1980 to 1989", play a playlist instead:
 
 1. Make or import a playlist of that decade's hits, ordered the way they should air: the lowest
    position first and number one last. Under **Library → Playlists**, import it as one of the
@@ -152,8 +169,8 @@ before the first show, audition them ([Write a character](./write-a-character.md
 With Claude connected and allowed to **Read and manage**
 ([how](./connect-a-model.md#connect-claude-if-you-want-it-too)), you can ask for both at once:
 
-> Make two weekly shows. US Countdown on Fridays from nine until one, counting down the Last.fm chart
-> for the United States as a setlist, with the Countdown host talking between records. And The
+> Make two weekly shows. US Countdown on Fridays from nine until one, counting down the Billboard
+> Hot 100 as a setlist, with the Countdown host talking between records. And The
 > Boneyard, Monday to Saturday from half past four until ten, all heavy metal from 1968 on. Write it a
 > brief that names the bands by style. Check the timetable for clashes first and show me what you will
 > create.
@@ -166,6 +183,10 @@ six styles. Ask it to suggest acts you have not thought of, then edit the list.
 - **The countdown is short, or refused.** Nothing on the chart could be found at your music
   providers, a period on the slot ruled most of it out, or **Play records the station does not own
   yet** is off under Settings → Rotation.
+- **The chart is not in the Charts group.** The Billboard plugin is not enabled, or it cannot reach
+  billboard.com. **Test connection** on the plugin's page says which. Billboard publishes no API, so a
+  redesign of its pages stops the plugin until it is updated; a Last.fm chart keeps the show going
+  meanwhile.
 - **The countdown plays with no talk.** **Host talks between records** is not ticked. A setlist is
   silent between records without it.
 - **The presenter says little about the records.** The station knows little about them yet. Check that

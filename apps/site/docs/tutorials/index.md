@@ -34,7 +34,7 @@ station can do the rest by being asked. Each page shows both where both exist.
 5. [Two recurring shows](./recurring-shows.md): a Friday chart countdown and a nightly metal show, set
    up once and aired every week.
 6. [A holiday special](./holiday-special.md): a Halloween night that takes over from the weekly
-   schedule for its hours and comes back every year.
+   schedule for its hours and comes back every year, and Christmas music all December as a season.
 7. [A show for a festival](./festival-show.md): a festival's dates and bill, and a special that plays
    the acts on it and talks about it until it is over.
 8. [Give a show its own sound](./show-sound.md): its own jingles and idents, and a music bed under

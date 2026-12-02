@@ -187,6 +187,27 @@ describe('PluginInstaller.stage and place', () => {
         expect(status).toBe(415);
     });
 
+    it('refuses a gzip file that is cut short, as one that could not be decompressed', async () => {
+        const { installer, pluginsDir } = await installerIn();
+        const whole = rawTarball([PACKAGE_JSON, { path: 'package/entry.js', body: 'x'.repeat(4096) }]);
+
+        const { status, message } = await refusal(installer.stage(upload(whole.subarray(0, whole.length - 20))));
+
+        expect(status).toBe(400);
+        expect(message).toContain('could not be decompressed');
+        expect(await staged(pluginsDir)).toEqual([]);
+    });
+
+    it('refuses a gzip file that holds no tarball', async () => {
+        const { installer, pluginsDir } = await installerIn();
+
+        const { status, message } = await refusal(installer.stage(upload(gzipSync(Buffer.from('not a tarball at all '.repeat(100))))));
+
+        expect(status).toBe(400);
+        expect(message).toContain('could not be read as a tarball');
+        expect(await staged(pluginsDir)).toEqual([]);
+    });
+
     it('refuses a tarball with no package.json in it', async () => {
         const { installer } = await installerIn();
 

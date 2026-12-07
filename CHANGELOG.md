@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.109.1] — 2026-12-07
+
+- When Spotify refuses to share a playlist and the station's track fetcher can't read it either, the error now gives both reasons, Spotify's own words first. Before this, only the fetcher's failure showed (often "holding off after a failed login"), and there was no way to find out why Spotify had refused. Spotify's refusal is also written to the plugin's log at info level, once per playlist, and a station with no track fetcher now reports the refusal every time it reads that playlist, not only the first time.
+
 ## [0.109.0] — 2026-12-01
 
 - About half the banters on a co-hosted show are now about the records the show has just played, with what the station knows about each. The rest stay on the presenters' own preoccupations, as every banter was before. A host whose Trivia is set to Keen talks about the records in every banter. Before this, a show with only a handful of preoccupations kept returning to the same few subjects.
@@ -2190,7 +2194,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.1...HEAD
+[0.109.1]: https://github.com/robert-dean/deadair/compare/v0.109.0...v0.109.1
 [0.109.0]: https://github.com/robert-dean/deadair/compare/v0.108.1...v0.109.0
 [0.108.1]: https://github.com/robert-dean/deadair/compare/v0.108.0...v0.108.1
 [0.108.0]: https://github.com/robert-dean/deadair/compare/v0.107.0...v0.108.0

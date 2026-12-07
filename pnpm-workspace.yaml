@@ -29,8 +29,10 @@ overrides:
     # `require`. Never in the image.
     'sockjs>uuid': ^11.1.1
     # Same dev server. sockjs 0.3.24 pins websocket-driver ^0.7.4 but never requires it: its WebSocket
-    # transport is faye-websocket, which allows the fixed 0.8.1. Never in the image.
-    'sockjs>websocket-driver': ^0.8.1
+    # transport is faye-websocket, which allows the fixed 0.8.3. Never in the image.
+    'sockjs>websocket-driver': ^0.8.3
+    # faye-websocket, the transport sockjs does use, asks for >=0.5.1 and the lockfile held 0.8.2 below the fix.
+    'faye-websocket>websocket-driver': ^0.8.3
     # The website's production build. Docusaurus 3.10's bundler pins these two plugins a major behind
     # the releases that take serialize-javascript 7, which is the same CommonJS function on Node 20+.
     # Never in the image.
@@ -56,9 +58,11 @@ overrides:
     # @contractkit/cli and eslint's three packages ask for glob 13 and minimatch 10 and the fixes are only in
     # the next majors, which keep the `glob()` and `new Minimatch().match()` these call. Never in the image.
     '@contractkit/cli>glob': ^14.0.3
-    '@eslint/config-array>minimatch': ^11.0.4
-    '@typescript-eslint/typescript-estree>minimatch': ^11.0.4
-    'eslint>minimatch': ^11.0.4
+    '@eslint/config-array>minimatch': ^11.0.10
+    '@typescript-eslint/typescript-estree>minimatch': ^11.0.10
+    'eslint>minimatch': ^11.0.10
+    # The glob 14 the override above brings in asks for minimatch ^11 and the lockfile held 11.0.9 below the fix.
+    'glob@14>minimatch': ^11.0.10
 
 confirmModulesPurge: false
 

@@ -3,6 +3,7 @@ import {
     PluginError,
     configString,
     errorText,
+    toPluginError,
     type GetPlaylistTracksOptions,
     type GetRecentPlaysOptions,
     type GetTopArtistsOptions,
@@ -107,8 +108,12 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
      * A 2142-track playlist is 43 pages, and without this each one spends a 403 to learn what the
      * first page already established. Remembered for the life of the connection, like the account
      * id above: what the Web API will hand over changes when the account does.
+     *
+     * Keyed to Spotify's own refusal rather than a flag, because that refusal is the one piece of
+     * evidence about WHY the Web API said no, and the later pages never see a 403 of their own. A
+     * fetcher that then fails as well is reported with it, and a station with no fetcher answers it.
      */
-    private readonly refusedPlaylists = new Set<string>();
+    private readonly refusedPlaylists = new Map<string, SpotifyRequestError>();
 
     protected async onLoad(): Promise<void> {
         const config = await this.host.config.get();
@@ -286,9 +291,8 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         if (topRange !== undefined) return this.topTracks(topRange, options?.offset, limit);
         if (playlistId === SPOTIFY_SAVED_TRACKS_ID) return this.savedTracks(options?.offset, limit);
 
-        if (this.refusedPlaylists.has(playlistId)) {
-            return this.tracksFromFetcher(host, playlistId, options?.offset, limit);
-        }
+        const refusal = this.refusedPlaylists.get(playlistId);
+        if (refusal !== undefined) return this.tracksAfterRefusal(host, playlistId, refusal, options?.offset, limit);
 
         const query = new URLSearchParams();
         if (limit !== undefined) query.set('limit', String(limit));
@@ -309,17 +313,40 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
             // Spotify refusing a playlist this account neither owns nor collaborates on, which is
             // most of what `GET /me/playlists` returns. The station's own fetcher holds the
             // streaming client's session and is not bound by that rule, so it is asked next.
-            this.refusedPlaylists.add(playlistId);
-            host.logger.debug('spotify will not share this playlist; asking the station fetcher', { playlist: playlistId });
+            this.refusedPlaylists.set(playlistId, error);
+            // Spotify's own words, once per playlist per connection. This line used to be at debug
+            // and carry no reason at all, so an operator whose fetcher then failed too had no way to
+            // learn why the Web API refused a playlist they believed was theirs.
+            host.logger.info('spotify will not share this playlist; asking the station fetcher', { playlist: playlistId, error: error.message });
 
-            try {
-                return await this.tracksFromFetcher(host, playlistId, options?.offset, limit);
-            } catch (fetcherError) {
-                // A station with no fetcher configured is reported as the refusal it started as: it
-                // behaves exactly as it did before this path existed.
-                if (fetcherError instanceof NoFetcherHere) throw error;
-                throw fetcherError;
-            }
+            return await this.tracksAfterRefusal(host, playlistId, error, options?.offset, limit);
+        }
+    }
+
+    /**
+     * One page of a playlist the Web API has refused, from the station's own fetcher.
+     *
+     * Either failure alone hides half the story. A fetcher failure reported on its own reads as the
+     * fetcher being the problem ("holding off after a failed login"), when the reason the fetcher was
+     * asked at all is a refusal the operator may be able to fix on Spotify's side; the refusal on its
+     * own says the account may not read a playlist the fetcher could have read. So a fetcher that
+     * fails is reported with Spotify's refusal beside it, classified as the fetcher's failure, since
+     * that is the one a retry might end.
+     */
+    private async tracksAfterRefusal(
+        host: PluginHost,
+        playlistId: string,
+        refusal: SpotifyRequestError,
+        offset?: number,
+        limit?: number,
+    ): Promise<ProviderTrack[]> {
+        try {
+            return await this.tracksFromFetcher(host, playlistId, offset, limit);
+        } catch (fetcherError) {
+            // A station with no fetcher configured is reported as the refusal it started as: it
+            // behaves exactly as it did before this path existed, on every page and not just the first.
+            if (fetcherError instanceof NoFetcherHere) throw refusal;
+            throw fetcherFailedToo(refusal, fetcherError);
         }
     }
 
@@ -599,3 +626,20 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
  * provider's own 403 instead, which is what the station has always seen for these playlists.
  */
 class NoFetcherHere extends Error {}
+
+/**
+ * The station fetcher's failure, with the Web API's refusal that sent the plugin to it.
+ *
+ * Classified exactly as the fetcher's failure was (`upstream`, retryable, any retry advice), so the
+ * host's breaker treats it as it always has. Only the message changes.
+ */
+function fetcherFailedToo(refusal: SpotifyRequestError, fetcherError: unknown): PluginError {
+    const failure = toPluginError(fetcherError, 'upstream');
+    const combined = new PluginError(
+        `Spotify refused this playlist (${refusal.message}), and the station's track fetcher could not read it either: ${errorText(fetcherError)}`,
+        { cause: fetcherError },
+    ).withCode(failure.code);
+    combined.retryable = failure.retryable;
+    if (failure.retryAfterMs !== undefined) combined.retryAfterMs = failure.retryAfterMs;
+    return combined;
+}

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PluginError } from '@deadair/plugin-sdk';
+
 import { SpotifyPlugin, spotifyManifest } from '../src/spotify.plugin.js';
 import { SPOTIFY_SCOPES } from '../src/spotify.manifest.js';
 import { createFakePluginHost, fakeHostFetchResponse, type FakePluginHost } from '@deadair/plugin-sdk/testing';
@@ -677,14 +679,77 @@ describe('SpotifyPlugin', () => {
         });
 
         // The fetcher having tried and failed is a provider failure, and reporting it as the 403
-        // would tell the caller the account may not read a playlist it very much may.
-        it('getPlaylistTracks reports a failed fetcher read rather than the refusal', async () => {
+        // would tell the caller the account may not read a playlist it very much may. Reporting it
+        // WITHOUT the 403 is the other half of the same mistake: the fetcher's "holding off after a
+        // failed login" was all an operator saw, with no trace of why Spotify refused the playlist.
+        it('getPlaylistTracks reports a failed fetcher read with Spotify’s refusal beside it', async () => {
             const host = createFakePluginHost();
             const plugin = await initedPlugin(host);
-            host.seedFetchedPlaylist(new Error('playlist read failed: the context is loading'));
+            host.seedFetchedPlaylist(new PluginError('playlist read failed: holding off 30s after a failed login').withCode('upstream'));
+            host.queueResponse({
+                status: 403,
+                statusText: 'Forbidden',
+                body: JSON.stringify({ error: { status: 403, message: 'Insufficient client scope' } }),
+            });
+
+            const failure = await plugin.getPlaylistTracks('pl-1').catch((error: unknown) => error);
+
+            expect(failure).toBeInstanceOf(PluginError);
+            expect(failure).toMatchObject({ code: 'upstream', retryable: true });
+            expect((failure as Error).message).toContain('HTTP 403');
+            expect((failure as Error).message).toContain('Insufficient client scope');
+            expect((failure as Error).message).toContain('holding off 30s after a failed login');
+        });
+
+        // Spotify's own words reach the plugin's log at a level an operator keeps, and once.
+        it('getPlaylistTracks logs Spotify’s refusal when it turns to the fetcher', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            host.seedFetchedPlaylist([]);
+            host.queueResponse({
+                status: 403,
+                statusText: 'Forbidden',
+                body: JSON.stringify({ error: { status: 403, message: 'Insufficient client scope' } }),
+            });
+
+            await plugin.getPlaylistTracks('pl-1');
+            await plugin.getPlaylistTracks('pl-1', { offset: 50 });
+
+            const refusals = vi.mocked(host.logger.info).mock.calls.filter(([message]) => String(message).includes('asking the station fetcher'));
+            expect(refusals).toHaveLength(1);
+            expect(host.logger.info).toHaveBeenCalledWith(
+                expect.stringContaining('asking the station fetcher'),
+                expect.objectContaining({ playlist: 'pl-1', error: expect.stringContaining('Insufficient client scope') }),
+            );
+        });
+
+        // The later pages never see a 403 of their own, so the refusal they report is the remembered one.
+        it('getPlaylistTracks keeps Spotify’s refusal for the pages after the first', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            host.seedFetchedPlaylist([]);
+            host.queueResponse({
+                status: 403,
+                statusText: 'Forbidden',
+                body: JSON.stringify({ error: { status: 403, message: 'Insufficient client scope' } }),
+            });
+            await plugin.getPlaylistTracks('pl-1');
+
+            host.seedFetchedPlaylist(new PluginError('playlist read failed: the context is loading').withCode('upstream'));
+
+            await expect(plugin.getPlaylistTracks('pl-1', { offset: 50 })).rejects.toThrow(/Insufficient client scope.*the context is loading/);
+        });
+
+        // A station with no fetcher answers the refusal on every page. Any later read used to let the
+        // plugin's private "no fetcher here" marker escape as an internal error.
+        it('getPlaylistTracks reports the refusal on a later page when there is no fetcher', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            host.seedFetchedPlaylist(undefined);
             host.queueResponse({ status: 403, statusText: 'Forbidden' });
 
-            await expect(plugin.getPlaylistTracks('pl-1')).rejects.toThrow('the context is loading');
+            await expect(plugin.getPlaylistTracks('pl-1')).rejects.toMatchObject({ code: 'forbidden' });
+            await expect(plugin.getPlaylistTracks('pl-1', { offset: 50 })).rejects.toMatchObject({ code: 'forbidden' });
         });
 
         // A 404 or a 500 is not the ownership rule, so the fetcher is not asked to cover for it.

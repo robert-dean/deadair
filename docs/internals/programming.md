@@ -942,7 +942,7 @@ record is judged by are the ones it will air under.
 records three outcomes per provider per row: a payload, a miss under `ENRICHMENT_MISS_TTL_MS`, or a failure
 (`record*EnrichmentFailure`: the payload kept, `attempts` bumped, a doubling backoff from an hour to a week).
 A failure is evidence about the row or a bad minute upstream. A Last.fm key Last.fm has stopped answering
-(error 10 for a key it does not know, 26 for a suspended one, both `config` in the plugin) is neither, and before this it was filed
+(error 10 for a key it does not know, 26 for a suspended one, 33 for a key whose owner is not on Last.fm Pro, all `config` in the plugin) is neither, and before this it was filed
 anyway: one failure row and one warning per artist, album and track the walk reached, every pass, for as
 long as the key stayed refused. Now `refusedCredentials` (`auth` or `config`) is logged once and written
 nowhere, and `EnrichmentService.stopped` checks the plugin's breaker before every ask, so the rest of the

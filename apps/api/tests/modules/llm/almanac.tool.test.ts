@@ -12,7 +12,7 @@ import { AlmanacTool } from '../../../src/modules/llm/almanac.tool.js';
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Logger;
 
 const ALMANAC: StationAlmanac = {
-    day: { month: 9, day: 20, date: '09-20', from: 0, until: 1 },
+    day: { year: 2026, month: 9, day: 20, date: '09-20', from: 0, until: 1 },
     entries: [
         { kind: 'birth', year: 1966, text: 'Nuno Bettencourt, Portuguese guitarist', url: 'https://example.test/nuno' },
         { kind: 'event', year: 2011, text: 'Something happened.', notable: true },
@@ -74,6 +74,12 @@ describe('what comes back', () => {
 
         expect(answer.date).toBe('09-20');
         expect(answer.saidAs).toBe('20 September');
+    });
+
+    it("carries the station's year, so how long ago an entry was is counted from it", async () => {
+        const answer = (await (await only(build().tool)).run({})) as { thisYear: number };
+
+        expect(answer.thisYear).toBe(2026);
     });
 
     it('is the entries as the source published them, with their years', async () => {

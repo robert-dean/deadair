@@ -61,6 +61,7 @@ import type { PersonaStoryForPrompt } from '#modules/personas/persona.story.js';
 import type { SpokenWeather } from '#modules/weather/weather.words.js';
 import type { OutlookNote } from '#modules/weather/weather.outlook.js';
 import type { AlmanacEntry } from '@deadair/plugin-sdk';
+import type { StationDay } from '#modules/almanac/almanac.day.js';
 import { languageName, languageRule } from '#modules/shared/language.name.js';
 import { homeRule } from '#modules/shared/station.home.js';
 import type { BreakStory, BreakTrack, BreakWriteRequest, SittingIn } from './break.writer.js';
@@ -1393,7 +1394,7 @@ function userPrompt(request: BreakWriteRequest, settings: PromptSettings, shape:
     // resist, because a model handed "Nuno Bettencourt, Portuguese guitarist" knows what band he was
     // in, and that sentence is indistinguishable on air from the one the station was actually given.
     if (request.almanac !== undefined && request.almanac.entries.length > 0 && shape.almanac !== undefined) {
-        parts.push(describeDay(request.almanac.day.date, request.almanac.entries));
+        parts.push(describeDay(request.almanac.day, request.almanac.entries));
         parts.push(
             shape.almanac === 'read'
                 ? 'Pick one of those and say it. Everything you say about it has to be in the line you picked: do not add what somebody is ' +
@@ -1401,7 +1402,7 @@ function userPrompt(request: BreakWriteRequest, settings: PromptSettings, shape:
                       'told any of that, and what you remember about it sounds exactly like what you were given. ' +
                       'Say the year as it is written above. ' +
                       'You may say it as a person would rather than reading it out flat, and you may work out how long ago it was, since that ' +
-                      'is arithmetic on the year you were given. ' +
+                      'is arithmetic on the two years you were given: that one, and this year. ' +
                       'Nothing about what it means, what it led to, or how things were back then.'
                 : // The offered wording, built like the weather's and for its reasons. The
                   // optionality first and outright, because a LIST is the shape a model will simply
@@ -1838,12 +1839,18 @@ function describeStory(story: BreakStory): string {
  * knows about him. The entry already carries whatever the source thought worth saying.
  *
  * The date is stated at the top so the model can say which day it is talking about without working
- * it out of anything, which is `describeWeather`'s reason for naming the place.
+ * it out of anything, which is `describeWeather`'s reason for naming the place. The YEAR is stated
+ * too, because the 'read' wording lets the model say how long ago an entry was, and a model given
+ * only the entry's year counts from its own training year instead.
  */
-function describeDay(date: string, entries: readonly AlmanacEntry[]): string {
+function describeDay(day: Pick<StationDay, 'year' | 'date'>, entries: readonly AlmanacEntry[]): string {
     const lines = entries.map(entry => `- ${entry.year === undefined ? 'Today' : entry.year}: ${entry.text}`);
 
-    return [`What happened on today's date (${date}), one line each. These were looked up; they are not yours to add to.`, ...lines].join('\n');
+    return [
+        `What happened on today's date (${day.year}-${day.date}), one line each. It is ${day.year} now. ` +
+            'These were looked up; they are not yours to add to.',
+        ...lines,
+    ].join('\n');
 }
 
 function describeWeather(weather: SpokenWeather, outlook: readonly OutlookNote[] = [], language?: string): string {

@@ -20,6 +20,7 @@ import type { StationDay } from '../../../src/modules/almanac/almanac.day.js';
 import { ALMANAC_KIND } from '../../../src/modules/almanac/almanac.kind.js';
 
 const DAY: StationDay = {
+    year: 2026,
     month: 9,
     day: 20,
     date: '09-20',

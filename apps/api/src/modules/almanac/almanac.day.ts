@@ -35,6 +35,12 @@ import { readClock } from '#modules/director/clock.bands.js';
 
 /** One station day: the date a source is asked about, and how long it is still that date. */
 export interface StationDay {
+    /**
+     * The year, in the station's zone. Not part of {@link StationDay.date}, which is a key an almanac
+     * answers by and so has none, but a prompt that invites "how long ago" needs it: without it a
+     * model counts from its own training year and gets every anniversary wrong.
+     */
+    year: number;
     /** The month, 1 to 12. */
     month: number;
     /** The day of the month. */
@@ -58,6 +64,7 @@ export function stationDay(at: number, zone: string): StationDay {
     const clock = readClock(at, zone);
 
     return {
+        year: clock.year,
         month: clock.month,
         day: clock.day,
         date: `${pad(clock.month)}-${pad(clock.day)}`,

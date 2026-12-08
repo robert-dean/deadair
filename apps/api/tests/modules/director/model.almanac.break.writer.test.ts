@@ -28,6 +28,7 @@ const config = (values: Record<string, unknown> = {}): AppConfig =>
 const enabled = { [MODEL_WRITER_KEYS.enabled]: true };
 
 const DAY: StationDay = {
+    year: 2026,
     month: 9,
     day: 20,
     date: '09-20',
@@ -176,6 +177,17 @@ describe('a year nobody looked up', () => {
         const { writer } = build('Nuno Bettencourt turns 60 today, born on this day in 1966.');
 
         expect((await writer.write(request()))?.script).toContain('turns 60');
+    });
+
+    it("shows the station's own year beside the entries, so the arithmetic is not done from the model's", async () => {
+        // The wording invites "how long ago", and the entries carry only their own years: without
+        // this one a model counts from its training year and gets every anniversary wrong.
+        const { writer, converse } = build('Nuno Bettencourt turns 60 today, born on this day in 1966.');
+
+        await writer.write(request());
+
+        expect(userTurn(converse)).toContain("What happened on today's date (2026-09-20)");
+        expect(userTurn(converse)).toContain('It is 2026 now.');
     });
 
     it('catches a spelled-out year too, which the bespoke check it replaced could not', async () => {

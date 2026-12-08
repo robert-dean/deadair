@@ -687,6 +687,7 @@ describe('ModelTalkBreakWriter and a reading it was offered', () => {
 // there is no vocabulary to match and nothing to lean toward.
 describe('ModelTalkBreakWriter and a date it was offered', () => {
     const day = {
+        year: 2026,
         month: 9,
         day: 20,
         date: '09-20',

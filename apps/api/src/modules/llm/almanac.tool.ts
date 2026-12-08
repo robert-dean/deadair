@@ -137,6 +137,9 @@ export class AlmanacTool implements ToolSource {
 
         return {
             date: almanac.day.date,
+            // The station's year, since the entries carry theirs and "how long ago" is a subtraction
+            // a model will otherwise do from its own training year.
+            thisYear: almanac.day.year,
             // Named as well as dated, because `09-20` is not something anybody
             // says and a model asked to read a date out of a field will read it
             // out exactly as it found it.

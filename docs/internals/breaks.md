@@ -1441,8 +1441,8 @@ prompt, so that is every entry's `year` AND every year inside the entries' own t
 `Kathryn Crosby, American actress (born 1933)` carries a second year the station really was given.
 `yearsIn` reads both sides, and it reads a year in digits from 1800 to 2099 or spelled out in English
 ("nineteen sixty-six"), so a spelled-out invention is caught too. A two-digit number is an age rather
-than a year and gets through on purpose: "turns sixty today" is arithmetic on a year the station
-holds, and it is most of what the model is here for. Why this is the shared guard and not one of
+than a year and gets through on purpose: "turns sixty today" is arithmetic on the two years the
+station holds, the entry's and this one, and it is most of what the model is here for. Why this is the shared guard and not one of
 this feature's own is two paragraphs down.
 
 **What the prompt withholds is the part the station actually knows.** `describeDay` sends the entry
@@ -1452,6 +1452,14 @@ to say which band he was in, and that sentence is indistinguishable on air from 
 was given. The rule beside it says so in as many words, because this is the third version of the
 same failure — a bulletin must not add a detail, a forecast must not add a number, and this must not
 add what it remembers, which is the hardest of the three to resist.
+
+**The prompt also states the station's own year, because "how long ago" is a subtraction.** The
+entries carry only their own years, and the 'read' wording invites the model to say how long ago one
+was, so for a long time it did that sum from its own training year and got the anniversary wrong.
+`describeDay` dates its header (`2026-09-20`) and says `It is 2026 now.`, and `get_this_day`
+answers `thisYear` beside the entries. `StationDay.year` is read in the station's zone, so it turns
+over at the station's New Year rather than the server's, and `StationDay.date` stays without one,
+because it is the key an almanac answers by.
 
 **A presenter may also mention the date on an ordinary link, on the terms the weather already
 set.** `BreakPromptShape.almanac` says which: `read` for the break about the date, where the entry is

@@ -26,6 +26,7 @@ const source = (almanac: AlmanacService, log: Logger = logger(), rows: Record<st
     new AlmanacSource(almanac, said, config(rows), log);
 
 const DAY: StationDay = {
+    year: 2026,
     month: 9,
     day: 20,
     date: '09-20',

@@ -30,6 +30,14 @@ describe('the day an instant falls in', () => {
     it('answers with the month and day as numbers as well as the padded date', () => {
         expect(stationDay(at('2026-01-02T12:00:00Z'), 'UTC')).toMatchObject({ month: 1, day: 2, date: '01-02' });
     });
+
+    it("answers with the station's year, which turns over at the station's midnight and not the server's", () => {
+        // 11:30 UTC on New Year's Eve is already 00:30 on 1 January in Auckland.
+        const instant = at('2026-12-31T11:30:00Z');
+
+        expect(stationDay(instant, 'UTC').year).toBe(2026);
+        expect(stationDay(instant, 'Pacific/Auckland')).toMatchObject({ year: 2027, month: 1, day: 1 });
+    });
 });
 
 describe('how long it is still that day', () => {

@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.109.2] — 2026-12-08
+
+- Breaks about today's date now know what year it is, so "born on this day sixty years ago" and "turns sixty today" are counted from the real year rather than the language model's own idea of it.
+- A Last.fm key whose account is not on Last.fm Pro is now reported as a problem with the key rather than as Last.fm being down. Test connection says the account needs Pro, and the plugin stops asking at once and checks again once a day, so it comes back by itself when Pro is renewed instead of being retried every few minutes.
+
 ## [0.109.1] — 2026-12-07
 
 - When Spotify refuses to share a playlist and the station's track fetcher can't read it either, the error now gives both reasons, Spotify's own words first. Before this, only the fetcher's failure showed (often "holding off after a failed login"), and there was no way to find out why Spotify had refused. Spotify's refusal is also written to the plugin's log at info level, once per playlist, and a station with no track fetcher now reports the refusal every time it reads that playlist, not only the first time.
@@ -2194,7 +2199,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.2...HEAD
+[0.109.2]: https://github.com/robert-dean/deadair/compare/v0.109.1...v0.109.2
 [0.109.1]: https://github.com/robert-dean/deadair/compare/v0.109.0...v0.109.1
 [0.109.0]: https://github.com/robert-dean/deadair/compare/v0.108.1...v0.109.0
 [0.108.1]: https://github.com/robert-dean/deadair/compare/v0.108.0...v0.108.1

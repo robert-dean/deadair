@@ -34,4 +34,15 @@ describe('Test, when Last.fm refuses the key', () => {
         expect(result.message).toMatch(/suspended that API key/);
         expect(result.message).toMatch(/Last\.fm Pro/);
     });
+
+    it('says a key without Pro needs Pro, rather than quoting the raw refusal', async () => {
+        const result = await testAnswering({
+            error: LASTFM_ERROR.proRequired,
+            message: 'Pro Required - The owner of this API key must have an active Pro subscription to call this method',
+        });
+
+        expect(result.ok).toBe(false);
+        expect(result.message).toMatch(/not on Last\.fm Pro/);
+        expect(result.message).toMatch(/Subscribe to Last\.fm Pro/);
+    });
 });

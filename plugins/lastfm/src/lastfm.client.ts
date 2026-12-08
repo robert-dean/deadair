@@ -51,6 +51,14 @@ export const LASTFM_ERROR = {
      * retried as though the service were down, and reported on Test as a generic failure.
      */
     suspendedApiKey: 26,
+    /**
+     * The key is valid and its owner is not on Last.fm Pro. Since 1 December 2026 every read
+     * answers this (HTTP 403), while scrobbling still works. Only the operator can fix it, and as
+     * `upstream` it read as Last.fm being down: three failures to trip the breaker, then a probe
+     * every few minutes for ever, each one logging the quarantine again. As `config` it trips at
+     * once and is rechecked daily, so a renewed subscription comes back on its own.
+     */
+    proRequired: 33,
     /** The signature did not verify. In practice: the wrong secret, or `format` in the signed set. */
     invalidSignature: 13,
     /** The session key is gone. The operator has to connect the account again. */
@@ -68,8 +76,8 @@ export const LASTFM_ERROR = {
 /**
  * How one of those numbers reads in the host's vocabulary.
  *
- * The `config` cases matter most: a wrong or suspended key, a bad secret and a
- * revoked session are all things only the operator can fix, and reporting them
+ * The `config` cases matter most: a wrong or suspended key, a key whose owner is
+ * not on Pro, a bad secret and a revoked session are all things only the operator can fix, and reporting them
  * as `upstream` would have the host's breaker quarantine the plugin as though
  * the service were down — which hides the one message that would have helped.
  */
@@ -77,6 +85,7 @@ function codeForApiError(error: number): PluginErrorCode {
     switch (error) {
         case LASTFM_ERROR.invalidApiKey:
         case LASTFM_ERROR.suspendedApiKey:
+        case LASTFM_ERROR.proRequired:
         case LASTFM_ERROR.invalidSignature:
         case LASTFM_ERROR.invalidSession:
         case LASTFM_ERROR.authenticationFailed:

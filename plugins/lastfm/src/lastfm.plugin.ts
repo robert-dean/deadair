@@ -204,6 +204,14 @@ export class LastfmPlugin extends Plugin implements EnrichmentProvider, ChartsPr
                     message: 'Last.fm has suspended that API key. Check its status on your Last.fm account, and that the account is on Last.fm Pro.',
                 };
             }
+            if (error instanceof LastfmRequestError && error.upstreamCode === LASTFM_ERROR.proRequired) {
+                return {
+                    ok: false,
+                    message:
+                        'Last.fm refused that API key because its account is not on Last.fm Pro, which every lookup other than scrobbling needs since 1 December 2026. ' +
+                        'Subscribe to Last.fm Pro on the account that owns the key, or disable this plugin.',
+                };
+            }
             return { ok: false, message: errorText(error) };
         }
     }

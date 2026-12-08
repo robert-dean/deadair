@@ -49,6 +49,17 @@ describe('a failure under HTTP 200, which is how most of them arrive', () => {
         await expect(failing.get('artist.getInfo')).rejects.toMatchObject({ code: 'config', upstreamCode: 26 });
     });
 
+    it('reads a key whose owner is not on Pro as a refusal, rather than the service being down', async () => {
+        // What every read answers since 1 December 2026 for a key without Pro. As `upstream` it took
+        // three failures to trip the breaker and was then probed every few minutes for ever.
+        const failing = client(403, {
+            error: LASTFM_ERROR.proRequired,
+            message: 'Pro Required - The owner of this API key must have an active Pro subscription to call this method',
+        });
+
+        await expect(failing.get('artist.getTopTags')).rejects.toMatchObject({ code: 'config', upstreamCode: 33 });
+    });
+
     it('reads a rate limit as one, so the host backs off rather than retrying blind', async () => {
         const failing = client(200, { error: LASTFM_ERROR.rateLimit, message: 'Rate limit exceeded' });
 

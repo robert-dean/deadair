@@ -1,8 +1,6 @@
-• Sign in with a passkey.
-• Tap a past request to ask for it again.
-• Skip names the record it skips, and never skips the next one by mistake.
-• When wifi stalls or stops passing anything, playback moves to mobile data in seconds.
-• After a stall, the stream jumps straight back to live.
-• The Quick Settings tile shows "On" straight away.
-• Fewer unexpected sign-outs on flaky networks.
-• Optionally lock the operator controls behind your fingerprint, face or screen lock.
+• Signing out now ends your sign-in on the station too, not only on this phone.
+• Playback carries on after a notification, voice note or short video instead of stopping.
+• After the stream stalls, the app catches back up to live at the next record.
+• On HLS, the record on screen changes when you hear it change.
+• What's on and Now playing show each show's description.
+• Starting a show from Plan no longer fails on a long brief.

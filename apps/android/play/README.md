@@ -69,9 +69,14 @@ listener's [CHANGELOG](../CHANGELOG.md).
 
 | Date | Version | Version code | Rollout | Notes cover |
 | --- | --- | --- | --- | --- |
+| 2026-12-09 | 0.28.2 | 2569 | `completed`, straight to everybody | 0.27.1 to 0.28.2 |
 | 2026-11-07 | 0.27.0 | 2435 | `completed`, straight to everybody | 0.23.0 to 0.27.0 |
 | 2026-10-19 | 0.22.1 | 2187 | `completed`, sent for review by hand from Publishing overview | 0.13.0 to 0.22.1 |
 | 2026-10-03 | 0.13.0 | 1902 | `completed`, straight to everybody | 0.10.0 to 0.13.0 |
+
+**2026-12-09, 0.28.2.** Build 2569 was published to internal from main once the notes were
+rewritten, then promoted to production as `completed` the same morning rather than staged. 0.28.1
+and 0.28.2 had never been on internal before that build.
 
 **2026-11-07, 0.27.0.** Build 2435 was published from main straight to production rather than
 promoted. The 0.27.0 already on internal (built 2026-11-01) still carried 0.22.1's notes, and the

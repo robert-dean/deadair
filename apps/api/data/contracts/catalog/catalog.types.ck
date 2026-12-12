@@ -142,6 +142,19 @@ contract TrackDetail: Track & {
     playCount: readonly int(min=0) # How many times in all, which the list above is only the head of
 }
 
+# A record's level over time and the four cue points the station blends with, for drawing together.
+# Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+# anything else is the empty answer, which draws nothing.
+contract TrackWaveform: {
+    trackId: readonly uuid
+    cueInMs?: readonly int(min=0) # Where the record starts sounding. Absent with no trusted measurement
+    introEndMs?: readonly int(min=0) # Where the intro gives way to the body of the record: the latest an incoming blend can finish
+    outroStartMs?: readonly int(min=0) # Where the ending begins: the earliest an outgoing blend can start
+    cueOutMs?: readonly int(min=0) # Where the record stops sounding
+    levels?: readonly array(int(min=-60, max=0)) # The record's loudness in equal slices of the whole file, in whole dBFS from -60 (silence) to 0. Absent for a record measured before the station kept one
+    spanMs?: readonly int(min=1) # The length of file the slices divide, so slice i starts at i * spanMs / levels.length. Present whenever levels is
+}
+
 # What a clear actually did.
 #
 # A count rather than a bare 204, because the interesting answers are the small ones: clearing the

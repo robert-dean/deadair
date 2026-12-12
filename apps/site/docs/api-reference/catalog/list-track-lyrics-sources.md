@@ -1,7 +1,7 @@
 ---
 title: 'List track lyrics sources'
 sidebar_label: 'List track lyrics sources'
-sidebar_position: 18
+sidebar_position: 19
 mdx:
     format: 'md'
 ---

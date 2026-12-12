@@ -133,6 +133,36 @@ data class TrackPlay(
 class TrackPlayInput
 
 /**
+ * A record's level over time and the four cue points the station blends with, for drawing together.
+ * Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+ * anything else is the empty answer, which draws nothing.
+ */
+@Serializable
+data class TrackWaveform(
+    val trackId: Uuid,
+    /** Where the record starts sounding. Absent with no trusted measurement */
+    val cueInMs: Long? = null,
+    /** Where the intro gives way to the body of the record: the latest an incoming blend can finish */
+    val introEndMs: Long? = null,
+    /** Where the ending begins: the earliest an outgoing blend can start */
+    val outroStartMs: Long? = null,
+    /** Where the record stops sounding */
+    val cueOutMs: Long? = null,
+    /** The record's loudness in equal slices of the whole file, in whole dBFS from -60 (silence) to 0. Absent for a record measured before the station kept one */
+    val levels: List<Long>? = null,
+    /** The length of file the slices divide, so slice i starts at i * spanMs / levels.length. Present whenever levels is */
+    val spanMs: Long? = null,
+)
+
+/**
+ * A record's level over time and the four cue points the station blends with, for drawing together.
+ * Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+ * anything else is the empty answer, which draws nothing.
+ */
+@Serializable
+class TrackWaveformInput
+
+/**
  * What a clear actually did.
  *
  * A count rather than a bare 204, because the interesting answers are the small ones: clearing the

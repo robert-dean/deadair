@@ -1,7 +1,7 @@
 ---
 title: 'Suspend track'
 sidebar_label: 'Suspend track'
-sidebar_position: 29
+sidebar_position: 30
 mdx:
     format: 'md'
 ---

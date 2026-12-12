@@ -254,6 +254,54 @@ public sealed record TrackPlay
 public sealed record TrackPlayInput;
 
 /// <summary>
+/// A record's level over time and the four cue points the station blends with, for drawing together.
+/// Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+/// anything else is the empty answer, which draws nothing.
+/// </summary>
+public sealed record TrackWaveform
+{
+    [JsonPropertyName("trackId")]
+    public required Guid TrackId { get; init; }
+
+    /// <summary>Where the record starts sounding. Absent with no trusted measurement</summary>
+    [JsonPropertyName("cueInMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? CueInMs { get; init; }
+
+    /// <summary>Where the intro gives way to the body of the record: the latest an incoming blend can finish</summary>
+    [JsonPropertyName("introEndMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? IntroEndMs { get; init; }
+
+    /// <summary>Where the ending begins: the earliest an outgoing blend can start</summary>
+    [JsonPropertyName("outroStartMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? OutroStartMs { get; init; }
+
+    /// <summary>Where the record stops sounding</summary>
+    [JsonPropertyName("cueOutMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? CueOutMs { get; init; }
+
+    /// <summary>The record's loudness in equal slices of the whole file, in whole dBFS from -60 (silence) to 0. Absent for a record measured before the station kept one</summary>
+    [JsonPropertyName("levels")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<long>? Levels { get; init; }
+
+    /// <summary>The length of file the slices divide, so slice i starts at i * spanMs / levels.length. Present whenever levels is</summary>
+    [JsonPropertyName("spanMs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? SpanMs { get; init; }
+}
+
+/// <summary>
+/// A record's level over time and the four cue points the station blends with, for drawing together.
+/// Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+/// anything else is the empty answer, which draws nothing.
+/// </summary>
+public sealed record TrackWaveformInput;
+
+/// <summary>
 /// What a clear actually did.
 ///
 /// A count rather than a bare 204, because the interesting answers are the small ones: clearing the

@@ -21,6 +21,7 @@ import type {
     TrackLyricsSources,
     TrackPage,
     TrackQueryInput,
+    TrackWaveform,
     VocalMarkersDetail,
     VocalMarkersInput,
 } from './types/catalog.types.js';
@@ -170,6 +171,15 @@ export class CatalogClient {
     async clearTrackAnalysis(id: string): Promise<TrackClearResult> {
         const result = await this.fetch(`/catalog/tracks/${encodeURIComponent(id)}/analysis`, { method: 'DELETE' });
         return await parseJson<TrackClearResult>(result);
+    }
+
+    /**
+     * @name Get track waveform
+     * @description A record's loudness over time and its four cue points, for drawing where it is quiet, where it fades and where a blend can land
+     */
+    async getTrackWaveform(id: string): Promise<TrackWaveform> {
+        const result = await this.fetch(`/catalog/tracks/${encodeURIComponent(id)}/waveform`, { method: 'GET' });
+        return await parseJson<TrackWaveform>(result);
     }
 
     /**

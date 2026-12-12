@@ -285,6 +285,82 @@ public struct TrackPlayInput: Codable, Equatable, Sendable {
     }
 }
 
+/// A record's level over time and the four cue points the station blends with, for drawing together.
+/// Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+/// anything else is the empty answer, which draws nothing.
+public struct TrackWaveform: Codable, Equatable, Sendable {
+    public var trackId: UUID
+    /// Where the record starts sounding. Absent with no trusted measurement
+    public var cueInMs: Int?
+    /// Where the intro gives way to the body of the record: the latest an incoming blend can finish
+    public var introEndMs: Int?
+    /// Where the ending begins: the earliest an outgoing blend can start
+    public var outroStartMs: Int?
+    /// Where the record stops sounding
+    public var cueOutMs: Int?
+    /// The record's loudness in equal slices of the whole file, in whole dBFS from -60 (silence) to 0. Absent for a record measured before the station kept one
+    public var levels: [Int]?
+    /// The length of file the slices divide, so slice i starts at i * spanMs / levels.length. Present whenever levels is
+    public var spanMs: Int?
+
+    public init(trackId: UUID, cueInMs: Int? = nil, introEndMs: Int? = nil, outroStartMs: Int? = nil, cueOutMs: Int? = nil, levels: [Int]? = nil, spanMs: Int? = nil) {
+        self.trackId = trackId
+        self.cueInMs = cueInMs
+        self.introEndMs = introEndMs
+        self.outroStartMs = outroStartMs
+        self.cueOutMs = cueOutMs
+        self.levels = levels
+        self.spanMs = spanMs
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case trackId = "trackId"
+        case cueInMs = "cueInMs"
+        case introEndMs = "introEndMs"
+        case outroStartMs = "outroStartMs"
+        case cueOutMs = "cueOutMs"
+        case levels = "levels"
+        case spanMs = "spanMs"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.trackId = try container.decode(UUID.self, forKey: .trackId)
+        self.cueInMs = try container.decodeIfPresent(Int.self, forKey: .cueInMs)
+        self.introEndMs = try container.decodeIfPresent(Int.self, forKey: .introEndMs)
+        self.outroStartMs = try container.decodeIfPresent(Int.self, forKey: .outroStartMs)
+        self.cueOutMs = try container.decodeIfPresent(Int.self, forKey: .cueOutMs)
+        self.levels = try container.decodeIfPresent([Int].self, forKey: .levels)
+        self.spanMs = try container.decodeIfPresent(Int.self, forKey: .spanMs)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.trackId, forKey: .trackId)
+        try container.encodeIfPresent(self.cueInMs, forKey: .cueInMs)
+        try container.encodeIfPresent(self.introEndMs, forKey: .introEndMs)
+        try container.encodeIfPresent(self.outroStartMs, forKey: .outroStartMs)
+        try container.encodeIfPresent(self.cueOutMs, forKey: .cueOutMs)
+        try container.encodeIfPresent(self.levels, forKey: .levels)
+        try container.encodeIfPresent(self.spanMs, forKey: .spanMs)
+    }
+}
+
+/// A record's level over time and the four cue points the station blends with, for drawing together.
+/// Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+/// anything else is the empty answer, which draws nothing.
+public struct TrackWaveformInput: Codable, Equatable, Sendable {
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        _ = try decoder.container(keyedBy: DynamicCodingKey.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        _ = encoder.container(keyedBy: DynamicCodingKey.self)
+    }
+}
+
 /// What a clear actually did.
 ///
 /// A count rather than a bare 204, because the interesting answers are the small ones: clearing the

@@ -1,7 +1,7 @@
 ---
 title: 'Clear vocal markers'
 sidebar_label: 'Clear vocal markers'
-sidebar_position: 16
+sidebar_position: 17
 mdx:
     format: 'md'
 ---

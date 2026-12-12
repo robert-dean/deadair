@@ -23,6 +23,7 @@ import com.maroonedsoftware.deadair.sdk.models.TrackLyrics
 import com.maroonedsoftware.deadair.sdk.models.TrackLyricsSources
 import com.maroonedsoftware.deadair.sdk.models.TrackPage
 import com.maroonedsoftware.deadair.sdk.models.TrackQueryInput
+import com.maroonedsoftware.deadair.sdk.models.TrackWaveform
 import com.maroonedsoftware.deadair.sdk.models.VocalMarkersDetail
 import com.maroonedsoftware.deadair.sdk.models.VocalMarkersInput
 import com.maroonedsoftware.deadair.sdk.runtime.SdkHttp
@@ -172,6 +173,17 @@ class CatalogClient(private val http: SdkHttp) {
     suspend fun clearTrackAnalysis(id: Uuid): TrackClearResult {
         val response = http.execute(HttpMethod.Delete) {
             path("catalog", "tracks", segment(id), "analysis")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Get track waveform
+     * A record's loudness over time and its four cue points, for drawing where it is quiet, where it fades and where a blend can land
+     */
+    suspend fun getTrackWaveform(id: Uuid): TrackWaveform {
+        val response = http.execute(HttpMethod.Get) {
+            path("catalog", "tracks", segment(id), "waveform")
         }
         return http.decodeJson(response)
     }

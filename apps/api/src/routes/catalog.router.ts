@@ -29,6 +29,7 @@ import {
     TrackLyricsSources,
     TrackPage,
     TrackQueryInput,
+    TrackWaveform,
     VocalMarkersDetail,
     VocalMarkersInput,
 } from '../modules/catalog/types/catalog.types.js';
@@ -289,6 +290,26 @@ CatalogRouter.delete('/catalog/tracks/:id/analysis', requirePolicy({ policy: 'pl
 
     const service = ctx.container.get(TracksService);
     const result: TrackClearResult = await service.clearAnalysis(id);
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * A record's loudness over time and its four cue points, for drawing where it is quiet, where it fades and where a blend can land
+ * from [catalog.ck](../../data/contracts/catalog/catalog.ck) `GET /catalog/tracks/{id}/waveform`
+ */
+CatalogRouter.get('/catalog/tracks/:id/waveform', requirePolicy({ policy: 'platform.view' }), async ctx => {
+    const { id } = await parseAndValidate(
+        ctx.params,
+        z.strictObject({
+            id: z.uuid(),
+        }),
+    );
+
+    const service = ctx.container.get(TracksService);
+    const result: TrackWaveform = await service.getWaveform(id);
 
     ctx.status = 200;
     ctx.type = 'application/json';

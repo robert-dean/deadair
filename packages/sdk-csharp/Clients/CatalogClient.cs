@@ -191,6 +191,19 @@ public sealed class CatalogClient(SdkHttp http)
     }
 
     /// <summary>
+    /// Get track waveform
+    /// A record's loudness over time and its four cue points, for drawing where it is quiet, where it fades and where a blend can land
+    /// </summary>
+    public async Task<TrackWaveform> GetTrackWaveformAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Get,
+            http.Path("catalog", "tracks", http.Segment(id), "waveform"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<TrackWaveform>(response);
+    }
+
+    /// <summary>
     /// Get vocal markers
     /// Where the singing starts and stops on one record, from an operator's correction or its timed lyrics
     /// </summary>

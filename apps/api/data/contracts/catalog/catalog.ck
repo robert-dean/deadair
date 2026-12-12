@@ -260,6 +260,23 @@ operation /catalog/tracks/{id}/analysis: {
     }
 }
 
+operation /catalog/tracks/{id}/waveform: {
+    params: {
+        id: uuid
+    }
+    get: { # A record's loudness over time and its four cue points, for drawing where it is quiet, where it fades and where a blend can land
+        name: Get track waveform
+        # A picture for the console: a model has no use for three hundred decibel figures.
+        mcp: exclude
+        service: TracksService.getWaveform
+        response: {
+            200: {
+                application/json: TrackWaveform
+            }
+        }
+    }
+}
+
 operation /catalog/tracks/{id}/vocal-markers: {
     params: {
         id: uuid

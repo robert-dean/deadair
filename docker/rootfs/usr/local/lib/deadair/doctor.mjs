@@ -215,6 +215,12 @@ function checkAddresses() {
             'Address',
             `APP_BASE_URL "${app}" has a path after the host. The station is served from the root of its address, so this is usually a mistake.`,
         );
+    } else if (parsed.hostname === 'localhost') {
+        record(
+            'warn',
+            'Address',
+            `APP_BASE_URL "${app}" names localhost. Spotify refuses an authorization that returns there; the same machine written as http://127.0.0.1${parsed.port ? `:${parsed.port}` : ''} is accepted. Change both addresses.`,
+        );
     } else if (app.replace(/\/$/, '') !== spa.replace(/\/$/, '')) {
         record(
             'warn',

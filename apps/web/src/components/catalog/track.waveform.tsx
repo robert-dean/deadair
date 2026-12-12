@@ -6,8 +6,26 @@ import type { TrackWaveform as Waveform } from '@deadair/sdk';
 import { catalogTrackWaveformOptions } from '../../api/catalog.queries';
 import { formatDuration } from '../shared/format.duration';
 
-/** The floor of a curve, in dBFS: the level the station calls silence. A bar at the floor has no height. */
-const FLOOR_DB = -60;
+/**
+ * How tall a slice's bar is, from 0 to 1: its amplitude against the record's loudest slice.
+ *
+ * Linear amplitude rather than the decibels themselves, which is how a waveform is read. Drawn in
+ * decibels from the -60 floor, a record mastered loud fills every bar to within a few percent of the
+ * next and the whole drawing is one block; in amplitude a passage 6 dB down is half the height. Against
+ * the record's own peak, so a quiet master is drawn as large as a loud one: how loud a record is overall
+ * is the measurement card's figure, and this is about where it is quiet.
+ */
+export function barHeight(level: number, loudest: number): number {
+    return Math.min(1, 10 ** ((level - loudest) / 20));
+}
+
+/** A cue point, to a tenth of a second, since the trims either end are usually less than one. */
+export function formatCue(ms: number): string {
+    const tenths = Math.round(ms / 100);
+    const minutes = Math.floor(tenths / 600);
+    const seconds = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+    return `${minutes}:${seconds}`;
+}
 
 /** The drawing's own coordinate space. Stretched to the card's width, so only the ratio matters. */
 const HEIGHT = 100;
@@ -50,7 +68,8 @@ export function TrackWaveform({ trackId }: { trackId: string }) {
     const width = levels.length;
     const x = (ms: number) => (Math.min(Math.max(ms, 0), spanMs) / spanMs) * width;
     const percent = (ms: number) => `${(x(ms) / width) * 100}%`;
-    const mark = (name: string, ms: number) => t('track.measurement.waveform.mark', { name, at: formatDuration(ms) });
+    const mark = (name: string, ms: number) => t('track.measurement.waveform.mark', { name, at: formatCue(ms) });
+    const loudest = Math.max(...levels);
 
     // Left-anchored marks read rightwards from their line and right-anchored ones leftwards, so the two
     // on each row grow apart: cue in and cue out on the top row, the intro's end and the outro's start below.
@@ -96,7 +115,7 @@ export function TrackWaveform({ trackId }: { trackId: string }) {
                 <rect x={x(outroStartMs)} y={0} width={x(cueOutMs) - x(outroStartMs)} height={HEIGHT} fill="var(--da-accent-light)" />
 
                 {levels.map((level, index) => {
-                    const height = (Math.max(0, level - FLOOR_DB) / -FLOOR_DB) * HEIGHT;
+                    const height = barHeight(level, loudest) * HEIGHT;
                     const start = (index / width) * spanMs;
                     const trimmed = start + spanMs / width <= cueInMs || start >= cueOutMs;
                     return (

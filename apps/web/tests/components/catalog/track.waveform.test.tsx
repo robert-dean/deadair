@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TrackWaveform } from '../../../src/components/catalog/track.waveform';
+import { barHeight, formatCue, TrackWaveform } from '../../../src/components/catalog/track.waveform';
 import { render, screen, waitFor } from '../../utils/render';
 
 const getTrackWaveform = vi.fn();
@@ -33,14 +33,14 @@ describe('TrackWaveform', () => {
 
         const { container } = render(<TrackWaveform trackId={TRACK_ID} />);
 
-        expect(await screen.findByText('Cue in 0:10')).toBeInTheDocument();
-        expect(screen.getByText('Intro ends 0:20')).toBeInTheDocument();
-        expect(screen.getByText('Outro starts 1:20')).toBeInTheDocument();
-        expect(screen.getByText('Cue out 1:30')).toBeInTheDocument();
+        expect(await screen.findByText('Cue in 0:10.0')).toBeInTheDocument();
+        expect(screen.getByText('Intro ends 0:20.0')).toBeInTheDocument();
+        expect(screen.getByText('Outro starts 1:20.0')).toBeInTheDocument();
+        expect(screen.getByText('Cue out 1:30.0')).toBeInTheDocument();
         expect(screen.getByText('1:40')).toBeInTheDocument();
 
         const svg = screen.getByRole('img');
-        expect(svg.getAttribute('aria-label')).toContain('Cue in 0:10');
+        expect(svg.getAttribute('aria-label')).toContain('Cue in 0:10.0');
         // Two shaded zones, then one bar a slice.
         expect(container.querySelectorAll('svg rect')).toHaveLength(2 + MEASURED.levels.length);
         expect(container.querySelectorAll('svg line')).toHaveLength(4);
@@ -66,6 +66,19 @@ describe('TrackWaveform', () => {
         expect(fills[0]).toBe('var(--da-border-strong)');
         expect(fills[9]).toBe('var(--da-border-strong)');
         expect(fills.slice(1, 9).every(fill => fill === 'var(--da-text-secondary)')).toBe(true);
+    });
+
+    it('draws each slice by its amplitude against the loudest, so 6 dB down is half the height', () => {
+        expect(barHeight(-9, -9)).toBe(1);
+        expect(barHeight(-15, -9)).toBeCloseTo(0.5, 2);
+        expect(barHeight(-60, -9)).toBeLessThan(0.01);
+    });
+
+    it('labels a cue point to a tenth of a second', () => {
+        expect(formatCue(540)).toBe('0:00.5');
+        expect(formatCue(14_000)).toBe('0:14.0');
+        expect(formatCue(333_930)).toBe('5:33.9');
+        expect(formatCue(59_970)).toBe('1:00.0');
     });
 
     it('draws nothing for a record measured before there was a curve', async () => {

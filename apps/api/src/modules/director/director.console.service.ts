@@ -1441,6 +1441,17 @@ export class DirectorConsoleService {
     }
 
     /**
+     * Take out everything still to come that the player has not been handed, in one edit.
+     * A listener's request, a production and a record a held break announced stay. See
+     * `StationLineup.clearUpcoming`.
+     *
+     * @throws 422 when there is nothing that could be cleared, and 404 when nothing is on air.
+     */
+    async clearUpcoming(): Promise<StationOrder> {
+        return await this.editOrder({ kind: 'clearUpcoming' });
+    }
+
+    /**
      * Write a break still to come again from nothing, a failed one included. See `DirectorService.rewrite`.
      *
      * @throws 404 when the order does not hold the item, and 422 when it is not a break the station
@@ -2049,6 +2060,8 @@ function describeEdit(edit: OrderEdit): string {
             return 'An operator moved an item in the running order.';
         case 'remove':
             return 'An operator dropped an item before it could play.';
+        case 'clearUpcoming':
+            return 'An operator cleared the running order of everything the player was not already holding, keeping listener requests, productions and the breaks somebody asked for.';
         case 'insertSegment':
             return 'An operator put a break into the running order.';
         case 'insertTrack':

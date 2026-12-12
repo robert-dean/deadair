@@ -330,6 +330,22 @@ not only after one that named it. A talk-over cue is the exception: it is marked
 attached to its record's prepared form and reaches the player only with that record, so while the record
 is `planned` nothing has been promised and moving it is `forgetStranded`'s case.
 
+**A clear is the operator emptying the order rather than the station choosing again, so it keeps less
+than `staysPut` does.** `StationLineup.clearUpcoming` (`POST /director/air/clear`, one `OrderEdit` rather
+than a remove per row racing the console's poll) keeps a listener's request and its dedication, a
+production whole, a break somebody asked for (a changeover, a welcome, breaking news: each is asked for
+once behind a cooldown, so one cleared would never come back), and the record after a break the player
+holds; a record the operator added by hand goes with the rest, because the operator is the one asking
+for it to go. It is refused on a show that repeats (the wrap replays only what is left, so the cleared
+records would leave the programme for good) and on one that cannot choose its own records, where
+nothing would refill it. The director forgets the forms it prepared for the cleared lines first, while
+they are still `planned`, or a talk-over cue riding the next record would be left `handed`. It SPLICES the breaks
+rather than marking them `removed`: a mark tells `BreakPlanner` a slot was cut and not to fill it, and
+marks along an emptied tail would keep the station quiet over the refill (`withdrawBreaks`' argument).
+The rows behind the dropped breaks are retired as a shuffle's are, and a clear with nothing it could
+take refuses as `empty`. Nothing puts a clear back: a cleared record's audio may never have been
+fetched, so re-adding it would meet `addTrackToOrder`'s refusal.
+
 **A dislike is the one edit nobody types at the desk.** Every other arm of `OrderEdit` is something an
 operator did to the running order; `vetoDisliked` arrives from `DislikeVeto` when they rate something in the
 CATALOG, which is the same instruction given somewhere else, and it wants the same answer and the same feed

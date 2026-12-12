@@ -1,7 +1,7 @@
 ---
 title: 'Remove a genre season'
 sidebar_label: 'Remove a genre season'
-sidebar_position: 47
+sidebar_position: 48
 mdx:
     format: 'md'
 ---

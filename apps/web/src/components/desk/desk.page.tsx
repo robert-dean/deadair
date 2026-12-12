@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Button, Group, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 import { Anchor } from '@mantine/core';
@@ -10,6 +10,7 @@ import { useRateTrack } from '../../api/catalog.queries';
 import { useRateScript } from '../../api/scripts.queries';
 import {
     useAddOrderTrack,
+    useClearUpcoming,
     useExtendOrder,
     useMoveOrderItem,
     useRemoveOrderItem,
@@ -30,6 +31,7 @@ import { BringInAGuest, TakeACall } from '../onair/take.a.call';
 import { StationOrderTable } from '../onair/station.order.table';
 import { RequestARecord } from '../requests/request.a.record';
 import { AttentionList } from '../station/attention.list';
+import { ConfirmModal } from '../shared/confirm.modal';
 import { EmptyState } from '../shared/empty.state';
 import { ErrorAlert } from '../shared/error.alert';
 import { notifyDone, notifyQueued, notifyUndoable } from '../shared/notify';
@@ -97,6 +99,8 @@ export function DeskPage({ requestOnArrival = false, onRequestArrived }: DeskPag
     const items = useMemo(() => loaded?.items ?? [], [loaded]);
 
     const shuffle = useShuffleOrder();
+    const clear = useClearUpcoming();
+    const [confirmingClear, setConfirmingClear] = useState(false);
     const extend = useExtendOrder();
     const removeItem = useRemoveOrderItem();
     const addTrack = useAddOrderTrack();
@@ -323,6 +327,38 @@ export function DeskPage({ requestOnArrival = false, onRequestArrived }: DeskPag
                                     {t('page.shuffle')}
                                 </Button>
                             </Tooltip>
+                            {/* Beside Shuffle as the bigger answer to the same complaint: everything the
+                                player is not holding goes in one edit, rather than a drop per row
+                                racing the poll. Asked first, because nothing puts it back. The
+                                count is `planned`, said as "up to": an order item does not say
+                                whether it is a request or part of a programme, and those stay. */}
+                            <Tooltip label={t('page.clearHint')} multiline maw={320}>
+                                <Button variant="default" size="compact-md" disabled={planned === 0} onClick={() => setConfirmingClear(true)}>
+                                    {t('page.clear')}
+                                </Button>
+                            </Tooltip>
+                            <ConfirmModal
+                                opened={confirmingClear}
+                                onClose={() => {
+                                    setConfirmingClear(false);
+                                    clear.reset();
+                                }}
+                                onConfirm={() =>
+                                    clear.mutate(undefined, {
+                                        onSuccess: () => {
+                                            setConfirmingClear(false);
+                                            notifyDone(t('page.cleared'));
+                                        },
+                                    })
+                                }
+                                title={t('page.clearTitle')}
+                                confirmLabel={t('page.clearConfirm')}
+                                confirming={clear.isPending}
+                                error={clear.error ?? undefined}
+                                errorFallback={t('page.clearFailed')}
+                            >
+                                {t('page.clearBody', { count: planned })}
+                            </ConfirmModal>
                             {/* Beside Shuffle because they answer the same complaint differently: a
                                 shuffle reorders the hour, and this one changes what is in it —
                                 either from here on, or as a new show. */}

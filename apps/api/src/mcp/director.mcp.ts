@@ -49,6 +49,7 @@ const ReleaseTheStationToTheScheduleArgs = z.object({});
 const KeepTheStationQuietArgs = z.object({ body: QuietStationInput });
 const EndTheQuietSpellArgs = z.object({});
 const ShuffleTheRunningOrderArgs = z.object({});
+const ClearTheUpcomingRunningOrderArgs = z.object({});
 const AddASegmentToTheRunningOrderArgs = z.object({ body: AddStationSegmentInput });
 const AddARecordToTheRunningOrderArgs = z.object({ body: AddStationTrackInput });
 const MoveARunningOrderItemArgs = z.object({ itemId: z.string().min(1).max(100), body: MoveStationItemInput });
@@ -384,6 +385,29 @@ export class ShuffleTheRunningOrderMcpTool implements McpToolHandler {
 }
 
 /**
+ * from [director.ck](../../data/contracts/director/director.ck) `POST /director/air/clear`
+ */
+@Injectable()
+export class ClearTheUpcomingRunningOrderMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'clear_the_upcoming_running_order',
+        description:
+            "Takes out everything still to come that has not been handed to the player, records and breaks alike, in one edit. What is on air and what the player is already holding are left alone, and so are a listener's request with its dedication, a production, a break somebody asked for (a changeover, a welcome, breaking news), and the record a break the player holds has announced. The station then refills the order as it would any order running short, or ends when the broadcast was set to stop. Refused when there is nothing that could be cleared, and on a show that repeats its order or cannot choose records of its own, where nothing would refill it",
+        inputSchema: z.toJSONSchema(ClearTheUpcomingRunningOrderArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(StationOrder, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'director', 'contractkit/confirm': true },
+    };
+
+    async handle(_args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const result = await container.get(DirectorConsoleService).clearUpcoming();
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
  * from [director.ck](../../data/contracts/director/director.ck) `POST /director/air/segments`
  */
 @Injectable()
@@ -541,6 +565,7 @@ export function registerDirectorMcpCatalog(map: McpToolHandlerMap, container: Co
     map.set('keep_the_station_quiet', container.get(KeepTheStationQuietMcpTool));
     map.set('end_the_quiet_spell', container.get(EndTheQuietSpellMcpTool));
     map.set('shuffle_the_running_order', container.get(ShuffleTheRunningOrderMcpTool));
+    map.set('clear_the_upcoming_running_order', container.get(ClearTheUpcomingRunningOrderMcpTool));
     map.set('add_a_segment_to_the_running_order', container.get(AddASegmentToTheRunningOrderMcpTool));
     map.set('add_a_record_to_the_running_order', container.get(AddARecordToTheRunningOrderMcpTool));
     map.set('move_a_running_order_item', container.get(MoveARunningOrderItemMcpTool));
@@ -565,6 +590,7 @@ export function registerDirectorMcpToolClasses(registry: Registry): void {
     registry.register(KeepTheStationQuietMcpTool).useClass(KeepTheStationQuietMcpTool).asSingleton();
     registry.register(EndTheQuietSpellMcpTool).useClass(EndTheQuietSpellMcpTool).asSingleton();
     registry.register(ShuffleTheRunningOrderMcpTool).useClass(ShuffleTheRunningOrderMcpTool).asSingleton();
+    registry.register(ClearTheUpcomingRunningOrderMcpTool).useClass(ClearTheUpcomingRunningOrderMcpTool).asSingleton();
     registry.register(AddASegmentToTheRunningOrderMcpTool).useClass(AddASegmentToTheRunningOrderMcpTool).asSingleton();
     registry.register(AddARecordToTheRunningOrderMcpTool).useClass(AddARecordToTheRunningOrderMcpTool).asSingleton();
     registry.register(MoveARunningOrderItemMcpTool).useClass(MoveARunningOrderItemMcpTool).asSingleton();

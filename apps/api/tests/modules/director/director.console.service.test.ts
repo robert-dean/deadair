@@ -180,6 +180,7 @@ function build(options: Options = {}) {
             if (edit.kind === 'shuffle') return order.shuffleRemaining().result;
             if (edit.kind === 'move') return order.move(edit.itemId, edit.toIndex);
             if (edit.kind === 'remove') return order.remove(edit.itemId);
+            if (edit.kind === 'clearUpcoming') return order.clearUpcoming().result;
             if (edit.kind === 'insertTrack') return order.insertTrack(edit.track, edit.atIndex ?? order.size());
             if (edit.kind === 'skipTo') return order.skipTo(edit.itemId).result;
             if (edit.kind === 'vetoDisliked') return order.veto(edit.itemIds).result;
@@ -1498,6 +1499,25 @@ describe('DirectorConsoleService editing the running order', () => {
         const after = await service.removeOrderItem(order.all()[1]!.id);
 
         expect(after.items.map(item => item.externalId)).toEqual(['t0']);
+    });
+
+    it('clears everything the player is not holding and says so on the feed', async () => {
+        const order = onAirWith(4);
+        for (const item of order.nextPlanned(1)) order.markHanded(item.id);
+        const { service, activity } = build({ order });
+
+        const after = await service.clearUpcoming();
+
+        expect(after.items.map(item => item.externalId)).toEqual(['t0']);
+        expect(activity.record).toHaveBeenCalledWith(expect.objectContaining({ module: 'director', kind: 'order.clearUpcoming' }));
+    });
+
+    it('maps a clear with nothing left to clear onto an unprocessable request', async () => {
+        const order = onAirWith(2);
+        for (const item of order.nextPlanned(2)) order.markHanded(item.id);
+        const { service } = build({ order });
+
+        expect(await statusOf(service.clearUpcoming())).toBe(422);
     });
 
     it('maps an unknown item onto a not-found', async () => {

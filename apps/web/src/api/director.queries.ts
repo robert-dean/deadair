@@ -134,6 +134,15 @@ export function useShuffleOrder() {
     return useMutation(orderMutation<void>(queryClient, () => sdk.director.shuffleTheRunningOrder()));
 }
 
+/**
+ * Takes out everything still to come that the player is not holding, in one edit. A listener's
+ * request, a production and the record a held break announced stay; see `StationLineup.clearUpcoming`.
+ */
+export function useClearUpcoming() {
+    const queryClient = useQueryClient();
+    return useMutation(orderMutation<void>(queryClient, () => sdk.director.clearTheUpcomingRunningOrder()));
+}
+
 export function useMoveOrderItem() {
     const queryClient = useQueryClient();
     return useMutation(

@@ -614,7 +614,7 @@ export interface StationLineupSnapshot extends StationLineupBinding {
 }
 
 /** Why an edit was refused, for a console that has to tell someone standing at the desk. */
-export type EditRefusal = 'not-found' | 'already-aired' | 'empty' | 'not-a-record' | 'no-gap' | 'not-rewritable';
+export type EditRefusal = 'not-found' | 'already-aired' | 'empty' | 'not-a-record' | 'no-gap' | 'not-rewritable' | 'not-clearable';
 
 /** The outcome of an edit: it happened, or precisely why it did not. */
 export type EditResult = { ok: true } | { ok: false; reason: EditRefusal; message: string };
@@ -1854,6 +1854,57 @@ export class StationLineup implements LiveOrder {
             if (member.kind === 'segment' && member.groupId === group && member.state === 'planned') member.state = 'removed';
         }
         return OK;
+    }
+
+    /**
+     * Take out everything still to come that the player has not been handed: the operator's "clear
+     * upcoming", one edit rather than a remove per line racing the console's poll.
+     *
+     * **What it leaves is narrower than what a replan keeps** ({@link staysPut}), because this is the
+     * operator emptying the order rather than the station choosing again: a record the operator
+     * put there by hand goes with the rest. Four things stay, each for a reason a remove would not
+     * have:
+     * - **A listener's request and its dedication.** Somebody was promised that record, and a request
+     *   that leaves the order lapses hours later as having "left the running order". The operator
+     *   can still remove one by hand.
+     * - **A production**, every beat of it. Its row is marked aired when it is planted, so dropping it
+     *   loses the episode.
+     * - **The record a break in the player's hands has announced**, since those words are already on
+     *   their way out.
+     * - **A break somebody asked for** (`pinned`): a changeover, a welcome, breaking news. Each is
+     *   asked for once, behind a cooldown, so one cleared here is never asked for again, and a new
+     *   show would open without its changeover. The operator can still remove one by hand.
+     *
+     * Everything else that is `planned` is SPLICED, breaks included, which is {@link replacePlanned}'s
+     * shape rather than {@link remove}'s mark. A `removed` mark tells `BreakPlanner` a slot was cut
+     * and not to fill it; here the whole tail goes, so the order the refill appends to is one the
+     * planner should plant into from scratch, and marks left along it would keep the station quiet
+     * for an interval nobody asked for ({@link withdrawBreaks}' argument). Nothing `handed`,
+     * `airing` or past is touched.
+     *
+     * @returns the lines it took out, so the caller can retire the rows behind the breaks among them.
+     *   Refused as `empty` when nothing could go, so a second press says so rather than writing.
+     */
+    clearUpcoming(): ShuffleResult {
+        const dropped = this.clearable();
+        if (dropped.length === 0) return { result: refuse('empty', 'there is nothing still to come that can be cleared'), dropped: [] };
+
+        const gone = new Set(dropped.map(item => item.id));
+        this.itemList = this.itemList.filter(item => !gone.has(item.id));
+        return { result: OK, dropped };
+    }
+
+    /**
+     * What {@link clearUpcoming} would take out, without taking it: read first by the director, which
+     * has to forget the forms it already prepared for these while they are still `planned`.
+     */
+    clearable(): StationLineupItem[] {
+        // The promise half of {@link staysPut}; its pinned half is wider than a clear keeps.
+        const staysPut = this.staysPut();
+        const survives = (item: StationLineupItem): boolean =>
+            (staysPut(item) && !isPinned(item)) ||
+            (item.kind === 'track' ? item.requestId !== undefined : item.pinned === true || item.groupId !== undefined || isDedication(item));
+        return this.itemList.filter(item => item.state === 'planned' && !survives(item));
     }
 
     /**

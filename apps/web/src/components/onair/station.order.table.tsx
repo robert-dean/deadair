@@ -244,7 +244,7 @@ export function StationOrderTable({
                 able to pay it, and every title would answer to a query twice over. */}
             {phone ? (
                 <Stack gap={6}>
-                    {shown.map(item => (
+                    {shown.map((item, index) => (
                         <PhoneRow
                             key={item.id}
                             item={item}
@@ -256,6 +256,11 @@ export function StationOrderTable({
                             skippingTo={skippingToItemId === item.id}
                             onRewrite={onRewrite && canRewrite(item) ? onRewrite : undefined}
                             rewriting={rewritingItemId === item.id}
+                            // Not on the row already at the front, on the table row's argument. The
+                            // position is in the WHOLE order, which is what a move is stated against.
+                            onPlayNext={onMove && item.state === 'planned' && index + (folding ? anchorAt : 0) !== nextUp ? onMove : undefined}
+                            nextUp={nextUp}
+                            moving={movingItemId === item.id}
                         />
                     ))}
                 </Stack>

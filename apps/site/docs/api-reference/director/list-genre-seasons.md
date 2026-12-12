@@ -1,7 +1,7 @@
 ---
 title: 'List genre seasons'
 sidebar_label: 'List genre seasons'
-sidebar_position: 44
+sidebar_position: 45
 mdx:
     format: 'md'
 ---

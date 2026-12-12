@@ -118,6 +118,14 @@ public final class CatalogClient: Sendable {
         return try http.decodeJSON(TrackClearResult.self, from: response)
     }
 
+    /// Get track waveform
+    /// A record's loudness over time and its four cue points, for drawing where it is quiet, where it fades and where a blend can land
+    public func getTrackWaveform(id: UUID) async throws -> TrackWaveform {
+        let request = try SdkRequest(method: "GET", path: ["catalog", "tracks", http.segment(id), "waveform"])
+        let response = try await http.execute(request)
+        return try http.decodeJSON(TrackWaveform.self, from: response)
+    }
+
     /// Get vocal markers
     /// Where the singing starts and stops on one record, from an operator's correction or its timed lyrics
     public func getVocalMarkers(id: UUID) async throws -> VocalMarkersDetail {

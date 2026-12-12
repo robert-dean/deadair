@@ -111,6 +111,30 @@ export function reviveTrackPlay(raw: TrackPlay): TrackPlay {
 }
 
 /**
+ * A record's level over time and the four cue points the station blends with, for drawing together.
+ * Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+ * anything else is the empty answer, which draws nothing.
+ * generated from [TrackWaveform](../../../../../apps/api/data/contracts/catalog/catalog.types.ck)
+ */
+export interface TrackWaveform {
+    trackId: string;
+    /** Where the record starts sounding. Absent with no trusted measurement */
+    cueInMs?: number;
+    /** Where the intro gives way to the body of the record: the latest an incoming blend can finish */
+    introEndMs?: number;
+    /** Where the ending begins: the earliest an outgoing blend can start */
+    outroStartMs?: number;
+    /** Where the record stops sounding */
+    cueOutMs?: number;
+    /** The record's loudness in equal slices of the whole file, in whole dBFS from -60 (silence) to 0. Absent for a record measured before the station kept one */
+    levels?: number[];
+    /** The length of file the slices divide, so slice i starts at i * spanMs / levels.length. Present whenever levels is */
+    spanMs?: number;
+}
+
+export interface TrackWaveformInput {}
+
+/**
  * What a clear actually did.
  *
  * A count rather than a bare 204, because the interesting answers are the small ones: clearing the

@@ -1360,6 +1360,8 @@ export interface DeadairTrackAnalysis {
   failureCode: string | null;
   failureReason: string | null;
   id: Generated<string>;
+  loudnessCurve: number[] | null;
+  loudnessCurveSpanMs: number | null;
   remeasureFailedAt: DateTime | null;
   schemaVersion: number;
   trackId: string;

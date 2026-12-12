@@ -1,7 +1,7 @@
 ---
 title: 'Get similarity graph'
 sidebar_label: 'Get similarity graph'
-sidebar_position: 31
+sidebar_position: 32
 mdx:
     format: 'md'
 ---

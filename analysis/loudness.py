@@ -302,3 +302,43 @@ def to_mono(samples: np.ndarray) -> np.ndarray:
         piece = channels[start : start + _PASS_FRAMES]
         folded[start : start + piece.shape[0]] = np.sqrt(np.mean(np.square(piece, dtype=np.float64), axis=1))
     return folded
+
+
+# How many slices a record's loudness curve has, whatever its length. Fixed rather than per second, so
+# a sixteen-minute record and a two-minute one are the same few hundred integers to store and to draw:
+# the curve is for a console to show where a record is quiet and where it fades, at the width of a page,
+# and nothing downstream measures from it.
+CURVE_SLICES = 300
+
+# The bottom of the curve, in dBFS, and the same floor the cue points call silence (`measure.py`), so a
+# slice drawn at the floor is one the station would trim.
+CURVE_FLOOR_DB = -60
+
+
+def loudness_curve(mono: np.ndarray, slices: int = CURVE_SLICES) -> list[int]:
+    """A record's level over time: the RMS of each of `slices` equal slices, in whole dBFS.
+
+    Takes the folded signal `to_mono` makes, which the cue points are measured from too, so the curve
+    and the four points describe the same thing. Integers from `CURVE_FLOOR_DB` to 0, because a
+    console draws a bar per slice and a tenth of a decibel is not something a bar can show.
+
+    The slices divide the whole file evenly, so slice `i` starts at `i * duration / len(curve)`: the
+    duration the analysis reports is the time base. Fewer slices than asked for on a record shorter
+    than that many samples, and none on an empty one, which the caller omits rather than sends.
+
+    A slice at a time, so this holds one slice in float64 on top of the signal it was given and
+    nothing the length of the record.
+    """
+    frames = mono.shape[0]
+    count = min(slices, frames)
+    if count == 0:
+        return []
+
+    edges = np.linspace(0, frames, count + 1).astype(np.int64)
+    curve: list[int] = []
+    for index in range(count):
+        piece = mono[edges[index] : edges[index + 1]]
+        mean_square = float(np.mean(np.square(piece, dtype=np.float64)))
+        level = 10.0 * np.log10(max(mean_square, 1e-12))
+        curve.append(int(min(0, max(CURVE_FLOOR_DB, round(level)))))
+    return curve

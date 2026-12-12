@@ -20,7 +20,19 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from loudness import _PASS_FRAMES, REFERENCE_RATE, _step_energies, integrated_lufs, k_weight, sample_peak_db, to_mono, true_peak_db
+from loudness import (
+    _PASS_FRAMES,
+    CURVE_FLOOR_DB,
+    CURVE_SLICES,
+    REFERENCE_RATE,
+    _step_energies,
+    integrated_lufs,
+    k_weight,
+    loudness_curve,
+    sample_peak_db,
+    to_mono,
+    true_peak_db,
+)
 
 # EBU Tech 3341 states its compliance tolerance as ±0.1 LU.
 TOLERANCE_LU = 0.1
@@ -390,3 +402,54 @@ class TestTruePeak:
     def test_silence_has_no_peak(self):
         assert true_peak_db(np.zeros(REFERENCE_RATE, dtype=np.float32)) is None
         assert sample_peak_db(np.zeros(REFERENCE_RATE, dtype=np.float32)) is None
+
+
+# ---- the loudness curve -------------------------------------------------------------------------
+
+
+def test_the_curve_has_the_fixed_number_of_slices_whatever_the_length():
+    for seconds in (5, 125):
+        signal_ = np.full(seconds * REFERENCE_RATE, 0.1, dtype=np.float32)
+        assert len(loudness_curve(signal_)) == CURVE_SLICES
+
+
+def test_the_curve_reads_a_level_in_whole_dbfs():
+    # A constant 0.1 is -20 dBFS RMS exactly, and a full-scale sine is -3.
+    assert set(loudness_curve(np.full(REFERENCE_RATE, 0.1, dtype=np.float32), slices=10)) == {-20}
+    t = np.arange(REFERENCE_RATE) / REFERENCE_RATE
+    sine = np.sin(2 * np.pi * CALIBRATION_HZ * t).astype(np.float32)
+    assert set(loudness_curve(sine, slices=10)) == {-3}
+
+
+def test_the_curve_shows_where_a_record_is_quiet_and_where_it_fades():
+    loud = np.full(REFERENCE_RATE * 6, 0.5, dtype=np.float32)
+    fade = np.linspace(0.5, 0.0, REFERENCE_RATE * 4, dtype=np.float32)
+    silence = np.zeros(REFERENCE_RATE * 2, dtype=np.float32)
+
+    curve = loudness_curve(np.concatenate([silence, loud, fade]), slices=12)
+
+    assert curve[0] == CURVE_FLOOR_DB, "digital silence sits at the floor, not at -inf"
+    assert curve[2:8] == [-6] * 6
+    # The fade falls slice by slice and never climbs back.
+    assert curve[8:] == sorted(curve[8:], reverse=True)
+    assert curve[-1] < curve[8]
+
+
+def test_the_curve_never_reads_above_full_scale():
+    # A clipped float decode can sit past 1.0; the curve is bounded so a bar cannot overflow its lane.
+    assert max(loudness_curve(np.full(REFERENCE_RATE, 1.5, dtype=np.float32), slices=4)) == 0
+
+
+def test_a_record_shorter_than_its_slices_has_one_per_sample_and_an_empty_one_none():
+    assert len(loudness_curve(np.full(7, 0.1, dtype=np.float32))) == 7
+    assert loudness_curve(np.zeros(0, dtype=np.float32)) == []
+
+
+def test_the_curve_holds_one_slice_and_not_the_record():
+    # Sixteen minutes would hold 370 MB if squared whole in float64. A slice is ~1.2 MB.
+    signal_ = np.full(REFERENCE_RATE * 60 * 16, 0.1, dtype=np.float32)
+    tracemalloc.start()
+    loudness_curve(signal_)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert peak < 8 * 1024 * 1024

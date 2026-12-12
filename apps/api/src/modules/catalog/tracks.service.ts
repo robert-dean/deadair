@@ -17,6 +17,7 @@ import {
     TrackPage,
     TrackQueryInput,
     TrackRow,
+    TrackWaveform,
 } from './types/catalog.types.js';
 import { TracksRepository } from './tracks.repository.js';
 import { ratingToColumn, withRating } from './rating.js';
@@ -100,6 +101,39 @@ export class TracksService {
                 playCount: history.total,
             },
             TrackDetail,
+        );
+    }
+
+    /**
+     * A record's loudness curve and its four cue points, for the console to draw together.
+     *
+     * Read on its own rather than on {@link getTrack}, because a curve is a few hundred figures that
+     * only the drawing wants and the page asks for it once the record is on screen. Only a whole,
+     * readable measurement answers, the same rule the director reads cue points by, so the marks drawn
+     * are the ones the station blends with; anything else is the bare answer, and the console draws
+     * nothing for it rather than an error.
+     *
+     * @throws 404 when no such track exists, and equally when it was merged into another.
+     */
+    async getWaveform(id: string): Promise<TrackWaveform> {
+        const [row, waveform] = await Promise.all([
+            this.tracksRepository.findTrack(id),
+            this.analysis.waveformFor(id, ANALYSIS_READABLE_SINCE_VERSION),
+        ]);
+        if (row === undefined) throw httpError(404).withDetails({ message: `track "${id}" is not in the catalog` });
+        if (waveform === undefined) return { trackId: id };
+
+        const { cuePoints, curve } = waveform;
+        return parseAndValidate(
+            {
+                trackId: id,
+                cueInMs: cuePoints.cueIn,
+                introEndMs: cuePoints.introEnd,
+                outroStartMs: cuePoints.outroStart,
+                cueOutMs: cuePoints.cueOut,
+                ...(curve === undefined ? {} : { levels: curve.loudnessCurve, spanMs: curve.loudnessCurveSpanMs }),
+            },
+            TrackWaveform,
         );
     }
 

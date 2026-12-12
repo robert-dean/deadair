@@ -1,7 +1,7 @@
 ---
 title: 'Clear track enrichment'
 sidebar_label: 'Clear track enrichment'
-sidebar_position: 22
+sidebar_position: 23
 mdx:
     format: 'md'
 ---

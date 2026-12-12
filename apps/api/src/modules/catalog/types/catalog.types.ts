@@ -86,6 +86,46 @@ export const TrackPlayInput = z.strictObject({});
 export type TrackPlayInput = z.infer<typeof TrackPlayInput>;
 
 /**
+ * A record's level over time and the four cue points the station blends with, for drawing together.
+ * Every time is milliseconds from the start of the file. Only a whole, current measurement answers;
+ * anything else is the empty answer, which draws nothing.
+ * generated from [TrackWaveform](../../../../data/contracts/catalog/catalog.types.ck)
+ */
+export const TrackWaveform = z.strictObject({
+    trackId: z.uuid(),
+    cueInMs: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
+        .optional()
+        .describe('Where the record starts sounding. Absent with no trusted measurement'),
+    introEndMs: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
+        .optional()
+        .describe('Where the intro gives way to the body of the record: the latest an incoming blend can finish'),
+    outroStartMs: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
+        .optional()
+        .describe('Where the ending begins: the earliest an outgoing blend can start'),
+    cueOutMs: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
+        .optional()
+        .describe('Where the record stops sounding'),
+    levels: z
+        .array(z.preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(-60).max(0)))
+        .optional()
+        .describe(
+            "The record's loudness in equal slices of the whole file, in whole dBFS from -60 (silence) to 0. Absent for a record measured before the station kept one",
+        ),
+    spanMs: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .optional()
+        .describe('The length of file the slices divide, so slice i starts at i * spanMs / levels.length. Present whenever levels is'),
+});
+export type TrackWaveform = z.infer<typeof TrackWaveform>;
+
+export const TrackWaveformInput = z.strictObject({});
+export type TrackWaveformInput = z.infer<typeof TrackWaveformInput>;
+
+/**
  * What a clear actually did.
  *
  * A count rather than a bare 204, because the interesting answers are the small ones: clearing the

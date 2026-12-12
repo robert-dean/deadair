@@ -63,7 +63,7 @@ for, and `test_transcode.py` pins the command so nobody does.
 
 The four cue points and the vocal fields are outside the question entirely — band-limited energy
 between 200 Hz and 4 kHz, no toolkit — which is why this only ever came up for the beat layer. So is
-brightness, a Fourier transform in numpy and nothing else.
+brightness, a Fourier transform in numpy and nothing else, and the loudness curve, an RMS in numpy.
 
 ## Measuring the beat tracker
 
@@ -80,7 +80,7 @@ consumer leans on is chosen from its output on this library. Its docstring has t
 Cheap. Does no work, decodes nothing.
 
 ```json
-{ "status": "ok", "schemaVersion": 2, "analyzer": "deadair-analysis/0.3.0", "maxConcurrent": 4, "rssMb": 118.4 }
+{ "status": "ok", "schemaVersion": 2, "analyzer": "deadair-analysis/0.4.0", "maxConcurrent": 4, "rssMb": 118.4 }
 ```
 
 Two callers, two purposes. The plugin's connection test uses it so the console can say "not
@@ -114,7 +114,7 @@ rather than the current figure, in kilobytes on Linux and bytes on macOS.
 // response, 200
 {
   "schemaVersion": 2,
-  "analyzer": "deadair-analysis/0.3.0",
+  "analyzer": "deadair-analysis/0.4.0",
   "complete": true,
   "durationMs": 213880,
   "data": {
@@ -135,7 +135,9 @@ rather than the current figure, in kilobytes on Linux and bytes on macOS.
     "beatConfidence": 0.994,  // 0 to 1, how far to trust that
     "downbeats": [460, 2510], // where each bar starts, absolute into the file
 
-    "brightnessHz": 812.4     // where the spectrum's weight sits: half of the record's energy
+    "brightnessHz": 812.4,    // where the spectrum's weight sits: half of the record's energy
+
+    "loudnessCurve": [-60, -31, -14, …] // 300 slices of the whole file, whole dBFS, -60 to 0
   }
 }
 ```
@@ -157,7 +159,9 @@ pair gives the loudness the tagger believed the record has. Album gain is delibe
 station plays records in an order nobody sequenced — and `tagPeakDb` is a sample peak, so nothing
 should cap a boost with it when `truePeakDb` is right there.
 
-`data` is stored by the host as an opaque blob under `schemaVersion`. That is what lets a later
+`data` is stored by the host as an opaque blob under `schemaVersion`, with one exception:
+`loudnessCurve` is lifted out into columns of its own and kept only beside the response's `durationMs`
+(see below). That is what lets a later
 version add a tempo, a downbeat grid or a vocal curve without touching the plugin, the host or the
 database. Adding an OPTIONAL field does not bump that version: every consumer already has a defined
 answer for one being absent, so a row written before the field existed is a correct row of this
@@ -184,6 +188,20 @@ row with no brightness, and the station ranks such a record's energy on its loud
 version-2 re-measure above reaches it. It is
 measured whatever `ANALYSIS_BEATS` says and whatever the record's length, because it costs a fraction
 of a second; see "How brightness is measured".
+
+`loudnessCurve` is **optional** and costs no second read: the RMS of each of 300 equal slices of the
+file, in whole dBFS from −60 (the floor the cue points call silence) to 0, read off the same folded
+signal the cue points are measured from and in the same pass. Slice `i` starts at
+`i × durationMs ÷ length`, so the response's own `durationMs` is its time base; a record shorter than
+300 samples has one slice a sample, and an empty decode omits the field. It is for a console to draw a
+record's level and its four cue points together, and nothing measures from it. A row measured before
+it simply has none until the record is measured again, which is why it bumps no version.
+
+What the station keeps of it, for anybody writing another analyzer: the curve is stored only with a
+positive `durationMs` beside it, only as whole numbers (a fractional level drops the whole curve rather
+than being rounded), and only between 1 and 2000 slices. A level outside −60 to 0 is clamped. The 300
+here is this service's choice and not a rule. A curve that fails any of that is dropped and the cue
+points beside it are kept, since nothing on air reads the curve.
 
 Synchronous, deliberately. The caller is a background walk with its own time budget and its own
 concurrency setting, so nothing is waiting on the response and a job-id-plus-polling protocol would
@@ -482,7 +500,9 @@ a setting that does not work.
 
 The default is `min(4, cores)`, and the bound is memory rather than CPU: a decode holds the whole
 record as float32 at 48 kHz, ~110 MB for five minutes of stereo, and the folded copy the cue points read
-adds half that again. Everything else works a pass at a time on top of those two, so one record peaks at
+adds half that again. The loudness curve reads that folded copy a slice at a time (about 1.2 MB of
+float64 on a sixteen-minute record) and `_analyze` lets the copy go straight after it, before the
+spectral passes: computing the curve anywhere later would hold the fold under the beat model. Everything else works a pass at a time on top of those two, so one record peaks at
 about 350 MB resident on five minutes, 730 MB on sixteen and 1.2 GB at the thirty-minute
 `ANALYSIS_MAX_SECONDS` limit, 116 MB of which is the idle process. Length is what sets it, and workers
 add up. Set it lower to lend the walk less of a machine that is also

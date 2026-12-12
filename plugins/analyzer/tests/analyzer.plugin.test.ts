@@ -126,7 +126,8 @@ describe('AnalyzerPlugin.analyzeTrack', () => {
 
     it('passes data through unread, so a newer schema needs no change here', async () => {
         // A payload of a version past the station's, with fields the adapter has never heard of. It
-        // must survive intact: the host stores it as an opaque blob under the version the analyzer reported.
+        // must survive intact: the host stores it as an opaque blob under the version the analyzer reported,
+        // all but the loudness curve, which it keeps apart.
         const body = {
             ...goodBody(),
             schemaVersion: ANALYSIS_SCHEMA_VERSION + 1,
@@ -138,6 +139,18 @@ describe('AnalyzerPlugin.analyzeTrack', () => {
 
         expect(result.schemaVersion).toBe(ANALYSIS_SCHEMA_VERSION + 1);
         expect(result.data).toEqual(body.data);
+    });
+
+    it('keeps a loudness curve and the duration that places it, both of which the host needs', async () => {
+        // A pin rather than new behaviour: the pass-through above already carries both. The host keeps a
+        // curve only beside the decoded duration its slices divide, so dropping either costs the curve.
+        const body = { ...goodBody(), durationMs: 213_880, data: { ...goodBody().data, loudnessCurve: [-60, -31, -14, -9] } };
+        const { plugin } = await started({ analyze: { body } });
+
+        const result = await plugin.analyzeTrack(REF);
+
+        expect(result.data.loudnessCurve).toEqual([-60, -31, -14, -9]);
+        expect(result.durationMs).toBe(213_880);
     });
 
     it('keeps the analyzer name for provenance', async () => {

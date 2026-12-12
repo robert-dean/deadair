@@ -210,6 +210,7 @@ describe('AlbumsService', () => {
 
 /** What the clear verbs reach, so a test can watch what they did without a database. */
 interface TrackServiceParts {
+    waveform?: unknown;
     bindings?: unknown[];
     analysis?: unknown;
     plays?: unknown[];
@@ -249,6 +250,7 @@ const tracksService = (repository: Partial<TracksRepository>, parts: TrackServic
         } as unknown as TrackAudioRepository,
         {
             stateFor: vi.fn().mockResolvedValue(parts.analysis),
+            waveformFor: vi.fn().mockResolvedValue(parts.waveform),
             clearFor: parts.clearAnalysis ?? vi.fn().mockResolvedValue(0),
             energiesFor: parts.energiesFor ?? vi.fn().mockResolvedValue(new Map()),
         } as unknown as AnalysisRepository,
@@ -488,6 +490,43 @@ describe('TracksService.getTrack', () => {
         const service = tracksService({ findTrack: vi.fn().mockResolvedValue(undefined) });
 
         await expect(service.getTrack(TRACK_ID)).rejects.toMatchObject({ statusCode: 404 });
+    });
+});
+
+describe('TracksService.getWaveform', () => {
+    const exists = { findTrack: vi.fn().mockResolvedValue(trackRow()) };
+    const cuePoints = { cueIn: 180, introEnd: 12_400, outroStart: 198_200, cueOut: 213_600 };
+
+    it('answers the curve with the four cue points it is drawn under', async () => {
+        const service = tracksService(exists, { waveform: { cuePoints, curve: { loudnessCurve: [-60, -14, -9], loudnessCurveSpanMs: 213_880 } } });
+
+        expect(await service.getWaveform(TRACK_ID)).toEqual({
+            trackId: TRACK_ID,
+            cueInMs: 180,
+            introEndMs: 12_400,
+            outroStartMs: 198_200,
+            cueOutMs: 213_600,
+            levels: [-60, -14, -9],
+            spanMs: 213_880,
+        });
+    });
+
+    it('answers the cue points alone for a record measured before there was a curve', async () => {
+        const answer = await tracksService(exists, { waveform: { cuePoints } }).getWaveform(TRACK_ID);
+
+        expect(answer.levels).toBeUndefined();
+        expect(answer.spanMs).toBeUndefined();
+        expect(answer.cueOutMs).toBe(213_600);
+    });
+
+    it('answers the bare record, not an error, with no trusted measurement', async () => {
+        expect(await tracksService(exists).getWaveform(TRACK_ID)).toEqual({ trackId: TRACK_ID });
+    });
+
+    it('404s on a track that is absent or merged away', async () => {
+        const service = tracksService({ findTrack: vi.fn().mockResolvedValue(undefined) });
+
+        await expect(service.getWaveform(TRACK_ID)).rejects.toMatchObject({ statusCode: 404 });
     });
 });
 

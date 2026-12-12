@@ -18,6 +18,7 @@ import pytest
 
 import app
 from app import AnalysisError, Decoded, Probed, _analyze, _join, _trim, resident_mb_in
+from loudness import CURVE_SLICES
 from measure import CuePoints
 
 # Trimmed from a real `/proc/self/status`, keeping the neighbours that make the
@@ -171,6 +172,24 @@ def test_a_signal_that_cannot_be_prepared_costs_the_brightness_too_and_nothing_e
 
     assert "cueIn" in data and "integratedLufs" in data
     assert "brightnessHz" not in data
+
+
+def test_a_loudness_curve_joins_the_rest_of_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    _a_sounding_record(monkeypatch)
+
+    result = _analyze("https://example.invalid/track.flac", None)
+
+    # A 0.5 sine in both channels is -9 dBFS in every slice, and the slices span `durationMs`.
+    assert result["data"]["loudnessCurve"] == [-9] * CURVE_SLICES
+    assert result["durationMs"] == 30_000
+
+
+def test_a_loudness_curve_survives_a_failing_beat_tracker(monkeypatch: pytest.MonkeyPatch) -> None:
+    _a_sounding_record(monkeypatch)
+    monkeypatch.setattr(app, "BEATS_ON", True)
+    monkeypatch.setattr(app.beat_model, "track_signal", lambda signal: (_ for _ in ()).throw(RuntimeError("no weights")))
+
+    assert "loudnessCurve" in _analyze("https://example.invalid/track.flac", None)["data"]
 
 
 def test_a_silent_record_has_no_brightness(monkeypatch: pytest.MonkeyPatch) -> None:

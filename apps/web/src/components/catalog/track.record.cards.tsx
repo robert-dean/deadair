@@ -11,6 +11,7 @@ import { formatMomentMinute, type Moment } from '../shared/feed.moment';
 import { formatBytes } from '../shared/format.bytes';
 import { PhoneCard } from '../shared/phone.card';
 import { StatusLamp } from '../shared/status.lamp';
+import { TrackWaveform } from './track.waveform';
 import type { StatusTone } from '../shared/status';
 
 /*
@@ -303,6 +304,8 @@ export function MeasurementCard({ detail }: { detail: TrackDetail }) {
                         )}
                     </Group>
                 )}
+                {/* Asked for only when there is a whole measurement to draw, which is the only kind the route answers. */}
+                {analysis?.complete && analysis.failedAt === undefined ? <TrackWaveform trackId={detail.id} /> : undefined}
             </Stack>
         </Card>
     );

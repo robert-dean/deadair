@@ -83,7 +83,8 @@ const UPSTREAM_CODES = new Set<string>(ANALYSIS_FAILURE_CODES);
  * ## What it deliberately does not interpret
  *
  * `data` is passed through untouched. The host stores it as an opaque blob under
- * the version the analyzer reported, which is what lets a later schema add a
+ * the version the analyzer reported (all but the loudness curve, which it keeps
+ * apart beside `durationMs`), which is what lets a later schema add a
  * tempo, a downbeat grid or a vocal curve without this file changing at all. A
  * plugin that unpacked the cue points to "validate" them would have to be
  * edited for every one of those, and would reject a payload newer than itself.

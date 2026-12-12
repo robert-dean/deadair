@@ -1,6 +1,6 @@
 ---
 title: 'LyricWordDetail'
-sidebar_position: 13
+sidebar_position: 14
 mdx:
     format: 'md'
 ---

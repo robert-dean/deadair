@@ -1,7 +1,7 @@
 ---
 title: 'Get vocal markers'
 sidebar_label: 'Get vocal markers'
-sidebar_position: 14
+sidebar_position: 15
 mdx:
     format: 'md'
 ---

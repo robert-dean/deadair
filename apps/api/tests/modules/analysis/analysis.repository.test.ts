@@ -303,3 +303,59 @@ describe('AnalysisRepository energy reads', () => {
         expect(energies.has('silent')).toBe(false);
     });
 });
+
+describe('the loudness curve', () => {
+    /** The parameters of the one insert a whole answer sends, keyed by column. */
+    async function inserted(result: Parameters<AnalysisRepository['recordAnalysis']>[2]): Promise<Record<string, unknown>> {
+        const captured: Captured = { statements: [] };
+        await new AnalysisRepository(fakeDb(captured)).recordAnalysis('t', 'p', result);
+        const [insert] = captured.statements;
+        if (insert === undefined) throw new Error('nothing was written');
+        const columns =
+            /\(([^)]*)\) values/
+                .exec(insert.sql)?.[1]
+                ?.split(', ')
+                .map(column => column.replaceAll('"', '')) ?? [];
+        return Object.fromEntries(columns.map((column, index) => [column, insert.parameters[index]]));
+    }
+
+    const points = { cueIn: 180, introEnd: 12_400, outroStart: 198_200, cueOut: 213_600 };
+
+    it('is stored in its own columns with its span, and not in `data`', async () => {
+        const row = await inserted({ schemaVersion: 2, complete: true, durationMs: 213_880, data: { ...points, loudnessCurve: [-60, -14, -9] } });
+
+        expect(row.loudness_curve).toEqual([-60, -14, -9]);
+        expect(row.loudness_curve_span_ms).toBe(213_880);
+        expect(JSON.parse(String(row.data))).toEqual(points);
+    });
+
+    it('is cleared by an answer that carries none, so an old curve never sits under new cue points', async () => {
+        const row = await inserted({ schemaVersion: 2, complete: true, durationMs: 213_880, data: points });
+
+        expect(row.loudness_curve).toBeNull();
+        expect(row.loudness_curve_span_ms).toBeNull();
+    });
+
+    it('reads the four points and the curve from a trusted row only', async () => {
+        const captured: Captured = { statements: [] };
+        const row = { ...points, loudnessCurve: [-20, -9], loudnessCurveSpanMs: 213_880 };
+
+        const waveform = await new AnalysisRepository(fakeDb(captured, [row])).waveformFor('t', 1);
+
+        expect(waveform).toEqual({ cuePoints: points, curve: { loudnessCurve: [-20, -9], loudnessCurveSpanMs: 213_880 } });
+        const [statement] = captured.statements;
+        expect(statement?.sql).toContain('"analyzed_at" is not null');
+        expect(statement?.sql).toContain('"complete" = $');
+        expect(statement?.sql).not.toMatch(/select[^,]*"data",/);
+    });
+
+    it('answers the cue points alone for a row measured before there was a curve', async () => {
+        const waveform = await new AnalysisRepository(fakeDb({ statements: [] }, [{ ...points }])).waveformFor('t', 1);
+
+        expect(waveform).toEqual({ cuePoints: points });
+    });
+
+    it('answers nothing for a record with no trusted measurement', async () => {
+        expect(await new AnalysisRepository(fakeDb({ statements: [] })).waveformFor('t', 1)).toBeUndefined();
+    });
+});

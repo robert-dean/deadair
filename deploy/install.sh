@@ -81,10 +81,12 @@ main() {
         port=$(ask "Port to publish it on" "${DEADAIR_PORT:-8080}")
 
         # The address a browser types, guessed from the machine's own: the first address `hostname
-        # -I` reports on Linux, the primary interface's on a Mac, localhost when neither answers.
+        # -I` reports on Linux, the primary interface's on a Mac, the loopback address when neither
+        # answers. 127.0.0.1 rather than localhost: Spotify refuses a redirect URI naming localhost
+        # and accepts the same machine written as its address.
         host=$(hostname -I 2> /dev/null | awk '{print $1}') || host=
         [ -n "$host" ] || host=$(ipconfig getifaddr en0 2> /dev/null) || host=
-        [ -n "$host" ] || host=localhost
+        [ -n "$host" ] || host=127.0.0.1
         say ""
         say "The address you will type to reach the station, with nothing after the port."
         say "Sign-in links and a music provider's authorization come back to it, so it has to be right."

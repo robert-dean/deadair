@@ -32,18 +32,19 @@ services:
         volumes:
             - ./data:/data
         environment:
-            APP_BASE_URL: 'http://localhost:8080'
-            SPA_BASE_URL: 'http://localhost:8080'
+            APP_BASE_URL: 'http://127.0.0.1:8080'
+            SPA_BASE_URL: 'http://127.0.0.1:8080'
             TZ: 'America/New_York'
 ```
 
 `full` is the tag that brings PostgreSQL and Redis with it, so there is nothing else to install. Set
 `TZ` to where the station is, because it is what the presenter reads the clock in.
 
-The two addresses are what you type into a browser to reach the station. `http://localhost:8080` is
+The two addresses are what you type into a browser to reach the station. `http://127.0.0.1:8080` is
 right if you are opening it on the same machine; use `http://192.168.1.10:8080` or
 `https://radio.example.com` if you are not, with the scheme, the host and the port and nothing
-after it.
+after it. Write the same machine as `127.0.0.1` rather than `localhost`: Spotify refuses an
+authorization that returns to `localhost`.
 
 ```bash
 docker compose up -d
@@ -56,7 +57,7 @@ rest of `./data`, because losing the first one means typing your provider's cred
 
 ## 2. Make yourself the operator
 
-Open `http://localhost:8080`. The first thing a station with no accounts asks for is an
+Open `http://127.0.0.1:8080`. The first thing a station with no accounts asks for is an
 administrator: an email address and a password. That account is yours and there is no other way in,
 so the password is worth keeping somewhere.
 
@@ -101,7 +102,7 @@ On the **Desk**, press **Plan** to have the station fill a running order, or put
 yourself. Then open the stream:
 
 ```
-http://localhost:8080/live.mp3
+http://127.0.0.1:8080/live.mp3
 ```
 
 Any player opens that address, and so do the [listener apps](./features/listening.md).

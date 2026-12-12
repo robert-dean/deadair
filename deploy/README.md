@@ -171,12 +171,18 @@ the port.
 
 | Reached                                            | Both are                    |
 | -------------------------------------------------- | --------------------------- |
+| only from the machine it runs on                   | `http://127.0.0.1:8080`     |
 | on your own network, at the port you published     | `http://192.168.1.10:8080`  |
 | by a name your network resolves                    | `http://tower.local:8080`   |
 | through a proxy or a tunnel that terminates TLS    | `https://radio.example.com` |
 
 Use whichever of those you actually type. If you reach it more than one way, pick the one you will
 open a sign-in link on.
+
+Spotify is pickier than the rest about where its authorization may return. It refuses `localhost`
+outright, so the same machine is written `127.0.0.1`, and apart from that loopback address it asks
+for `https://`. A station reached over plain `http://` at a network address authorizes Spotify from
+a browser on the station's own machine, at `127.0.0.1`, or through a proxy that terminates TLS.
 
 They do not decide whether the console loads. It talks to `/api` on whatever address it was loaded
 from, so a wrong value here leaves it working. What they address is everywhere the station sends a

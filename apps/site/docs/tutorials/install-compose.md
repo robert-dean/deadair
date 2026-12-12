@@ -56,8 +56,9 @@ TZ=America/New_York
 - **`VARIANT=full`** brings PostgreSQL and Redis inside the container, so every `DATABASE_` and `REDIS_`
   line stays empty.
 - **The two addresses** are what you will type into a browser to reach the station: the machine's
-  address and `HTTP_PORT` (8080 by default), with nothing after the port. Use `http://localhost:8080`
-  if you will only open it on the same machine. A wrong address still lets the console load, but
+  address and `HTTP_PORT` (8080 by default), with nothing after the port. Use `http://127.0.0.1:8080`
+  if you will only open it on the same machine (not `localhost`, which Spotify refuses to send an
+  authorization back to). A wrong address still lets the console load, but
   sign-in links and a Spotify authorization will send your browser nowhere.
   [Why](../install.md#the-stations-address).
 - **`TZ`** is where the station is. It can be changed later in the console.

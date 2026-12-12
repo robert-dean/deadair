@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.110.0] — 2026-12-12
+
+- The desk can clear the running order in one press: **Clear**, beside Shuffle, takes out every record and break the player is not already holding, after asking first. What is on air and what the player holds stay, and so do listener requests, programmes, breaks the station was asked for and the record a break on air has announced; the station then tops the order up as usual, or ends after what it is holding if the show was set to stop. The same edit is `POST /director/air/clear` for the apps and the MCP endpoint, where it asks for confirmation. On a phone, each record still to come now has the Play next button the desk already had.
+- A record's page and the tracks drawer now draw the record's level over time on the measurement card, with its four cue points marked: where it starts sounding, where its intro ends, where its outro begins and where it stops. The shaded intro and outro are the two lengths a blend between records is the shorter of, so the drawing shows why a blend landed where it did, and the dimmed ends are what the station trims. A record measured before this release has no drawing until it is measured again (**Repair…**, then **Forget the measurement**); nothing re-measures the library on its own. The analysis service (now `deadair-analysis/0.4.0`) reports the curve from the same pass as the cue points, an analyzer plugin can report one as the optional `loudnessCurve`, and the same picture is `GET /catalog/tracks/{id}/waveform`, which is not offered over the MCP endpoint.
+
 ## [0.109.3] — 2026-12-12
 
 - A station whose address is `localhost` now gets a warning from the check-up, because Spotify refuses an authorization that returns there. The same machine written as `127.0.0.1` is accepted, so that is what the installer now suggests when it cannot find the machine's network address, and what the install guides use.
@@ -2203,7 +2208,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.3...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.110.0...HEAD
+[0.110.0]: https://github.com/robert-dean/deadair/compare/v0.109.3...v0.110.0
 [0.109.3]: https://github.com/robert-dean/deadair/compare/v0.109.2...v0.109.3
 [0.109.2]: https://github.com/robert-dean/deadair/compare/v0.109.1...v0.109.2
 [0.109.1]: https://github.com/robert-dean/deadair/compare/v0.109.0...v0.109.1

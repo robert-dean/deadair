@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.109.3] — 2026-12-12
+
+- A station whose address is `localhost` now gets a warning from the check-up, because Spotify refuses an authorization that returns there. The same machine written as `127.0.0.1` is accepted, so that is what the installer now suggests when it cannot find the machine's network address, and what the install guides use.
+
 ## [0.109.2] — 2026-12-08
 
 - Breaks about today's date now know what year it is, so "born on this day sixty years ago" and "turns sixty today" are counted from the real year rather than the language model's own idea of it.
@@ -2199,7 +2203,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.2...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.109.3...HEAD
+[0.109.3]: https://github.com/robert-dean/deadair/compare/v0.109.2...v0.109.3
 [0.109.2]: https://github.com/robert-dean/deadair/compare/v0.109.1...v0.109.2
 [0.109.1]: https://github.com/robert-dean/deadair/compare/v0.109.0...v0.109.1
 [0.109.0]: https://github.com/robert-dean/deadair/compare/v0.108.1...v0.109.0

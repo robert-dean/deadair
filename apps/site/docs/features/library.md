@@ -38,7 +38,7 @@ The cookie is for search and your library only. The audio is found by a small pr
 A record's page shows its title, artist, album, year and duration, and then:
 
 - **Copies**: each provider's copy, whether it is on this machine, its format and size. A clean edit and the explicit original are one record with two copies, and the explicit label rides on the copy.
-- **Measurement**: its cue points, loudness, tempo (with how sure the station is of it) and brightness, when they were taken and by what, and its **energy**: from 0 to 100, how energetic it is beside the rest of your library. It says **from loudness only** until the record's brightness is measured.
+- **Measurement**: its cue points, loudness, tempo (with how sure the station is of it) and brightness, when they were taken and by what, and its **energy**: from 0 to 100, how energetic it is beside the rest of your library. It says **from loudness only** until the record's brightness is measured. Under them, a drawing of its level over time with the four cue points marked: where it starts sounding, where its intro ends, where its outro begins and where it stops. A record measured before the station kept that drawing has none until it is measured again: **Repair…**, then **Forget the measurement**, and the station measures it afresh.
 - **Airings**: when it has played.
 - **What the sources say**: genres, moods, label, and facts drawn from articles, each with the sentence that supports it. See [claims](./claims.md).
 - **Your rating**: liked, neutral or disliked, which can also be set on the artist and the album. A dislike anywhere wins outright. See [the programme](./programme.md).

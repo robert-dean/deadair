@@ -213,6 +213,15 @@ export const catalog = {
                 truncated: 'The fetch stopped early. Tried again within the hour',
                 undecodable: 'The file would not decode. Tried again after a day',
             },
+            waveform: {
+                label: 'Level over time, with the cue points the station blends on',
+                cueIn: 'Cue in',
+                introEnd: 'Intro ends',
+                outroStart: 'Outro starts',
+                cueOut: 'Cue out',
+                mark: '{{name}} {{at}}',
+                help: "The station trims everything outside the cue points. Where one record blends into the next, the overlap is the shorter of the outgoing record's outro and the incoming record's intro.",
+            },
         },
         vocal: {
             eyebrow: 'Singing',

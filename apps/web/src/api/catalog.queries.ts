@@ -216,6 +216,18 @@ export function catalogTrackVocalMarkersOptions(id: string) {
     });
 }
 
+/**
+ * A record's loudness curve and cue points. Under the record's own key, so clearing its analysis
+ * (which invalidates that key) takes this with it; a curve changes only when the record is measured again.
+ */
+export function catalogTrackWaveformOptions(id: string) {
+    return queryOptions({
+        queryKey: queryKeys.catalog.trackWaveform(id),
+        queryFn: () => sdk.catalog.getTrackWaveform(id),
+        staleTime: TRACK_DETAIL_STALE_TIME,
+    });
+}
+
 /** The words of one record, from the lyrics source the station believes. A lyric once found does not change, so it keeps the record's stale time. */
 export function catalogTrackLyricsOptions(id: string) {
     return queryOptions({

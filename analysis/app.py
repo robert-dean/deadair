@@ -49,11 +49,11 @@ from join import (
     with_gain,
     with_headroom,
 )
-from loudness import integrated_lufs, sample_peak_db, to_mono, true_peak_db
+from loudness import integrated_lufs, loudness_curve, sample_peak_db, to_mono, true_peak_db
 from measure import SAMPLE_RATE, SCHEMA_VERSION, measure
 from tags import gain_tags
 
-ANALYZER = "deadair-analysis/0.3.0"
+ANALYZER = "deadair-analysis/0.4.0"
 
 _log = logging.getLogger("uvicorn.error")
 
@@ -609,7 +609,13 @@ def _analyze(url: str, claimed_ms: int | None) -> dict:
     # The cue points want one signal and the loudness wants the channels. Folded
     # here rather than at the decode, because folding for BOTH is the mistake
     # that reads 3 dB low on real stereo -- see `integrated_lufs`.
-    points = measure(to_mono(decoded.samples), SAMPLE_RATE)
+    #
+    # The curve reads the same folded signal in the same pass, a slice at a time, and the fold is let go
+    # with it: a few hundred integers outlive it and nothing the length of the record does.
+    mono = to_mono(decoded.samples)
+    points = measure(mono, SAMPLE_RATE)
+    curve = loudness_curve(mono)
+    del mono
 
     # Measured over the WHOLE file rather than between the cue points. Loudness
     # is a property of the record as delivered, and the gate already discards the
@@ -624,6 +630,8 @@ def _analyze(url: str, claimed_ms: int | None) -> dict:
         **points.as_data(),
         **_loudness_of(decoded.samples),
         **gain_tags(probed.tags),
+        # Omitted for an empty decode rather than sent empty, as every optional field here is.
+        **({"loudnessCurve": curve} if curve else {}),
     }
 
     # The spectral passes last, on ONE signal a small fraction of the decode's size, with the decode let

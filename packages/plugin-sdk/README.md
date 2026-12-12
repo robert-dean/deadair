@@ -16,7 +16,7 @@ A plugin extends deadair by declaring capabilities:
 | `enrichment` | supply facts about a track: year, genre, label, trivia, prose  |
 | `speech`     | say something out loud: text in, audio out                     |
 | `llm`        | produce words: a conversation in, text out                     |
-| `analysis`   | measure a track's audio: bytes in, cue points, loudness, tempo and brightness out |
+| `analysis`   | measure a track's audio: bytes in, cue points, loudness, tempo, brightness and a loudness curve out |
 | `mixer`      | make one piece of audio out of several: parts in, audio out    |
 | `transcode`  | make a small copy of some audio to share: audio in, audio out  |
 | `charts`     | say what is popular: a chart id in, ranked names out           |
@@ -1524,6 +1524,11 @@ adapter is reporting the analyzer's version and the two drift across an upgrade.
 it: a truncated download measures perfectly confidently and the specific lie it
 tells is that a record which fades ended cold. Always answering `true` disables
 the check silently.
+
+`data.loudnessCurve` is optional: a record's level as whole dBFS figures, one per
+equal slice of the file, for the console to draw under the cue points. The host
+keeps it only with `durationMs` beside it, which is what places a slice in time,
+and stores it apart from the rest of `data`.
 
 `join(request)` is what `mixer` requires: several URLs and a gap in, one piece of
 audio out, as a `mime` and a stream. Trim each part to its own cue points unless

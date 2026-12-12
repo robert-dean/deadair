@@ -44,6 +44,7 @@ import type {
     TrackCuePoints,
     TrackLoudness,
     TrackTaggedLoudness,
+    TrackLoudnessCurve,
     TrackTimbre,
 } from './capabilities/analysis.js';
 import type { AudioBed, AudioJoin, AudioOverlay } from './capabilities/mixer.js';
@@ -260,6 +261,7 @@ export type AssertAllBoundaryPayloadsAreJsonSafe = AssertAllTrue<{
     TrackTaggedLoudness: IsJsonSafe<TrackTaggedLoudness>;
     TrackBeats: IsJsonSafe<TrackBeats>;
     TrackTimbre: IsJsonSafe<TrackTimbre>;
+    TrackLoudnessCurve: IsJsonSafe<TrackLoudnessCurve>;
     TrackAnalysis: IsJsonSafe<TrackAnalysis>;
     ChartDescriptor: IsJsonSafe<ChartDescriptor>;
     ChartQuery: IsJsonSafe<ChartQuery>;
@@ -388,6 +390,7 @@ export const JSON_SAFE_PAYLOAD_TYPES = [
     'TrackTaggedLoudness',
     'TrackBeats',
     'TrackTimbre',
+    'TrackLoudnessCurve',
     'TrackAnalysis',
     'ChartDescriptor',
     'ChartQuery',

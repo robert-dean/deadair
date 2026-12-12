@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { ANALYSIS_FAILURE_CODES, type AnalysisFailureCode, type TrackAnalysis, type TrackCuePoints } from '@deadair/plugin-sdk';
 import { DataRepository } from '../data/data.repository.js';
 import { toJsonb } from '../data/jsonb.js';
+import { splitLoudnessCurve } from './loudness.curve.js';
 import { ENERGY_CUT_POINTS, energyOf, usableCuts, type Energy, type EnergyDistributions, type EnergyParts } from './energy.rank.js';
 
 /**
@@ -260,11 +261,18 @@ export class AnalysisRepository extends DataRepository {
     async recordAnalysis(trackId: string, analyzerPluginId: string, result: TrackAnalysis): Promise<void> {
         if (!result.complete && (await this.noteFailedRemeasure(trackId))) return;
 
+        // The curve in its own columns, and cleared when this answer has none: it describes the
+        // measurement it came with, and a curve kept from an earlier one would not line up with these
+        // cue points.
+        const { data, curve } = splitLoudnessCurve(result);
+
         const row = {
             trackId,
             analyzerPluginId,
             analyzer: result.analyzer ?? null,
-            data: toJsonb(result.data),
+            data: toJsonb(data),
+            loudnessCurve: curve?.loudnessCurve ?? null,
+            loudnessCurveSpanMs: curve?.loudnessCurveSpanMs ?? null,
             schemaVersion: result.schemaVersion,
             complete: result.complete,
             analyzedAt: sql<never>`now()`,
@@ -322,6 +330,8 @@ export class AnalysisRepository extends DataRepository {
             // No measurement to carry, or the guard above would have kept it. `{}` also
             // cannot be mistaken for cue points by a reader that skipped the `complete` check.
             data: toJsonb({}),
+            loudnessCurve: null,
+            loudnessCurveSpanMs: null,
             schemaVersion: 0,
             complete: false,
             analyzedAt: null,
@@ -377,6 +387,50 @@ export class AnalysisRepository extends DataRepository {
         // reported as one. A row that did not fail carries none at all.
         if (row.failedAt == null) return rest;
         return { ...rest, failureCode: isFailureCode(failureCode) ? failureCode : 'undecodable' };
+    }
+
+    /**
+     * What the console draws for one record: its loudness curve and the four cue points on it.
+     *
+     * The same three filters {@link trustedAnalysisFor} applies, so the points drawn are the ones the
+     * station blends with: a failure, a measurement of part of a file and a row below `schemaVersion`
+     * all answer `undefined`. A trusted row measured before the analyzer reported a curve answers its
+     * cue points without one.
+     */
+    async waveformFor(trackId: string, schemaVersion: number) {
+        const row = await this.db
+            .selectFrom('deadair.trackAnalysis')
+            .select(['loudnessCurve', 'loudnessCurveSpanMs'])
+            // The four points rather than `data`, which carries a bar line for every bar of the record. Read
+            // defensively, since a plugin wrote them: a point that is not a number answers nothing rather than
+            // failing the read, and a fraction is rounded as every reader of file time does.
+            .select([
+                sql<number | null>`case when jsonb_typeof(data -> 'cueIn') = 'number' then round((data ->> 'cueIn')::numeric)::integer end`.as(
+                    'cueIn',
+                ),
+                sql<number | null>`case when jsonb_typeof(data -> 'introEnd') = 'number' then round((data ->> 'introEnd')::numeric)::integer end`.as(
+                    'introEnd',
+                ),
+                sql<
+                    number | null
+                >`case when jsonb_typeof(data -> 'outroStart') = 'number' then round((data ->> 'outroStart')::numeric)::integer end`.as('outroStart'),
+                sql<number | null>`case when jsonb_typeof(data -> 'cueOut') = 'number' then round((data ->> 'cueOut')::numeric)::integer end`.as(
+                    'cueOut',
+                ),
+            ])
+            .where('trackId', '=', trackId)
+            .where('analyzedAt', 'is not', null)
+            .where('complete', '=', true)
+            .where('schemaVersion', '>=', schemaVersion)
+            .executeTakeFirst();
+        if (row === undefined || row.cueIn == null || row.introEnd == null || row.outroStart == null || row.cueOut == null) return undefined;
+
+        return {
+            cuePoints: { cueIn: row.cueIn, introEnd: row.introEnd, outroStart: row.outroStart, cueOut: row.cueOut },
+            ...(row.loudnessCurve == null || row.loudnessCurveSpanMs == null
+                ? {}
+                : { curve: { loudnessCurve: row.loudnessCurve, loudnessCurveSpanMs: row.loudnessCurveSpanMs } }),
+        };
     }
 
     /**

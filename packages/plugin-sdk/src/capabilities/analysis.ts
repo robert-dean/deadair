@@ -343,12 +343,31 @@ export interface TrackTimbre {
 }
 
 /**
+ * A record's level over time, for a console to draw with the cue points on top of it.
+ *
+ * Absent for a row measured before an analyzer reported it, and from an analyzer that does not. Absent
+ * is an answer: the console draws no curve. Nothing on air reads it, which is why the host stores it
+ * apart from the rest of {@link TrackAnalysis.data}.
+ */
+export interface TrackLoudnessCurve {
+    /**
+     * The RMS of each of a fixed number of equal slices of the whole file, in whole dBFS from -60 to 0.
+     * Slice `i` starts at `i * durationMs / loudnessCurve.length`, where `durationMs` is
+     * {@link TrackAnalysis.durationMs}, so a curve is kept only with that duration beside it. A few
+     * hundred slices whatever the record's length.
+     */
+    loudnessCurve?: number[];
+}
+
+/**
  * What one analysis produced.
  *
  * `data` is deliberately the only place measurements live, and the host stores
  * it whole without reading the individual fields. That is what lets a later
  * schema version add a beat grid or a vocal curve without touching the plugin
- * contract, the host, or the database.
+ * contract, the host, or the database. The one exception is
+ * {@link TrackLoudnessCurve.loudnessCurve}, which the host moves into columns of
+ * its own beside {@link durationMs}, so the readers of `data` never carry it.
  */
 export interface TrackAnalysis {
     /**
@@ -392,7 +411,7 @@ export interface TrackAnalysis {
      * happened, where loudness needs a filter chain an analyzer may reasonably
      * not implement.
      */
-    data: TrackCuePoints & TrackLoudness & TrackTaggedLoudness & TrackBeats & TrackTimbre & Record<string, unknown>;
+    data: TrackCuePoints & TrackLoudness & TrackTaggedLoudness & TrackBeats & TrackTimbre & TrackLoudnessCurve & Record<string, unknown>;
 
     /**
      * How long the audio turned out to be once decoded.

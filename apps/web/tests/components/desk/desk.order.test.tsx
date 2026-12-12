@@ -31,6 +31,7 @@ const moveARunningOrderItem = vi.fn();
 const skipToARunningOrderItem = vi.fn();
 const writeARunningOrderBreakAgain = vi.fn();
 const shuffleTheRunningOrder = vi.fn();
+const clearTheUpcomingRunningOrder = vi.fn();
 const extendTheRunningOrder = vi.fn();
 const replanTheRunningOrder = vi.fn();
 const stopPlayout = vi.fn();
@@ -50,6 +51,7 @@ vi.mock('../../../src/api/client', () => ({
             skipToARunningOrderItem: (...args: unknown[]) => skipToARunningOrderItem(...args),
             writeARunningOrderBreakAgain: (...args: unknown[]) => writeARunningOrderBreakAgain(...args),
             shuffleTheRunningOrder: () => shuffleTheRunningOrder(),
+            clearTheUpcomingRunningOrder: () => clearTheUpcomingRunningOrder(),
             extendTheRunningOrder: (...args: unknown[]) => extendTheRunningOrder(...args),
             replanTheRunningOrder: (...args: unknown[]) => replanTheRunningOrder(...args),
             // The format clock rides this page now, behind a fold. Its own cases are in
@@ -753,6 +755,71 @@ describe('DeskPage: the running order and the broadcast controls', () => {
         render(<DeskPage />);
 
         expect(await screen.findByRole('button', { name: 'Shuffle' })).toBeDisabled();
+    });
+
+    // Destructive and with nothing to put it back, so the button only ever opens a question.
+    it('asks before clearing what is still to come, and clears nothing when the answer is no', async () => {
+        getTheRunningOrder.mockResolvedValue(
+            order({
+                items: [
+                    orderItem({ id: 'item-1', state: 'airing', title: 'Windowlicker' }),
+                    orderItem({ id: 'item-2', state: 'planned', title: 'Ageispolis' }),
+                    orderItem({ id: 'item-3', state: 'planned', title: 'Pulsewidth' }),
+                ],
+            }),
+        );
+        getStationAir.mockResolvedValue(stationAir());
+
+        render(<DeskPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Clear' }));
+
+        expect(await screen.findByText(/Up to 2 items the player is not holding yet will go/)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        expect(clearTheUpcomingRunningOrder).not.toHaveBeenCalled();
+    });
+
+    it('clears what is still to come once confirmed, and says so', async () => {
+        getTheRunningOrder.mockResolvedValue(
+            order({
+                items: [
+                    orderItem({ id: 'item-1', state: 'airing', title: 'Windowlicker' }),
+                    orderItem({ id: 'item-2', state: 'planned', title: 'Ageispolis' }),
+                ],
+            }),
+        );
+        getStationAir.mockResolvedValue(stationAir());
+        clearTheUpcomingRunningOrder.mockResolvedValue(order({ items: [orderItem({ id: 'item-1', state: 'airing', title: 'Windowlicker' })] }));
+
+        render(<DeskPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Clear' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Clear upcoming' }));
+
+        await waitFor(() => expect(clearTheUpcomingRunningOrder).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(notifyDone).toHaveBeenCalledWith('Cleared what was still to come.'));
+    });
+
+    it('reports a refused clear inside the dialog, where the operator still is', async () => {
+        getTheRunningOrder.mockResolvedValue(
+            order({ items: [orderItem({ id: 'item-1', state: 'airing' }), orderItem({ id: 'item-2', state: 'planned', title: 'Ageispolis' })] }),
+        );
+        getStationAir.mockResolvedValue(stationAir());
+        clearTheUpcomingRunningOrder.mockRejectedValue(new Error('there is nothing still to come that can be cleared'));
+
+        render(<DeskPage />);
+        await userEvent.click(await screen.findByRole('button', { name: 'Clear' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Clear upcoming' }));
+
+        expect(await screen.findByText(/could not be cleared/)).toBeInTheDocument();
+    });
+
+    it('will not offer to clear an order with nothing still planned', async () => {
+        getTheRunningOrder.mockResolvedValue(order({ items: [orderItem({ state: 'airing' })] }));
+        getStationAir.mockResolvedValue(stationAir());
+
+        render(<DeskPage />);
+
+        expect(await screen.findByRole('button', { name: 'Clear' })).toBeDisabled();
     });
 
     it('offers to plan a tail that is too short to shuffle, because a dry order is worth replanning', async () => {

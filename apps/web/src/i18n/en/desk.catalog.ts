@@ -20,6 +20,17 @@ export const desk = {
         shuffleHint:
             'Shuffles everything the player is not already holding. With smart shuffle on, one artist stays off its own heels and anything aired lately goes toward the back.',
         shuffle: 'Shuffle',
+        clear: 'Clear',
+        clearHint:
+            'Takes out everything the player is not already holding, records and breaks alike. Listener requests, programmes and breaks the station was asked for stay.',
+        clearTitle: 'Clear what is still to come?',
+        clearBody_one:
+            'The one item the player is not holding yet will go, unless it is a listener request, part of a programme, a break the station was asked for or the record a break on air has announced. The station then tops the order up as it would any order running short, or ends after what it is holding if this show was set to stop.',
+        clearBody_other:
+            'Up to {{count}} items the player is not holding yet will go, records and breaks alike. Listener requests, programmes, breaks the station was asked for and the record a break on air has announced stay. The station then tops the order up as it would any order running short, or ends after what it is holding if this show was set to stop.',
+        clearConfirm: 'Clear upcoming',
+        clearFailed: 'The running order could not be cleared.',
+        cleared: 'Cleared what was still to come.',
         orderFailed: 'The running order could not be read',
         orderFailedFallback: 'The station is not answering.',
         playoutFailed: 'What the station is playing could not be read',

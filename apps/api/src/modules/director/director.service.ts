@@ -2085,6 +2085,15 @@ export class DirectorService {
         if (edit.kind === 'vetoDisliked') return await this.vetoDisliked(lineup, edit.itemIds);
         if (edit.kind === 'rewrite') return await this.rewrite(lineup, edit.itemId);
 
+        if (edit.kind === 'clearUpcoming') {
+            const refusal = this.refuseClear(lineup);
+            if (refusal !== undefined) return refusal;
+            // While the lines are still `planned`, which is the only state the transport forgets a
+            // prepared form in. Left there, a talk-over cue attached to the next record's form would
+            // sit `handed` in the order with nothing to ride.
+            this.rundown.forgetPrepared(lineup.clearable().map(item => item.id));
+        }
+
         const { result, dropped } = this.applyTo(lineup, edit);
         if (!result.ok) return result;
 
@@ -2104,13 +2113,42 @@ export class DirectorService {
                 dropped,
                 edit.kind === 'insertRequested'
                     ? 'a listener request took its place in the running order'
-                    : 'the operator shuffled the running order',
+                    : edit.kind === 'clearUpcoming'
+                      ? 'the operator cleared what was still to come'
+                      : 'the operator shuffled the running order',
             );
         // An edit to the tail says nothing about what is already with the player, so nothing is
         // retracted. It can leave room for something new, though — a removal shortens the order —
         // so the pass runs.
         await this.commit();
         return result;
+    }
+
+    /**
+     * Whether a clear would leave a broadcast with nothing to come and nothing that refills it.
+     *
+     * A clear is only safe where the order tops itself up (`extend` on a broadcast that may choose
+     * its own records) or is meant to end (`stop`). On `repeat` the cleared records would be gone
+     * from the programme for good, since the wrap replays only what is left; and on a setlist or a
+     * feature nothing may programme into it, so the station would sit on its bed. Both are refused
+     * with the sentence, rather than cleared and left for the operator to find.
+     */
+    private refuseClear(lineup: StationLineup): EditResult | undefined {
+        if (lineup.onEnd === 'repeat') {
+            return {
+                ok: false,
+                reason: 'not-clearable',
+                message: 'this show repeats its running order, so clearing it would take those records out of the show for good',
+            };
+        }
+        if (lineup.onEnd === 'extend' && !resolveRules(lineup.mode, lineup.rules, stationRules(this.config)).mayGenerate) {
+            return {
+                ok: false,
+                reason: 'not-clearable',
+                message: 'this show cannot choose records of its own, so nothing would fill a cleared running order',
+            };
+        }
+        return undefined;
     }
 
     /**
@@ -2442,6 +2480,9 @@ export class DirectorService {
 
             case 'remove':
                 return { result: lineup.remove(edit.itemId), dropped: [] };
+
+            case 'clearUpcoming':
+                return lineup.clearUpcoming();
 
             case 'insertSegment':
                 return {

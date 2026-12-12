@@ -100,7 +100,7 @@ describe('the catalog', () => {
                     .filter(entry => entry.confirm && !entry.destructive)
                     .map(entry => entry.name)
                     .sort(),
-            ).toEqual(['disarm_the_live_input', 'stop_playout']);
+            ).toEqual(['clear_the_upcoming_running_order', 'disarm_the_live_input', 'stop_playout']);
         });
     });
 });

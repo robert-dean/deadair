@@ -2243,3 +2243,104 @@ describe('StationLineup.withdrawBreaks', () => {
         expect(idsOf(lineup.all())).toEqual(['a', 'b']);
     });
 });
+
+describe('StationLineup clearing what is still to come', () => {
+    it('takes out every planned record and break, and leaves what is on air and what the player holds', () => {
+        const lineup = lineupWith(['a', 'b', 'c', 'd']);
+        lineup.insertSegment('talk', 3, undefined, 'talkbreak');
+        const [first] = hand(lineup, 2);
+        lineup.markAiring(first!.id);
+
+        const { result, dropped } = lineup.clearUpcoming();
+
+        expect(result).toEqual({ ok: true });
+        expect(idsOf(lineup.all())).toEqual(['a', 'b']);
+        expect(statesOf(lineup)).toEqual(['airing', 'handed']);
+        expect(idsOf(dropped)).toEqual(['c', 'segment:talk', 'd']);
+    });
+
+    // Spliced, not marked: a `removed` mark along an emptied tail would keep the planner quiet over
+    // the refill for an interval nobody asked for.
+    it('splices the breaks rather than leaving removed marks behind', () => {
+        const lineup = lineupWith(['a', 'b', 'c']);
+        lineup.insertSegment('talk', 1, undefined, 'talkbreak');
+        hand(lineup, 1);
+
+        lineup.clearUpcoming();
+
+        expect(lineup.all().some(item => item.state === 'removed')).toBe(false);
+        expect(idsOf(lineup.all())).toEqual(['a']);
+    });
+
+    it("keeps a listener's request and its dedication, and clears the records chosen to follow it", () => {
+        const lineup = lineupWith(['a', 'b', 'c']);
+        hand(lineup, 1);
+        lineup.insertRequested(track('r'), 'req-1', { segmentId: 'ded', segmentKind: 'dedication' });
+        lineup.followRequest('req-1', [track('f1')]);
+
+        lineup.clearUpcoming();
+
+        expect(idsOf(lineup.all())).toEqual(['a', 'segment:ded', 'r']);
+    });
+
+    it('keeps a production whole', () => {
+        const lineup = lineupWith(['a', 'b', 'c']);
+        hand(lineup, 1);
+        lineup.insertGroup('prod-1', [{ segmentId: 's1' }, { segmentId: 's2' }], 2);
+
+        lineup.clearUpcoming();
+
+        expect(idsOf(lineup.all())).toEqual(['a', 'segment:s1', 'segment:s2']);
+    });
+
+    it('clears a record the operator added by hand, which a replan would have kept', () => {
+        const lineup = lineupWith(['a', 'b']);
+        hand(lineup, 1);
+        lineup.insertTrack(track('mine'), 1);
+
+        lineup.clearUpcoming();
+
+        expect(idsOf(lineup.all())).toEqual(['a']);
+    });
+
+    // A changeover, a welcome or breaking news is asked for once behind a cooldown, so one cleared
+    // here would never be asked for again.
+    it('keeps a break somebody asked for', () => {
+        const lineup = lineupWith(['a', 'b', 'c']);
+        hand(lineup, 1);
+        lineup.insertSegment('changeover', 2, undefined, 'changeover', true);
+
+        lineup.clearUpcoming();
+
+        expect(idsOf(lineup.all())).toEqual(['a', 'segment:changeover']);
+    });
+
+    it('names what it would clear without clearing it', () => {
+        const lineup = lineupWith(['a', 'b', 'c']);
+        hand(lineup, 1);
+
+        expect(idsOf(lineup.clearable())).toEqual(['b', 'c']);
+        expect(idsOf(lineup.all())).toEqual(['a', 'b', 'c']);
+    });
+
+    it('keeps the record a break in the player hands has announced', () => {
+        const lineup = lineupWith(['a', 'b', 'c']);
+        lineup.insertSegment('talk', 1);
+        const [first] = hand(lineup, 2);
+        lineup.markAiring(first!.id);
+
+        const { dropped } = lineup.clearUpcoming();
+
+        expect(idsOf(lineup.all())).toEqual(['a', 'segment:talk', 'b']);
+        expect(idsOf(dropped)).toEqual(['c']);
+    });
+
+    it('refuses, and changes nothing, when there is nothing it could clear', () => {
+        const lineup = lineupWith(['a', 'b']);
+        hand(lineup, 2);
+        const before = idsOf(lineup.all());
+
+        expect(lineup.clearUpcoming()).toEqual({ result: { ok: false, reason: 'empty', message: expect.any(String) }, dropped: [] });
+        expect(idsOf(lineup.all())).toEqual(before);
+    });
+});

@@ -1,7 +1,7 @@
 ---
 title: 'Add a never-play rule'
 sidebar_label: 'Add a never-play rule'
-sidebar_position: 40
+sidebar_position: 41
 mdx:
     format: 'md'
 ---

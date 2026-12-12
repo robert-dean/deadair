@@ -1,7 +1,7 @@
 ---
 title: 'Add a genre season'
 sidebar_label: 'Add a genre season'
-sidebar_position: 45
+sidebar_position: 46
 mdx:
     format: 'md'
 ---

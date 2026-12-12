@@ -34,6 +34,10 @@ vi.mock('@tanstack/react-router', () => ({
     ),
 }));
 
+// A desk unless a case says otherwise; the phone's rows are a different component with their own controls.
+let phone = false;
+vi.mock('../../../src/components/shared/use.phone', () => ({ usePhone: () => phone }));
+
 const orderItem = (index: number, overrides: Partial<StationOrderItem> = {}): StationOrderItem => ({
     id: `item-${index}`,
     kind: 'track',
@@ -404,5 +408,29 @@ describe('StationOrderTable: the clock rail', () => {
         );
 
         expect(screen.getAllByText(/^\d\d:\d\d$/)).toHaveLength(2); // 09:00 and 09:05, nothing for Record 0
+    });
+});
+
+describe('StationOrderTable: play next on a phone', () => {
+    it('offers it on a planned record behind the front, and moves it to the first planned position', async () => {
+        phone = true;
+        try {
+            const onMove = vi.fn();
+            const user = setupUser();
+            render(
+                <StationOrderTable
+                    items={[orderItem(0, { state: 'airing' }), orderItem(1, { state: 'handed' }), orderItem(2), orderItem(3)]}
+                    onMove={onMove}
+                />,
+            );
+
+            // Not the record already at the front, nor one the player holds or is playing.
+            expect(screen.queryByRole('button', { name: 'Play Record 2 next' })).toBeNull();
+            expect(screen.queryByRole('button', { name: 'Play Record 1 next' })).toBeNull();
+            await user.click(screen.getByRole('button', { name: 'Play Record 3 next' }));
+            expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: 'item-3' }), 2);
+        } finally {
+            phone = false;
+        }
     });
 });

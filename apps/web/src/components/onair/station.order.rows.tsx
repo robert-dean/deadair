@@ -491,6 +491,9 @@ export const PhoneRow = memo(function PhoneRow({
     skippingTo,
     onRewrite,
     rewriting,
+    onPlayNext,
+    nextUp = -1,
+    moving = false,
 }: {
     item: StationOrderItem;
     onRemove?: (item: StationOrderItem) => void;
@@ -499,6 +502,11 @@ export const PhoneRow = memo(function PhoneRow({
     skippingTo: boolean;
     onRewrite?: (item: StationOrderItem) => void;
     rewriting: boolean;
+    /** The table's move, offered as play next. The row passes {@link nextUp} back as the index. */
+    onPlayNext?: (item: StationOrderItem, toIndex: number) => void;
+    /** {@link firstPlannedIndex} of the whole order, which is where play next puts the record. */
+    nextUp?: number;
+    moving?: boolean;
 }) {
     const { t } = useTranslation('onair');
     const state = stateReading(item.state);
@@ -546,8 +554,22 @@ export const PhoneRow = memo(function PhoneRow({
             // at all where neither applies, rather than a disabled affordance that could only ever
             // answer 422.
             action={
-                onRemove || onSkipTo || onRewrite ? (
+                onRemove || onSkipTo || onRewrite || onPlayNext ? (
                     <Group gap={0} wrap="nowrap">
+                        {/* The table's play next, which a phone was the one place without. */}
+                        {onPlayNext ? (
+                            <ActionIcon
+                                variant="subtle"
+                                color="gray"
+                                w={44}
+                                h={44}
+                                aria-label={t('order.playNext', { title: item.title })}
+                                loading={moving}
+                                onClick={() => onPlayNext(item, nextUp)}
+                            >
+                                <IconChevronsUp size={16} stroke={1.8} />
+                            </ActionIcon>
+                        ) : undefined}
                         {onSkipTo ? (
                             <ActionIcon
                                 variant="subtle"

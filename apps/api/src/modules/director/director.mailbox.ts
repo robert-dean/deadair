@@ -57,6 +57,9 @@ export type OrderEdit =
     | { kind: 'shuffle'; smart?: { recentSongKeys: readonly string[] } }
     | { kind: 'move'; itemId: string; toIndex: number }
     | { kind: 'remove'; itemId: string }
+    // Every line still to come that the player has not been handed, in one edit, less a listener's
+    // request, a production, a break somebody asked for and a record a held break announced. See `StationLineup.clearUpcoming`.
+    | { kind: 'clearUpcoming' }
     // `segmentKind` rather than `kind`, which this command has already spent on saying what it is.
     // Carried from the caller because the caller has already loaded the row and the order would
     // otherwise have to read it back to know what the break spacing should count this against.

@@ -585,15 +585,16 @@ pointed at the console. An operation the caller's role or grant does not allow i
 all: its own handler refuses it, and a question the person can only say yes to in vain teaches them to
 say yes without reading. An entry says `confirm` when it is destructive (its contract's method is
 `DELETE`, or its `mcp` hints say so) or when its contract's `mcp` block says `confirm: true`, which
-ContractKit publishes as `_meta['contractkit/confirm']` (`CONFIRM_META`). Two operations are flagged
-that way because they are not destructive and still end something for every listener at once:
-`stop_playout` and `disarm_the_live_input`. Both say `list: false` beside it, since any other `mcp`
+ContractKit publishes as `_meta['contractkit/confirm']` (`CONFIRM_META`). Three operations are flagged
+that way because they are not destructive and still change what every listener hears with nothing to
+put it back: `stop_playout`, `disarm_the_live_input` and `clear_the_upcoming_running_order`. All
+three say `list: false` beside it, since any other `mcp`
 block would list the tool in `tools/list`, where it runs without `call_api` and so without the
 question; `list` needs `@contractkit/plugin-typescript` 0.45.2 (on `@contractkit/core` 0.40), the floor `apps/api/package.json` pins. `search_api`
 shows `confirm` in the index and in an operation's detail, so the model knows the station will ask.
 Reads and the other writes run as before (an operation such as skip keeps its own advice to the model
-in its `mcp` description), which was the call made on 2026-11-30: the line is at destroying and
-stopping, because asking before every change would be asked past.
+in its `mcp` description), which was the call made on 2026-11-30: the line is at destroying,
+stopping and emptying the running order, because asking before every change would be asked past.
 Every confirmation is logged at `info` beside the call's own line, as `mcp: call_api confirmation`
 with the operation, the grant and `accepted`, `declined`, `cancelled`, `unanswered` or `unavailable`.
 The two minutes are short on purpose: the call holds its request's transaction, and so one pooled

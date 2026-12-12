@@ -224,6 +224,19 @@ DirectorRouter.post('/director/air/shuffle', requirePolicy({ policy: 'platform.m
 });
 
 /**
+ * Takes out everything still to come that has not been handed to the player, records and breaks alike, in one edit. What is on air and what the player is already holding are left alone, and so are a listener's request with its dedication, a production, a break somebody asked for (a changeover, a welcome, breaking news), and the record a break the player holds has announced. The station then refills the order as it would any order running short, or ends when the broadcast was set to stop. Refused when there is nothing that could be cleared, and on a show that repeats its order or cannot choose records of its own, where nothing would refill it
+ * from [director.ck](../../data/contracts/director/director.ck) `POST /director/air/clear`
+ */
+DirectorRouter.post('/director/air/clear', requirePolicy({ policy: 'platform.manage' }), async ctx => {
+    const service = ctx.container.get(DirectorConsoleService);
+    const result: StationOrder = await service.clearUpcoming();
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
  * Puts something the station says into the running order. A segment with no audio yet is refused here rather than accepted and skipped when it comes round, so an operator is told why it cannot play
  * from [director.ck](../../data/contracts/director/director.ck) `POST /director/air/segments`
  */

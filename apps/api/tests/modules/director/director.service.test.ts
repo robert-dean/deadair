@@ -4082,6 +4082,55 @@ describe('DirectorService editing what is on air', () => {
         expect(lineup.all().some(item => item.kind === 'segment')).toBe(false);
     });
 
+    it('clears what is still to come in one edit, writes it down and retires the breaks it took out', async () => {
+        const { director, lineups, lineup, segmentStub, seed } = build({
+            items: ['a', 'b', 'c', 'd'],
+            segments: [{ id: 'talk-1', kind: 'talk', state: 'planned', label: 'Talk break', source: 'render' }],
+        });
+        await seed();
+        await director.start();
+        lineup.insertSegment('talk-1', lineup.size());
+        vi.mocked(lineups.save).mockClear();
+
+        expect(await director.applyEdit({ kind: 'clearUpcoming' })).toEqual({ ok: true });
+
+        expect(lineups.save).toHaveBeenCalled();
+        expect(segmentStub.markFailed).toHaveBeenCalledWith('talk-1', expect.stringContaining('cleared'), 'planned');
+        expect(lineup.all().some(item => item.kind === 'segment')).toBe(false);
+        expect(lineup.all().some(item => item.state === 'planned')).toBe(false);
+    });
+
+    it('asks for a refill once a clear leaves the order short', async () => {
+        const { director, jobs, lineup, seed } = build({ items: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'] });
+        await seed();
+        await director.start();
+        vi.mocked(jobs.send).mockClear();
+
+        expect(await director.applyEdit({ kind: 'clearUpcoming' })).toEqual({ ok: true });
+
+        expect(jobs.send).toHaveBeenCalledWith('director.extend_lineup', { broadcastId: lineup.broadcastId });
+    });
+
+    it('refuses to clear a show that repeats, since the cleared records would be gone from it for good', async () => {
+        const { director, lineup, seed } = build({ items: ['a', 'b', 'c', 'd'], onEnd: 'repeat' });
+        await seed();
+        await director.start();
+        const before = lineup.size();
+
+        expect(await director.applyEdit({ kind: 'clearUpcoming' })).toMatchObject({ ok: false, reason: 'not-clearable' });
+        expect(lineup.size()).toBe(before);
+    });
+
+    it('refuses to clear a show that cannot choose records of its own', async () => {
+        const { director, lineup, seed } = build({ items: ['a', 'b', 'c', 'd'], mode: 'setlist', onEnd: 'extend' });
+        await seed();
+        await director.start();
+        const before = lineup.size();
+
+        expect(await director.applyEdit({ kind: 'clearUpcoming' })).toMatchObject({ ok: false, reason: 'not-clearable' });
+        expect(lineup.size()).toBe(before);
+    });
+
     it('retires the segment row behind a break a listener request took the place of', async () => {
         const { director, lineup, segmentStub, seed } = build({
             items: ['a', 'b', 'c', 'd'],

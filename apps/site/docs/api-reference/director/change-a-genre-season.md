@@ -1,7 +1,7 @@
 ---
 title: 'Change a genre season'
 sidebar_label: 'Change a genre season'
-sidebar_position: 46
+sidebar_position: 47
 mdx:
     format: 'md'
 ---

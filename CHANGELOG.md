@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.110.1] — 2026-12-13
+
+- The presenter now knows what day of the week it is, and a break that calls today a different day is written again. Until now a model-written break was never told the day, so it borrowed one from the character's own sheet: Satan, who sees his therapist on Tuesdays, called a Sunday afternoon "a bit much for a Tuesday afternoon". A character's other days still come up as things that happen on them; only a line that claims today is another day is refused. The script history shows such a refusal as "called today a different day of the week".
+
 ## [0.110.0] — 2026-12-12
 
 - The desk can clear the running order in one press: **Clear**, beside Shuffle, takes out every record and break the player is not already holding, after asking first. What is on air and what the player holds stay, and so do listener requests, programmes, breaks the station was asked for and the record a break on air has announced; the station then tops the order up as usual, or ends after what it is holding if the show was set to stop. The same edit is `POST /director/air/clear` for the apps and the MCP endpoint, where it asks for confirmation. On a phone, each record still to come now has the Play next button the desk already had.
@@ -2208,7 +2212,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.110.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.110.1...HEAD
+[0.110.1]: https://github.com/robert-dean/deadair/compare/v0.110.0...v0.110.1
 [0.110.0]: https://github.com/robert-dean/deadair/compare/v0.109.3...v0.110.0
 [0.109.3]: https://github.com/robert-dean/deadair/compare/v0.109.2...v0.109.3
 [0.109.2]: https://github.com/robert-dean/deadair/compare/v0.109.1...v0.109.2

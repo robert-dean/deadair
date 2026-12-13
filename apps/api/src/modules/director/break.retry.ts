@@ -88,6 +88,8 @@ export const RETRYABLE_FAULTS: ReadonlySet<WriteFault> = new Set<WriteFault>([
     'retold-verbatim',
     'repeated-itself',
     'wrong-daypart',
+    // The same mistake about the day rather than the half of it: a reminder of what day it is mends it.
+    'wrong-weekday',
     // A scene the prompt said not to set, which is `wrong-daypart`'s kind of mistake rather than
     // `invented-figure`'s: the model was not wrong about something it was given, it reached for
     // something it was not, and a reminder is what that wants.
@@ -156,6 +158,8 @@ const NUDGES: Record<string, string> = {
         'That said again, word for word, something you said on air a few breaks ago, and a listener heard it the first time. Say the same break again in words you have not used today.',
     'wrong-daypart':
         'That named the wrong part of the day. Say the same break again, fitting the time you were told, or saying nothing about the time at all.',
+    'wrong-weekday':
+        'That called today a different day of the week. Say the same break again, calling today only the day you were told, or not saying what day it is at all.',
     'unoffered-weather':
         'That described the weather, and you have not been told what it is doing outside. Say the same break again without saying anything about the weather.',
     'invented-year':

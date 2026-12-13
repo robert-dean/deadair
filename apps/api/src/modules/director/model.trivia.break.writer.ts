@@ -145,7 +145,7 @@ export class ModelTriviaBreakWriter extends BreakWriter {
                 .catch(error => this.logger.warn(`director: could not rest a trivia claim (${errorText(error)})`));
         }
 
-        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart);
+        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.weekday);
 
         return {
             script,

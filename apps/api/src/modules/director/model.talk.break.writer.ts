@@ -309,7 +309,7 @@ export class ModelTalkBreakWriter extends BreakWriter {
         if (outcome.written === undefined) return undefined;
         const { script, guard, delivery } = outcome.written;
 
-        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart);
+        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.weekday);
         // Whether this break actually reported the sky, which is a question the weather break never
         // has to ask. There the reading IS the break; here it was OFFERED, the prompt says outright
         // that most breaks are better without it, and most of them will take that. See

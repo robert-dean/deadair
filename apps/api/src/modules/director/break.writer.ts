@@ -734,17 +734,20 @@ export interface BreakWriteRequest {
     /**
      * Which day of the week this break airs on, where the station is, and the day that stays true for.
      *
-     * Offered to the deterministic writers for `{{clock.weekday}}` and told to no model: a model
-     * writer has never been short of the day so much as of the half of it. A writer that USES it
-     * stamps it through {@link WrittenBreak.claimsTime}, so "Friday" written before midnight and
-     * re-projected past it is rewritten rather than aired.
+     * Offered to the deterministic writers for `{{clock.weekday}}`, and told to the model bindings
+     * beside {@link dayPart}. It used to be withheld from models on the belief that a model is short of
+     * the half of the day rather than the day, and a model told neither fills the gap from the persona
+     * sheet: on Sunday 13 December Satan, whose sheet sees a therapist on Tuesdays, called the afternoon
+     * "a Tuesday afternoon". A writer whose script SAYS the day stamps it through
+     * {@link WrittenBreak.claimsTime}, so "Friday" written before midnight and re-projected past it is
+     * rewritten rather than aired.
      */
     weekday?: RoughTime;
     /**
      * What this day is where the station is, when it is anything: "Halloween", and the day that stays
      * true for. Absent on an ordinary day. See `schedule/occasion.service.ts`.
      *
-     * Told to the model bindings, unlike {@link weekday}, because knowing it is Christmas is something
+     * Told to the model bindings, beside {@link weekday}, because knowing it is Christmas is something
      * a presenter cannot work out. A model break told it is held to its window whether or not the script
      * says these words, since "Merry Christmas" does not contain "Christmas Day": see
      * `heldToOccasion`. The floor fills `{{occasion}}` from it and stamps the window when a phrasing says it.

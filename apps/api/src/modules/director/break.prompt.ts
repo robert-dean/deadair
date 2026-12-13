@@ -1577,6 +1577,18 @@ function userPrompt(request: BreakWriteRequest, settings: PromptSettings, shape:
         );
     }
 
+    // And the day of the week, beside the daypart and for the same reason: told nothing, a model fills
+    // the gap from the persona sheet. Measured on 13 December, a Sunday: Satan's sheet mentions four
+    // weekdays (Church on Sunday, Dr. Linda on Tuesdays, Monday's staff meeting, a date who went quiet
+    // on Thursday), and a break called the Sunday afternoon "a Tuesday afternoon". The sheet's other
+    // days stay true as things that happen on them, which is why the rule is about calling TODAY one.
+    if (request.weekday) {
+        parts.push(
+            `Today is ${request.weekday.words} where your listener is. If you say what day it is, it is ${request.weekday.words}: ` +
+                'never call today any other day of the week.',
+        );
+    }
+
     // What the day is, as something the presenter knows rather than something to report. Most breaks
     // on Christmas Day have no business saying so, and a station that says it every ten minutes is the
     // failure, so the line asks for restraint in the same breath. Not for a bulletin, on the mood's reason.

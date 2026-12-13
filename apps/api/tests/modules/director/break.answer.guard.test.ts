@@ -77,6 +77,28 @@ describe('writeDecline, against the record a break hands over to', () => {
     });
 });
 
+describe('writeDecline, against the day of the week', () => {
+    const sunday = { words: 'Sunday', validFrom: 0, validUntil: 1 };
+
+    it('refuses a script calling today a day it was not told, and says which words', () => {
+        const declined = writeDecline("That was a bit much for a Tuesday afternoon, honestly. Here's Morbid Angel.", { weekday: sunday });
+
+        expect(declined?.fault).toBe('wrong-weekday');
+        expect(declined?.reason).toContain('for a tuesday');
+        expect(readAnswer("That was a bit much for a Tuesday afternoon, honestly. Here's Morbid Angel.", { weekday: sunday })).toBeUndefined();
+    });
+
+    it('does not read a claim out of the name of a record it was shown', () => {
+        const next: BreakTrack = { title: 'Happy Tuesday', artist: 'Somebody' };
+
+        expect(writeDecline('Here is Somebody, with Happy Tuesday.', { weekday: sunday, names: [next] })).toBeUndefined();
+    });
+
+    it('asks nothing outside English', () => {
+        expect(writeDecline("It's Tuesday, and here's Morbid Angel.", { weekday: sunday, language: 'de' })).toBeUndefined();
+    });
+});
+
 // A news, weather or welcome break handing over to a record an earlier break named. Strict on
 // purpose: title AND artist, because this refuses a script rather than asking whether it named its own.
 describe('unshownRecordIn', () => {

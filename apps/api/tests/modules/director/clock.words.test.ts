@@ -14,6 +14,7 @@ import {
     dayPart,
     namesWrongSky,
     namesWrongTimeOfDay,
+    namesWrongWeekday,
     roughTime,
     saysTime,
     stationZone,
@@ -330,6 +331,63 @@ describe('dayPart', () => {
 // own choice of words rather than a mistake; the other three were told the morning or the afternoon,
 // which is the thing a listener hears and the station cannot take back. So evening and tonight are
 // one answer and nothing else is.
+describe('namesWrongWeekday', () => {
+    const sunday = { words: 'Sunday', validFrom: 0, validUntil: 1 };
+
+    it('refuses the break that aired on Sunday 13 December calling it Tuesday', () => {
+        const script =
+            'That Cannibal Corpse record was just so much, you guys, which is a bit much for a Tuesday afternoon, honestly. Morbid Angel is coming with Evil Spells.';
+
+        expect(namesWrongWeekday(script, sunday)).toBe('for a tuesday');
+    });
+
+    it.each([
+        ['Happy Friday, you guys.', 'happy friday'],
+        ['Good Monday morning to you.', 'good monday'],
+        ["It's Tuesday, and here is Slayer.", "it's tuesday"],
+        ['Today is a Wednesday like no other.', 'today is a wednesday'],
+        ['Enjoy the rest of your Saturday.', 'rest of your saturday'],
+        ['On this Thursday, we play Emperor.', 'on this thursday'],
+        ["It's just a bit much to deal with on a Tuesday.", 'much to deal with on a tuesday'],
+    ])('refuses %j', (script, said) => {
+        expect(namesWrongWeekday(script, sunday)).toBe(said);
+    });
+
+    it.each([
+        // The sheet's other days, which stay true as things that happen on them.
+        'My therapist, Dr. Linda, saw me on Tuesday, and she says I have a type.',
+        'Damien left me on read on Thursday.',
+        'The brimstone muffins at the Monday staff meeting ruined everything.',
+        // The coming Tuesday, said on a Sunday.
+        'I see Dr. Linda this Tuesday afternoon.',
+        // A story.
+        'I met Donald on a Tuesday, honestly.',
+        // A holiday and an agreement, which a bulletin says on any day.
+        'Twenty-seven years after the Good Friday Agreement, talks resume.',
+        // A day to come, and an idiom.
+        "It's Monday tomorrow, you guys.",
+        "Only two more sleeps till it's Friday.",
+        "Thank God it's Friday, as they say.",
+        // An idiom, and a generic Saturday.
+        'Most people from Aurora would call that a Tuesday.',
+        'It makes me think of the mall on a Saturday.',
+    ])('passes %j', script => {
+        expect(namesWrongWeekday(script, sunday)).toBeUndefined();
+    });
+
+    it('passes the day it was told, however it is said', () => {
+        expect(namesWrongWeekday('Happy Sunday, you guys. It is Sunday, and this is Church.', sunday)).toBeUndefined();
+    });
+
+    it('asks nothing of a break that was told no day', () => {
+        expect(namesWrongWeekday('Happy Friday, you guys.', undefined)).toBeUndefined();
+    });
+
+    it('does not take a longer word for a day', () => {
+        expect(namesWrongWeekday('A happy fridayish feeling.', sunday)).toBeUndefined();
+    });
+});
+
 describe('contradictsDayPart', () => {
     const morning = dayPart(at(9, 30), UTC);
     const afternoon = dayPart(at(14, 0), UTC);

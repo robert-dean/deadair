@@ -140,6 +140,9 @@ export async function writeWithModel(host: ModelWriteHost, ask: ModelWriteAsk): 
         // Beside the daypart and off the same instant: the words are what the prompt stated and this
         // is what the clock says, which is the half of the question a stretch cannot answer.
         ...(request.moment === undefined ? {} : { moment: request.moment }),
+        // And the day the prompt stated, so a script calling today another one is refused only where
+        // it was told which. See `AnswerGuard.weekday`.
+        ...(request.weekday === undefined ? {} : { weekday: request.weekday }),
         ...languageGuard(config),
         ...homeGuard(config),
         ...stationGuard(config),

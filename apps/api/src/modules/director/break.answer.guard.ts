@@ -35,7 +35,7 @@ import type { SpokenWeather } from '#modules/weather/weather.words.js';
 import { claimedHomeIn } from '#modules/shared/station.home.js';
 import { inventedFigure, unofferedWeather } from './weather.figures.js';
 import type { BreakConcert, BreakTrack } from './break.writer.js';
-import { contradictsDayPart, namesWrongSky, namesWrongTimeOfDay, type RoughTime } from './clock.words.js';
+import { contradictsDayPart, namesWrongSky, namesWrongTimeOfDay, namesWrongWeekday, type RoughTime } from './clock.words.js';
 import { spoken } from './talk.break.writer.js';
 import { bareWords, NOT_A_HABIT, PRESENTER_CUES, DEFAULT_MAX_WORDS } from './break.prompt.js';
 
@@ -630,6 +630,14 @@ export interface AnswerGuard {
      */
     moment?: { at: number; zone: string };
     /**
+     * The day of the week this break was told it airs on.
+     *
+     * The same `RoughTime` the prompt stated, on {@link AnswerGuard.dayPart}'s bargain: absent asks
+     * nothing. See {@link namesWrongWeekday} for why a script is refused only for calling TODAY another
+     * day, and never for naming one.
+     */
+    weekday?: RoughTime;
+    /**
      * The pads this break was offered, which are the only `[sfx:…]` runs its script may keep.
      *
      * The same list the prompt was built from, on {@link AnswerGuard.recent}'s bargain: the station
@@ -817,6 +825,10 @@ export function readAnswer(text: string, guard: AnswerGuard = {}): string | unde
     // — and above the character check for the reason that one sits below the others: being out of
     // character is a question worth asking only about a script the station could otherwise say.
     if (wrongDayPartIn(words, guard) !== undefined) return undefined;
+
+    // And a break that called today another day of the week, which is the same statement about the
+    // moment at a coarser grain, in the same position `writeDecline` asks it. See `wrongWeekdayIn`.
+    if (wrongWeekdayIn(words, guard) !== undefined) return undefined;
 
     // A break that dated a record to a year the station never held. Last of the factual checks and
     // in the same position `writeDecline` checks it, on the rule those two orders are kept by: they
@@ -1090,6 +1102,19 @@ const wrongDayPartIn = (script: string, guard: AnswerGuard): string | undefined 
         namesWrongTimeOfDay(spoken, guard.moment?.at, guard.moment?.zone) ??
         namesWrongSky(spoken, guard.moment?.at, guard.moment?.zone)
     );
+};
+
+/**
+ * The wording a script used to call today a day of the week it is not, or `undefined`.
+ *
+ * {@link wrongDayPartIn}'s question asked of the day rather than the half of it, under its own fault
+ * because the second ask has to tell the model which mistake it made. English only and with the
+ * record names out first, both for that check's reasons: the phrases are English, and `Ruby Tuesday`
+ * is a title, not a claim. See {@link namesWrongWeekday}.
+ */
+const wrongWeekdayIn = (script: string, guard: AnswerGuard): string | undefined => {
+    if (guard.language !== undefined) return undefined;
+    return namesWrongWeekday(withoutRecordNames(script, guard), guard.weekday);
 };
 
 /**
@@ -1616,6 +1641,10 @@ const FAULT_REASONS: Record<WriteFault, string> = {
     'cued-wrong': 'the model announced a record on the wrong side of the break, telling a listener something had played when it had not',
     'swapped-credit': 'the model credited a record to its own title, naming the artist as the song and the song as the artist',
     'wrong-daypart': 'the model called it the wrong half of the day, which a listener hears immediately and the station cannot take back',
+    // Its own row rather than folded into the one above, because the second ask has to say which
+    // mistake it was: a model told "the wrong part of the day" for "a Tuesday afternoon" on a Sunday
+    // would go looking at the afternoon.
+    'wrong-weekday': 'the model called today a different day of the week, usually one its persona sheet mentions',
     // Not "dated a RECORD", though that is almost always what happened: of the 21 aired breaks this
     // refuses, one is the paranormal host dating his own life to a year his sheet does not carry.
     // A fault sentence that named the record would send an operator to the listing for a break whose
@@ -1675,6 +1704,7 @@ export type WriteFault =
     | 'cued-wrong'
     | 'swapped-credit'
     | 'wrong-daypart'
+    | 'wrong-weekday'
     | 'invented-year'
     | 'invented-figure'
     | 'quoted-lyric'
@@ -1759,6 +1789,8 @@ export function writeDecline(text: string, guard: AnswerGuard): { fault: WriteFa
     if (swapped !== undefined) return reasoned('swapped-credit', swapped);
     const daypart = wrongDayPartIn(speakable, guard);
     if (daypart !== undefined) return reasoned('wrong-daypart', daypart);
+    const weekday = wrongWeekdayIn(speakable, guard);
+    if (weekday !== undefined) return reasoned('wrong-weekday', weekday);
     // Last of the factual checks and still ahead of the character ones, on the order's own argument:
     // a break that told the listener the record was made in a year the station never heard of is not
     // worth asking whether it did so in voice. It sits after the daypart rather than before because

@@ -37,7 +37,7 @@ and a floor that covered for it are two facts and the second alone reads as a st
 whose `WriteDetail.fault` is in `RETRYABLE_FAULTS` (`break.retry.ts`) is put back to the same writer once,
 with the fault and the refused answer on `BreakWriteRequest.retry`, which `breakPrompt` renders as a third
 turn saying which rule was broken and asking for the same break again. Where the check caught particular
-wording (the daypart word, the year, the figure, the sky, the two subjects) that goes in on its own line
+wording (the daypart word, the weekday phrase, the year, the figure, the sky, the two subjects) that goes in on its own line
 ahead of the refused answer, read back out of the reason by `saidIn`, so the model is not left to guess
 which of its words did it. The second attempt is recorded like
 any other, so `script_history` keeps both the refusal and the rewrite. What made this worth its generation
@@ -97,7 +97,7 @@ after nine") is filled only when `clock.namesTheTime` is on, and it is off, beca
 read from runs ahead of the order by more than its own window. `{{greeting}}` has a hole in the small hours on
 purpose. `{{clock.daypart}}` ("this morning", "tonight") covers all twenty-four hours and is filled on every
 break that knows when it airs, so it is the one a persona's phrasings can rely on. `{{clock.weekday}}`
-("Friday") rides beside it off the same instant, claimed until the station's own midnight. Every floor that fills any
+("Friday") rides beside it off the same instant, claimed until the station's own midnight (model breaks are told the day too; see "A model break is told the day of the week too"). Every floor that fills any
 of them stamps `claimsTime` from `timeClaimIn` over what the chosen script actually SAID, so "this morning"
 re-projected past noon is rewritten rather than aired. The almanac's whole-day claim is narrowed the same
 way: it used to stamp the day alone, so a phrasing there that also said the hour held a claim a day wide.
@@ -823,6 +823,26 @@ is asked, so one simile cannot excuse a claim in the next sentence. The other 30
 every opening among them ("Midnight settles over the house where I sit"), and nothing is refused that was
 not. The window was not widened: none of the 45 was due to air between one and five in the morning, and a
 break written at two for an eleven o'clock slot is judged at eleven.
+
+**A model break is told the day of the week too, and refused for calling today a different one.** The
+weekday used to go to the floors' `{{clock.weekday}}` alone, on the belief that a model is short of the half
+of the day rather than the day. Told neither, it borrows one from the persona sheet: on Sunday 13 December
+Satan, whose sheet sees a therapist on Tuesdays, twice called the afternoon "a bit much for a Tuesday
+afternoon". `breakPrompt` now states the day beside the daypart, every model writer passes it to
+`timeClaimFor` so a script that SAYS it is held to the station's midnight, and `namesWrongWeekday` is the
+`wrong-weekday` fault, retryable on `wrong-daypart`'s terms. Unlike the daypart check it never refuses a
+day's NAME, because a sheet's other days stay true as things that happen on them ("Dr. Linda on Tuesday",
+"left on read on Thursday"); it refuses only phrases that can mean nothing but today: a greeting ("happy
+Friday"), saying what today is ("it's Tuesday"), "for a Tuesday", "much … on a Tuesday", "on this Tuesday",
+"the rest of your Tuesday". "This Tuesday" is left out because on a Sunday it is the coming one, and a bare
+"on a Tuesday" because it is as often a story. Replayed over the 3000 live model scripts from 30 October to
+13 December, 177 name a day and it refuses 6, every one a real "bit much for a Tuesday" on a Sunday or a
+Monday; the news's own dates, titles and idioms pass. English only, with the record names out first.
+Productions are told the daypart only: the weekday is neither offered to them nor checked. Outside English,
+`timeClaimFor` takes every offered phrasing as said, so every model break there is now held to the station's
+midnight whatever it says; one sliding from five to midnight to five past is written again, the safe direction
+for a disposable break. "Good Friday" is never read as a greeting, since a bulletin says "the Good Friday
+Agreement" on any day.
 
 **A PRODUCTION gets the daypart and never `roughTime`**, since a programme takes minutes to write and more to
 render and an hour phrasing's window is seven or eight minutes wide; `checkBeat` asks the same question, which
@@ -1847,4 +1867,3 @@ on, which is a switch for an evening of prompt tuning rather than a default. The
 (`delivery`, migration 0026) is kept always, beside the script, because it is part of what was
 written: a record of a hushed break that did not say so is a record of a different break, and the raw
 answer that would also show it is the part that is usually not there.
-

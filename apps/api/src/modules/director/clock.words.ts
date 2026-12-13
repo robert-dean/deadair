@@ -204,6 +204,79 @@ export function contradictsDayPart(script: string, part: RoughTime | undefined):
     return undefined;
 }
 
+/** The seven names a day of the week can be called by, lower-case for a lower-cased script. */
+const WEEKDAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+
+/**
+ * The wordings that call TODAY a day of the week, with `DAY` where the day's name goes.
+ *
+ * ## A day's name is not a claim about today
+ *
+ * A persona sheet is full of other days, and they stay true: Satan sees his therapist on Tuesdays, the
+ * staff meeting is on Monday, his date went quiet on Thursday. A break saying "Dr. Linda on Tuesday
+ * told me I have a type" on a Sunday says nothing wrong. So, unlike {@link contradictsDayPart}, the
+ * name alone never refuses; only a phrase that can mean nothing BUT today does. The measured one is
+ * "a bit much for a Tuesday afternoon", aired on Sunday 13 December.
+ *
+ * Replayed over the 3000 model scripts the live station wrote between 30 October and 13 December: 177
+ * name a day, and this refuses 6, every one a "bit much for a Tuesday" (or "heavy for a Tuesday
+ * morning", or "much to deal with on a Tuesday") on a Sunday or a Monday, from two characters. What
+ * it passes is the news's dates ("on Friday", "ahead of a Friday deadline"), titles, idioms ("most
+ * people would call that a Tuesday", "the mall on a Saturday") and the characters' own other days.
+ *
+ * ## Left out, on purpose
+ *
+ * "this Tuesday", with or without a part of the day after it, because on a Sunday it is the coming
+ * Tuesday and a host with a Tuesday appointment says exactly that. "on a Tuesday", which is as often a
+ * story ("I met him on a Tuesday"). Both are false negatives, on the bargain `withoutRecordNames` in
+ * `break.answer.guard.ts` spells out: a break wrongly passed costs one wrong word, and a break wrongly
+ * refused costs a sentence the station wanted.
+ */
+const WEEKDAY_CLAIMS: readonly string[] = [
+    // A greeting is about now: "happy Tuesday", "good Tuesday morning". Never "good Friday", which is
+    // a holiday and an agreement before it is a greeting, and a bulletin gets no second ask.
+    'happy\\s+DAY',
+    'good\\s+(?!friday)DAY',
+    // Saying what today is, outright. Not after "till", "until", "when" or "before", which is a day to
+    // come, nor "thank god it's Friday", which is an idiom, nor with "tomorrow" after it.
+    "(?<!(?:god|till|until|when|before)\\s)(?:it's|it’s|it is|today is|today's|today’s)\\s+(?:a\\s+)?DAY(?!\\s+tomorrow)",
+    // A measure taken against today: "a bit much for a Tuesday afternoon".
+    'for\\s+a\\s+DAY',
+    // The same measure with "on a", which alone is as often a story: only after "much" within a few
+    // words, as in "a bit much to deal with on a Tuesday", the one the replay below missed without it.
+    "much\\s+(?:[a-z'’]+\\s+){0,4}on\\s+a\\s+DAY",
+    'on\\s+this\\s+DAY',
+    'rest\\s+of\\s+(?:your|the|this)\\s+DAY',
+];
+
+/** {@link WEEKDAY_CLAIMS} for each day, bounded on letters for {@link wholeWord}'s reason and built once. */
+const WEEKDAY_CLAIM_PATTERNS: ReadonlyMap<string, RegExp> = new Map(
+    WEEKDAY_NAMES.map(day => [day, new RegExp(`(?<![a-z])(?:${WEEKDAY_CLAIMS.map(claim => claim.replace('DAY', day)).join('|')})(?![a-z])`)]),
+);
+
+/**
+ * The wording a script used to call today a day it is not, given the day it was told, or `undefined`.
+ *
+ * Answers the words it found, for `claimedDayPartIn`'s reason: an operator reading the row wants the
+ * phrase the model wrote. A break told no day is asked nothing, on the bargain every check here keeps:
+ * the prompt has to have said so before a script is refused for contradicting it. The caller takes
+ * the record names out first, so a title like `Ruby Tuesday` is not read as a claim.
+ */
+export function namesWrongWeekday(script: string, told: RoughTime | undefined): string | undefined {
+    if (told === undefined) return undefined;
+
+    const today = told.words.toLowerCase();
+    const lower = script.toLowerCase();
+    for (const day of WEEKDAY_NAMES) {
+        if (day === today) continue;
+
+        const said = WEEKDAY_CLAIM_PATTERNS.get(day)?.exec(lower)?.[0];
+        if (said !== undefined) return said;
+    }
+
+    return undefined;
+}
+
 /**
  * A time of day the script named that the clock says it cannot be, or `undefined`.
  *

@@ -154,7 +154,7 @@ export class ModelWeatherBreakWriter extends BreakWriter {
         if (outcome.written === undefined) return undefined;
         const { script, guard } = outcome.written;
         // The greeting too, for the bulletin's reason. See `ModelNewsBreakWriter`.
-        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.greeting);
+        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.greeting, request.weekday);
 
         return {
             script,

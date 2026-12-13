@@ -344,7 +344,8 @@ export class BreakRequestBuilder {
         // over the greeting is the small hours, which is the one stretch of the day a greeting has
         // nothing for and a presenter has the most to say about; see `dayPart`.
         const part = airsAt === undefined ? undefined : dayPart(airsAt, zone);
-        // And the day it falls on, for a phrasing that says "Friday". No model is told it.
+        // And the day it falls on, for a phrasing that says "Friday" and for a model, which is told it
+        // so it cannot borrow one of the days its persona sheet mentions. See `BreakWriteRequest.weekday`.
         const day = airsAt === undefined ? undefined : weekday(airsAt, zone);
         // And what that day is, if anything, off the same instant, so a break written at ten to midnight
         // is about tomorrow. The mood is `stretchMood`'s to read rather than this break's to be told.

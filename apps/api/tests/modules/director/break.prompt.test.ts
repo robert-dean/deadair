@@ -1405,6 +1405,29 @@ describe('breakPrompt', () => {
         });
     });
 
+    describe('what day of the week it is', () => {
+        const sunday = { words: 'Sunday', validFrom: 0, validUntil: 1 };
+
+        it('says nothing when the moment did not know', () => {
+            expect(user(prompt({ kind: 'talkbreak', previous }))).not.toMatch(/Today is/);
+        });
+
+        it('tells the presenter the day and forbids calling today any other', () => {
+            // Told nothing, a model borrowed a day from its persona sheet: on a Sunday, Satan, who
+            // sees a therapist on Tuesdays, called the afternoon "a Tuesday afternoon".
+            const said = user(prompt({ kind: 'talkbreak', previous, weekday: sunday }));
+
+            expect(said).toContain('Today is Sunday where your listener is');
+            expect(said).toMatch(/never call today any other day of the week/);
+        });
+
+        it('sits after the half of the day', () => {
+            const said = user(prompt({ kind: 'talkbreak', previous, weekday: sunday, dayPart: { ...sunday, words: 'this afternoon' } }));
+
+            expect(said.indexOf('this afternoon')).toBeLessThan(said.indexOf('Today is Sunday'));
+        });
+    });
+
     describe('the mood of the stretch', () => {
         it('says nothing for a broadcast that leans into none', () => {
             expect(user(prompt({ kind: 'talkbreak', previous }))).not.toMatch(/leans toward/);

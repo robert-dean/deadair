@@ -165,7 +165,7 @@ export class ModelAlmanacBreakWriter extends BreakWriter {
         // {@link entriesUsed}.
         for (const entry of entriesUsed(script, almanac.entries)) this.said.keep(entry, almanac.day.date);
 
-        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart);
+        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.weekday);
 
         return {
             script,

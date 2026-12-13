@@ -493,6 +493,34 @@ describe('ModelTalkBreakWriter and the time', () => {
 
         expect(written?.claimsTime).toBeUndefined();
     });
+
+    it('claims the day when the answer names the day it was told', async () => {
+        // Told the day now, so a break that says it is held to it: "Sunday" written at ten to midnight
+        // and aired at five past is rewritten rather than aired a day out.
+        const { writer } = build({ answer: 'A lovely Sunday afternoon, and that was Solid Air.' });
+
+        const written = await writer.write({
+            kind: TALK_BREAK_KIND,
+            previous,
+            next,
+            weekday: { words: 'Sunday', validFrom: 2_000, validUntil: 90_000 },
+        });
+
+        expect(written?.claimsTime).toEqual({ from: 2_000, until: 90_000 });
+    });
+
+    it('claims nothing when told the day and the answer never said it', async () => {
+        const { writer } = build({ answer: 'That was Solid Air, and here comes another.' });
+
+        const written = await writer.write({
+            kind: TALK_BREAK_KIND,
+            previous,
+            next,
+            weekday: { words: 'Sunday', validFrom: 2_000, validUntil: 90_000 },
+        });
+
+        expect(written?.claimsTime).toBeUndefined();
+    });
 });
 
 // A reading of the whole break, which the model chooses by opening its answer with a mark. What is

@@ -234,7 +234,7 @@ export class ModelNewsBreakWriter extends BreakWriter {
         // Here is the news."), so it is searched for like the two that are. Unstamped, a bulletin
         // written at twenty to twelve and re-projected past noon aired its "Good morning" in the
         // afternoon, because nothing it claimed had gone stale.
-        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.greeting);
+        const claimsTime = timeClaimFor(script, guard.language, request.clock, request.dayPart, request.greeting, request.weekday);
 
         return {
             script,

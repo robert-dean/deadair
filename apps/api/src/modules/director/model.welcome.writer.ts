@@ -154,7 +154,7 @@ export class ModelWelcomeWriter extends BreakWriter {
         this.lastDetail = outcome.detail;
         if (outcome.written === undefined) return undefined;
         const { script, guard } = outcome.written;
-        const claimsTime = timeClaimFor(script, guard.language, request.greeting, request.dayPart);
+        const claimsTime = timeClaimFor(script, guard.language, request.greeting, request.dayPart, request.weekday);
 
         return {
             script,

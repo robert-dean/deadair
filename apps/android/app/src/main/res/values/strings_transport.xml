@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The transport: why the station is or is not on air, the lyrics and output buttons, and the
+    operator's controls on Now playing.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- The transport: why the station is or is not on air. Two words for the lamp, a heading for the panel; the station sends the sentence -->
+    <string name="show_why">Show why</string>
+    <string name="hide_why">Hide why</string>
+    <string name="ruled_out">Ruled out (%1$d)</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="silence_label_airing">On air</string>
+    <string name="silence_label_transport_stalled">Transport stalled</string>
+    <string name="silence_label_control_denied">Stream refusing us</string>
+    <string name="silence_label_stream_unreachable">Stream unreachable</string>
+    <string name="silence_label_config_not_adopted">Config not adopted</string>
+    <string name="silence_label_stood_down">Off air</string>
+    <string name="silence_label_no_programme">Nothing to air</string>
+    <string name="silence_label_warming_up">Warming up</string>
+    <string name="silence_label_waiting_on_audio">Records not here</string>
+    <string name="silence_label_no_audience">Ready</string>
+    <string name="silence_label_not_driving">Not driving</string>
+    <string name="silence_label_starved">Off the running order</string>
+    <string name="silence_label_unknown">Not known to this app</string>
+    <string name="silence_title_airing">On air</string>
+    <string name="silence_title_transport_stalled">The transport loop has stopped</string>
+    <string name="silence_title_control_denied">The stream is refusing the bridge secret</string>
+    <string name="silence_title_stream_unreachable">The stream is not reachable</string>
+    <string name="silence_title_config_not_adopted">A container is running config that was replaced</string>
+    <string name="silence_title_stood_down">The station was stood down</string>
+    <string name="silence_title_no_programme">There is nothing left to air</string>
+    <string name="silence_title_warming_up">The station is fetching its first records</string>
+    <string name="silence_title_waiting_on_audio">The records are not here, and nothing is fetching them</string>
+    <string name="silence_title_no_audience">Waiting for a listener</string>
+    <string name="silence_title_not_driving">The mount is not being held</string>
+    <string name="silence_title_starved">The mount is airing the local bed</string>
+    <string name="silence_title_unknown">The station gave a reason this version of the app does not know</string>
+
+    <!-- Now playing's Lyrics button and the sheet it opens, for a signed-in listener. The words themselves are the station's -->
+    <string name="lyrics">Lyrics</string>
+    <!-- Under the words: which lyrics source they came from, by its plugin id -->
+    <string name="lyrics_from">From %1$s</string>
+
+    <!-- Now playing's output button, which opens the system's output switcher. Spoken only: the button is an icon -->
+    <string name="choose_output">Choose where the station plays</string>
+    <!-- Under the controls while the station is coming out of a Bluetooth device or a network speaker, by the name the system gives it -->
+    <string name="playing_on">Playing on %1$s</string>
+
+    <!-- The operator's transport. Drawn only for the account the station calls its operator -->
+    <string name="skip">Skip</string>
+    <!-- Now playing's operator controls, as spoken. Shuffle reorders what has not aired yet, as Up next's menu does. -->
+    <string name="shuffle">Shuffle what has not aired</string>
+    <string name="like">Like this record</string>
+    <string name="unlike">Stop liking this record</string>
+    <string name="start">Start</string>
+    <!-- The station's stop, named by what it stops: the round button on Now playing stops this phone -->
+    <string name="take_off_air">Take off air</string>
+    <string name="confirm_take_off_air">Press again to go off air</string>
+    <string name="driving_schedule">The schedule put this on. It runs until the block ends.</string>
+    <string name="driving_sustaining">Between blocks: nothing is scheduled, so the station is playing what it fills the gaps with.</string>
+    <string name="driving_operator">You put this on. It holds until the next scheduled block begins.</string>
+    <string name="hold_offered">The schedule takes this back at the next block.</string>
+    <string name="hold_until_released">Held until you release it. The schedule will not take this back.</string>
+    <string name="hold_until_about">Held until about %1$s.</string>
+    <string name="hold_heading">Hold</string>
+    <string name="keep_on_past_next_block">Keep it on past the next block</string>
+    <string name="keep_on_two_hours">Keep it on for two hours</string>
+    <string name="release">Release</string>
+    <string name="air_mode_heading">On air</string>
+    <string name="air_mode_audience">When someone listens</string>
+    <string name="air_mode_always">Always</string>
+    <string name="notice_no_longer_operator">The station no longer treats this account as its operator.</string>
+    <string name="notice_step_up_needed">The station wants your authenticator code again before that. Do it on the console.</string>
+    <string name="notice_already_finished">Nothing was skipped: that record had already finished.</string>
+    <string name="notice_nothing_to_resume">Nothing to resume: the station has not been put on air yet.</string>
+    <string name="notice_playlist_empty">That playlist has nothing the station can play.</string>
+    <string name="notice_host_gone">That persona is no longer on the station.</string>
+    <string name="notice_record_gone">The station no longer has that record.</string>
+    <string name="notice_record_refused">The station will not play that record now.</string>
+    <string name="notice_break_asked_news">The news is on its way. It goes out once it has been written.</string>
+    <string name="notice_break_asked_weather">The weather is on its way. It goes out once it has been written.</string>
+    <string name="notice_break_asked_talk">The host will have a word once it has been written.</string>
+    <string name="notice_break_asked">The station will say it once it has been written.</string>
+    <string name="notice_break_declined">The station declined to say anything just now.</string>
+    <string name="notice_break_declined_because">The station declined: %1$s.</string>
+    <string name="notice_could_not_reach">Could not reach the station to do that.</string>
+    <string name="notice_failed">The station refused that (%1$d).</string>
+</resources>

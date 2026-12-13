@@ -15,7 +15,7 @@ import org.junit.Test
 /**
  * What the screen says.
  *
- * Asserted as `Message` values rather than sentences: the sentences live in `strings.xml`, where
+ * Asserted as `Message` values rather than sentences: the sentences live in the string resources, where
  * they can be translated, and what this guards is that the right one is chosen. One choice in
  * particular has to land right: "off air" is the RESTING state of an audience-gated station, so it
  * must not be the fault message.

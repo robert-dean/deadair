@@ -7,7 +7,7 @@ import Foundation
 /// Every string goes through `String(localized:)`, so the catalog can translate it and give the
 /// counted ones their plural forms. The `switch` is exhaustive on purpose: a message added to
 /// `DeadairCore` without words here is a compile error rather than an English fallback, which is
-/// the rule `apps/android` keeps with `strings.xml`.
+/// the rule `apps/android` keeps with its string resources.
 extension Message {
     var words: String {
         switch self {

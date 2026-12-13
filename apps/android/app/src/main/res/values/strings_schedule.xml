@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    History, the schedule, and the spans of time both of them print.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- History -->
+    <string name="history">History</string>
+    <!-- On Up next, where the folded history would be: everything the station has played, not only this broadcast -->
+    <string name="history_link">Everything the station has played</string>
+    <string name="history_empty">Nothing has aired yet.</string>
+    <string name="earlier">Earlier</string>
+    <string name="history_yesterday_at">Yesterday %1$s</string>
+    <!-- Weekday, then the time: "Wed 14:00" -->
+    <string name="history_weekday_at">%1$s %2$s</string>
+
+    <!-- The schedule -->
+    <string name="schedule_on_air">On air</string>
+    <string name="schedule_due_now">Due now</string>
+    <string name="schedule_up_next">Up next</string>
+    <string name="schedule_after_that">After that</string>
+    <string name="schedule_between_blocks">Between blocks</string>
+    <string name="schedule_nothing_scheduled">Nothing scheduled</string>
+    <string name="schedule_untitled">Untitled</string>
+    <string name="schedule_left">%1$s left</string>
+    <string name="schedule_in">in %1$s</string>
+    <string name="schedule_sustaining_for">The station is on its sustaining source for the next %1$s.</string>
+    <string name="schedule_no_block_due">No block is due from here on, so the station stays on whatever it is set to sustain on.</string>
+    <string name="schedule_show_more">Show more</string>
+    <string name="schedule_show_less">Show less</string>
+    <string name="schedule_taken_over">The station is airing something else, which is what happens when it was put on by hand. It moves back to the schedule when the next block begins.</string>
+    <!-- "20:00–22:00", and with a weekday when it is not today: "Mon 09:00–11:00" -->
+    <string name="schedule_hours">%1$s–%2$s</string>
+    <string name="schedule_hours_on_day">%1$s %2$s–%3$s</string>
+    <!-- Hours, then who is on: "20:00–22:00 · Cass" -->
+    <string name="schedule_hours_and_host">%1$s · %2$s</string>
+    <string name="span_ending">ending</string>
+    <!-- Plurals even where English does not inflect, because the languages that do inflect "min" and "h" need the slot -->
+    <plurals name="span_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="span_hours">
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
+    </plurals>
+    <!-- Keyed on the hours; the minutes ride along as the second argument -->
+    <plurals name="span_hours_minutes">
+        <item quantity="one">%1$d h %2$d min</item>
+        <item quantity="other">%1$d h %2$d min</item>
+    </plurals>
+    <string name="span_a_day">a day</string>
+    <plurals name="span_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+</resources>

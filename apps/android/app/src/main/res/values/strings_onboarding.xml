@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    First run: finding the station, and a deadair:// link that proposes one.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- First run and the station address -->
+    <string name="find_your_station">Find your station</string>
+    <string name="run_this_station">I run this station: sign in</string>
+    <string name="setup_intro">The address your station\'s console loads from. The same one carries the stream.</string>
+    <string name="station_address">Station address</string>
+    <string name="station_address_example">https://radio.example.com</string>
+    <string name="check">Check</string>
+    <string name="listen_to">Listen to %1$s</string>
+    <!-- Shown when a deadair:// link proposes a station while another is kept. %1$s is the kept station. -->
+    <string name="setup_link_note">You are listening to %1$s. Check this address and listen to it to switch; nothing changes until you do.</string>
+    <string name="keep_current_station">Keep the station I have</string>
+    <string name="use_station">Use %1$s</string>
+    <string name="station_answered_as">Answered as %1$s</string>
+    <string name="station_not_encrypted">Not encrypted. Ordinary on a home network, where the station has no certificate.</string>
+    <string name="station_not_an_address">That is not an address</string>
+    <string name="station_not_a_station_code">That code is not a station\'s. The console shows the right one under Checkup.</string>
+    <string name="station_scanner_unavailable">The scanner is not ready yet. Try again in a moment, or type the address.</string>
+    <string name="scan_station_code">Scan your station\'s code</string>
+    <string name="station_unknown_shape">That is a deadair station, but it answers a shape this app does not know. It may need updating.</string>
+    <string name="station_older_api">That is a deadair station running an older API: it does not report `%1$s`. Update the station.</string>
+    <string name="station_not_a_station">Something answered, but not a station. Check the address.</string>
+    <string name="station_answered_status">Answered %1$d, which is not a station. Check the address.</string>
+    <string name="station_could_not_reach">Could not reach it. Check the address and that you are on the right network.</string>
+    <string name="station_untrusted">This phone does not trust the station\'s certificate. A certificate authority installed on this phone (Settings, Security, Encryption and credentials) is honoured.</string>
+</resources>

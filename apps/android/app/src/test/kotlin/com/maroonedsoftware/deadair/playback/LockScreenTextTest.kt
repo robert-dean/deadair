@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * What the lock screen, the notification and a head unit read.
  *
- * The words stand in for `strings.xml` here, so what is asserted is which line says what: the
+ * The words stand in for the string resources here, so what is asserted is which line says what: the
  * failure this exists for is a break arriving with an empty artist and the notification showing a
  * title over nothing.
  */

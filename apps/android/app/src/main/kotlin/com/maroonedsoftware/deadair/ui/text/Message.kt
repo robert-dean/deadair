@@ -19,7 +19,7 @@ import java.time.LocalDate
  * The pure state classes — what the now-playing line reads, what the address field says back,
  * what a block is called — are kept free of `android.*` so their copy can be decided by a function
  * a JVM test can call. That was right, and it also meant every word lived in Kotlin and none in
- * `strings.xml`, so the app could not be translated without breaking the tests that guard it.
+ * the string resources, so the app could not be translated without breaking the tests that guard it.
  *
  * This is the seam that keeps both. State returns a `Message`, which names WHAT is being said and
  * carries whatever it depends on; the tests assert on that value; and the resolver at the Compose

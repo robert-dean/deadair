@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The desk, the running order and Up next's operator actions.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- The desk: the operator's page for everything that can take the station off air -->
+    <string name="desk">The desk</string>
+    <string name="desk_detail">Take the station off air, hold it against the schedule, and see why it is or is not on.</string>
+    <string name="desk_on_air">On air</string>
+    <string name="desk_off_air">Off air</string>
+    <!-- Under On air: the broadcast's name and how many are listening. "Afternoon Drift, going out to 9" -->
+    <plurals name="desk_going_out">
+        <item quantity="one">%1$s, going out to %2$d</item>
+        <item quantity="other">%1$s, going out to %2$d</item>
+    </plurals>
+    <plurals name="desk_going_out_unnamed">
+        <item quantity="one">Going out to %1$d</item>
+        <item quantity="other">Going out to %1$d</item>
+    </plurals>
+    <string name="desk_going_out_to_nobody">%1$s, and nobody is listening</string>
+    <string name="desk_going_out_unnamed_to_nobody">Going out, and nobody is listening</string>
+    <!-- The record on air: "Pale Arcs · 2:33 left" -->
+    <string name="desk_time_left">%1$s · %2$s left</string>
+
+    <!-- The running order -->
+    <string name="order_empty">The running order is empty.</string>
+    <plurals name="played_earlier">
+        <item quantity="one">%1$d played earlier</item>
+        <item quantity="other">%1$d played earlier</item>
+    </plurals>
+    <plurals name="skipped_earlier">
+        <item quantity="one">%1$d skipped</item>
+        <item quantity="other">%1$d skipped</item>
+    </plurals>
+    <string name="earlier_in_this_broadcast">Earlier in this broadcast</string>
+    <!-- Between the clauses of a count: "3 played earlier, 1 skipped" -->
+    <string name="clause_separator">", "</string>
+    <string name="item_planned">Planned</string>
+    <!-- Deliberately not "playing": the player runs ahead of the listener, and a handed item may be two records from being heard -->
+    <string name="item_handed">Handed over</string>
+    <string name="item_airing">On air</string>
+    <string name="item_played">Played</string>
+    <string name="item_skipped">Skipped</string>
+    <string name="item_unavailable">Unavailable</string>
+    <string name="item_removed">Removed</string>
+    <string name="item_not_written_yet">Not written yet</string>
+    <string name="item_no_audio_yet">No audio yet</string>
+    <string name="item_will_skip">Will skip</string>
+
+    <!-- The broadcast at the top of the running order -->
+    <string name="host_label">Host</string>
+    <string name="no_host">Nobody</string>
+    <string name="change_host">Change the host</string>
+    <string name="asked_for">Asked for: %1$s</string>
+    <string name="host_picker_title">Who presents this show</string>
+    <string name="host_picker_note">Changing this re-writes the breaks already written for it, and one that is not ready when its slot comes round is skipped.</string>
+    <string name="stations_host">The station\'s host</string>
+    <!-- A persona and the fact that the station has them on air: "Cass (on air)" -->
+    <string name="host_on_air">%1$s (on air)</string>
+
+    <!-- The operator's running-order actions -->
+    <!-- The Up next overflow: the operator's verbs, each saying what it does -->
+    <string name="row_actions">Actions for %1$s</string>
+    <!-- Up next's edit mode: the line above the rows, and the way out of it. -->
+    <string name="reorder_hint">Hold and drag a record to move it</string>
+    <string name="done">Done</string>
+    <string name="play_next">Play next</string>
+    <string name="add_to_end">Add to the end</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="drop">Drop</string>
+    <string name="dropped">Dropped “%1$s”.</string>
+    <string name="put_it_back">Put it back</string>
+</resources>

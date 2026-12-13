@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Settings.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- Settings -->
+    <string name="section_station">Station</string>
+    <string name="section_format">Format</string>
+    <string name="section_account">Account</string>
+    <string name="format_automatic">Automatic</string>
+    <string name="format_automatic_detail">HLS where the station has it, so moving between wifi and mobile data does not cut out. MP3 otherwise</string>
+    <string name="format_mp3">Always available</string>
+    <string name="format_hls">Survives moving between wifi and mobile data</string>
+    <string name="format_aac">Smaller than MP3 at the same quality</string>
+    <string name="format_opus">Smallest of all, and the newest</string>
+    <string name="format_flac">Lossless. Uses the most data</string>
+    <string name="format_not_published">Not published by this station</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="section_listening">Listening</string>
+    <string name="play_on_open">Play when the app opens</string>
+    <string name="keep_awake">Keep the screen on</string>
+    <string name="keep_awake_detail">While this phone is playing the station and Now playing is up.</string>
+    <string name="keep_awake_never">Never</string>
+    <string name="keep_awake_while_charging">While charging</string>
+    <string name="keep_awake_always">Always</string>
+    <string name="play_on_open_detail">Starts the station as the app opens, unless it is already playing. The first seconds are quiet while the station comes on air.</string>
+    <string name="use_wallpaper_colors">Use wallpaper colors</string>
+    <string name="use_wallpaper_colors_detail">Off, and the app wears the station\'s own green on carbon</string>
+    <string name="privacy_policy">Privacy policy</string>
+</resources>

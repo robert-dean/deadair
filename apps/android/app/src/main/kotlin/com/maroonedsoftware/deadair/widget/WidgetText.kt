@@ -10,7 +10,7 @@ import com.maroonedsoftware.deadair.R
  * a Glance composition is not a Compose UI one — what it emits is `RemoteViews`. So the widget's
  * reading is resolved the other way the app already does it, with a `Context` and an exhaustive
  * `when`, which keeps the property that matters: a state without a string is a compile error rather
- * than an English fallback, and every sentence still lives in `strings.xml`.
+ * than an English fallback, and every sentence still lives in the string resources.
  *
  * [WidgetReading.Record] and [WidgetReading.Break] carry words the STATION sent, which are passed
  * through untranslated exactly as `Message.Text` is.

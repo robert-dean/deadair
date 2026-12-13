@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The library: a record's page, album and artist pages, airing and adding records, and asking
+    the station to play one.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- A record's page -->
+    <string name="record">Record</string>
+    <string name="open_record">Open this record</string>
+    <string name="record_not_found">No record with that id is in the catalog.</string>
+    <string name="airings">Airings</string>
+    <string name="never_aired">Never aired</string>
+    <plurals name="aired_times">
+        <item quantity="one">Aired once</item>
+        <item quantity="other">Aired %1$d times</item>
+    </plurals>
+    <string name="about_this_record">About this record</string>
+    <string name="enrichment_heading">What the providers say</string>
+    <string name="enrichment_failed">Could not load what the providers said.</string>
+    <string name="enrichment_empty_record">No provider has been asked about this record yet. The enrichment pass picks up what it has not seen, oldest first.</string>
+    <string name="loading">Loading…</string>
+    <string name="field_released">Providers say released</string>
+    <string name="field_label">Label</string>
+    <string name="field_bpm">BPM</string>
+    <string name="field_key">Key</string>
+    <string name="field_isrc">ISRC</string>
+    <string name="show_source">Show the source</string>
+    <string name="hide_source">Hide the source</string>
+    <string name="read_more">Read more</string>
+    <string name="show_less">Show less</string>
+    <!-- Provider, then what it said: "musicbrainz · 3 May 2026" -->
+    <string name="source_line">%1$s · %2$s</string>
+    <string name="source_nothing_found">nothing found</string>
+    <string name="source_could_not_ask">could not ask</string>
+    <string name="source_could_not_reask">%1$s, could not re-ask</string>
+    <string name="source_due_again">due again</string>
+
+    <!-- Album and artist pages -->
+    <string name="album">Album</string>
+    <string name="artist">Artist</string>
+    <string name="album_not_found">No album with that id is in the catalog.</string>
+    <string name="artist_not_found">No artist with that id is in the catalog.</string>
+    <string name="tracks">Tracks</string>
+    <string name="albums">Albums</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="albums_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <string name="album_no_tracks">No tracks from this album are in the catalog.</string>
+    <string name="artist_no_albums">Nothing by this artist has been ingested as an album. Their tracks may still be in the catalog, filed without a release.</string>
+    <plurals name="more_not_shown">
+        <item quantity="one">%1$d more not shown</item>
+        <item quantity="other">%1$d more not shown</item>
+    </plurals>
+    <string name="about_this_album">About this album</string>
+    <string name="about_this_artist">About this artist</string>
+    <string name="enrichment_empty_album">No provider has been asked about this album yet. The enrichment pass picks up what it has not seen, oldest first.</string>
+    <string name="enrichment_empty_artist">No provider has been asked about this artist yet. The enrichment pass picks up what it has not seen, oldest first.</string>
+
+    <!-- Airing a playlist or a chart -->
+    <string name="air_something">Playlists</string>
+
+    <!-- Adding one record from the library -->
+    <string name="add_a_record">Add a record</string>
+    <!-- The station's search matches titles only, so the label says so rather than promising artists. -->
+    <string name="search_by_title">Search by title</string>
+    <string name="search_prompt">Type two letters or more of a record\'s title.</string>
+    <string name="search_nothing_found">Nothing in the library matches that.</string>
+    <string name="record_not_here_yet">Not on this station yet, so it cannot be added</string>
+    <string name="add_this_record">Add “%1$s”</string>
+    <string name="record_added">Added “%1$s”.</string>
+    <plurals name="search_not_shown">
+        <item quantity="one">%1$d more match. Type more of the title to find it.</item>
+        <item quantity="other">%1$d more matches. Type more of the title to narrow them.</item>
+    </plurals>
+    <string name="air_something_intro">Putting one of these on air replaces the running order and goes out to every listener.</string>
+    <string name="air_nothing_offered">No plugin offers a playlist or a chart.</string>
+    <!-- A plugin that could not be asked: "spotify: token expired" -->
+    <string name="source_error">%1$s: %2$s</string>
+    <string name="charts">Charts</string>
+    <string name="playlist_unavailable">This playlist is unavailable.</string>
+    <string name="playlist_no_tracks">This playlist has no tracks the station can play.</string>
+    <string name="air_this_playlist">Air this playlist</string>
+    <string name="air_mix_in_similar">Mix in similar records</string>
+    <string name="air_mix_in_similar_desc">A record by an artist who sounds like one of its own, every few records. The playlist still plays in full. Needs a similarity plugin.</string>
+    <string name="chart_unavailable">This chart is unavailable.</string>
+    <string name="chart_empty">Nothing in this edition.</string>
+    <string name="chart_order_heading">Which way round?</string>
+    <string name="chart_order_countdown">Countdown, ending on number one</string>
+    <string name="chart_order_ranked">Number one first</string>
+    <string name="chart_order_unordered">No fixed order</string>
+    <string name="air_this_chart">Air this chart</string>
+    <string name="chart_caveat">Records the library has never held are fetched as they are needed, and air untrimmed until they have been measured.</string>
+    <string name="chart_peak">peak %1$d</string>
+    <plurals name="chart_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <string name="air_confirm_title">Air %1$s to everyone?</string>
+    <string name="air_confirm_detail">This replaces what every listener hears.</string>
+    <string name="air_it">Air it</string>
+
+    <!-- Asking the station to play a record -->
+    <string name="request_a_record">Request a record</string>
+    <string name="request_search_hint">Search by title or artist</string>
+    <string name="request_nothing_found">Nothing the station could play matches that.</string>
+    <string name="request_intro">The station plays a request soon after it is asked for, between two records, if its rules allow. One at a time.</string>
+    <string name="request_this_record">Request “%1$s”</string>
+    <string name="request_your_name">Your name</string>
+    <string name="request_your_name_hint">Leave it blank to be “a listener”</string>
+    <string name="request_dedicate_to">Dedicate it to</string>
+    <string name="request_message">A message</string>
+    <string name="request_message_hint">The presenter may put it in their own words</string>
+    <string name="request_send">Send request</string>
+    <!-- Under a search result the station does not hold yet: "From Spotify". The station fetches it first. -->
+    <string name="request_from_provider">From %1$s</string>
+    <string name="request_record_gone">The station cannot play that record any more.</string>
+    <string name="my_requests">Your requests</string>
+    <string name="my_requests_none">You have not asked for anything yet.</string>
+    <string name="request_waiting">“%1$s” is in. The station\'s operator will look at it.</string>
+    <string name="request_on_its_way">“%1$s” is on its way.</string>
+    <string name="request_taken">“%1$s” is in.</string>
+    <string name="request_refused">The station turned that one down.</string>
+    <string name="request_for">For %1$s</string>
+    <string name="request_play_anyway">Play it anyway</string>
+    <string name="request_play_anyway_label">Play “%1$s” anyway</string>
+    <string name="request_again_label">Ask for “%1$s” again</string>
+    <string name="request_cannot_insist">That one cannot be asked for again.</string>
+    <string name="request_state_waiting">Waiting for the operator</string>
+    <string name="request_state_pending">On its way</string>
+    <string name="request_state_queued">Coming up</string>
+    <string name="request_state_aired">Played</string>
+    <string name="request_state_declined">Turned down</string>
+    <string name="request_state_expired">Not played</string>
+
+    <!-- What it said -->
+    <string name="what_it_said">What it said</string>
+</resources>

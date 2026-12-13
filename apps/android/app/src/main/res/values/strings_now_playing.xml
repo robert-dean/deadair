@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Now playing, and the same reading wherever else the phone shows it: the Quick Settings tile,
+    Android Auto, the sleep timer and the progress bar.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- Now playing -->
+    <string name="now_warming_up">Warming up</string>
+
+    <!-- The Quick Settings tile's second line -->
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_choose_station">Choose a station first</string>
+
+    <!-- What Android Auto shows when no station has been chosen, and its button, which opens the app on the phone -->
+    <string name="auto_no_station">Open deadair on your phone and choose a station to listen to</string>
+    <string name="auto_open_app">Open deadair</string>
+    <string name="now_off_air">Off air</string>
+    <string name="now_cant_reach">Can\'t reach the station</string>
+    <string name="now_quiet_until_someone_tunes_in">Quiet until someone tunes in — press play to start it.</string>
+    <string name="now_coming_on_air">The station is coming on air</string>
+    <string name="now_showing_last_said">Showing the last thing it said</string>
+    <string name="nobody_listening">Nobody listening</string>
+    <plurals name="listening">
+        <item quantity="one">%1$d listening</item>
+        <item quantity="other">%1$d listening</item>
+    </plurals>
+    <!-- Who is listening, then how: "3 listening · MP3" -->
+    <string name="now_footer">%1$s · %2$s</string>
+    <!-- The title while the station talks between records, naming the host: "Cass is on the mic" -->
+    <string name="now_on_the_mic">%1$s is on the mic</string>
+    <!-- The same, when the station named nobody -->
+    <string name="now_on_the_mic_unnamed">The host is on the mic</string>
+    <!-- The line above the record: the show, then its host. "Late Static · with Cass" -->
+    <!-- The same line for a show with no name: "with Cass" -->
+    <string name="now_with_host">with %1$s</string>
+
+    <!-- The sleep timer: its button, its choices, and the line that counts down under the button -->
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_detail">Stops listening on this phone after a while.</string>
+    <string name="share_playback_log">Share playback log</string>
+    <string name="share_playback_log_detail">What happened to the audio on this phone over the last two days, for working out why it dropped. It stays here unless you send it.</string>
+    <string name="share_playback_log_empty">Nothing has been recorded yet. Play the station and it will be.</string>
+    <string name="share_playback_log_chooser">Send the playback log</string>
+    <plurals name="sleep_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="sleep_after_this_record">After this record</string>
+    <string name="sleep_off">Turn off the timer</string>
+    <!-- "Stops in 14 min" -->
+    <string name="sleep_stops_in">Stops in %1$s</string>
+    <string name="sleep_stops_after_record">Stops after this record</string>
+    <!-- How far through the record, spoken for the progress bar: "1:42 of 3:58" -->
+    <string name="playhead_position">%1$s of %2$s</string>
+    <string name="play">Play</string>
+    <string name="stop">Stop</string>
+    <string name="stop_listening">Stop listening</string>
+    <string name="buffering">Buffering</string>
+</resources>

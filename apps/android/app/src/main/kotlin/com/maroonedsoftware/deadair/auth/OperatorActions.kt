@@ -16,7 +16,7 @@ interface OperatorSession {
 
 /**
  * Something the operator should be told about an action, named rather than worded so the words
- * live in `strings.xml` with the rest of the app's copy.
+ * live in the string resources with the rest of the app's copy.
  */
 sealed interface Notice {
     /** The station answered 403: the cached role was wrong, and has been re-read. */

@@ -4,10 +4,10 @@ import com.maroonedsoftware.deadair.sdk.models.NowPlaying
 import com.maroonedsoftware.deadair.sdk.models.NowPlayingTrackKind
 
 /**
- * The app's own words the lock screen needs, resolved once from `strings.xml` by the service.
+ * The app's own words the lock screen needs, resolved once from the string resources by the service.
  *
  * Carried in rather than looked up here so that [lockScreenText] stays free of `android.*` and a
- * JVM test can say what the lock screen reads. The words themselves live in `strings.xml`, as every
+ * JVM test can say what the lock screen reads. The words themselves live in the string resources, as every
  * sentence in this app does.
  */
 data class LockScreenWords(val offAir: String, val onTheMic: (host: String?) -> String)

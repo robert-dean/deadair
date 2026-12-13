@@ -775,7 +775,18 @@ jobs:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  # Two commits, so the migration order check below can read main's tip: a pull
+                  # request is checked out as a merge commit whose first parent is the base.
+                  fetch-depth: 2
                   persist-credentials: false
+
+            # A migration this pull request adds must sort after every migration already on main, or
+            # the live station and a database walked from zero apply the same files in two orders.
+            # Pull requests only: on a push the order is already merged, and failing there would hold
+            # back the image over something only a new migration can fix.
+            - name: New migrations sort after main's newest
+              if: github.event_name == 'pull_request'
+              run: .github/scripts/migration.order.sh
 
             - name: Install pnpm
               uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The account: signing in, a forgotten password and the second factor.
+
+    Every word the app says lives in the strings*.xml files in this folder, one per feature. The
+    Kotlin that decides WHAT to say returns a `Message` and never a sentence; see `ui/text/Message.kt`.
+    A name must be unique across all of them: a duplicate fails the resource merge.
+-->
+<resources>
+    <!-- The account -->
+    <string name="account_optional">Optional. Listening needs no account. Signing in adds what the station has played and what is on next.</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="sign_in">Sign in</string>
+    <!-- The sign-in page's heading: "Sign in to Deadair FM" -->
+    <string name="sign_in_to">Sign in to %1$s</string>
+    <string name="sign_in_detail">Listening needs no account. Signing in adds what the station has played and what is on next, and the station\'s controls if you run it.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_question">Sign out?</string>
+    <string name="sign_out_detail">What the station has played and what is on next go back behind the sign-in. Listening is not affected.</string>
+    <string name="cancel">Cancel</string>
+    <string name="signed_in_operator">Signed in as the operator of this station</string>
+    <string name="signed_in_listener">Signed in to this station as a listener</string>
+    <string name="account_bad_credentials">That email and password did not work</string>
+    <string name="account_could_not_reach">Could not reach the station to sign in</string>
+    <string name="account_second_factor_unsupported">This account\'s second factor is one this app cannot use. Sign in on the console instead.</string>
+    <string name="account_no_refresh_token">The station issued no refresh token</string>
+
+    <!-- A forgotten password -->
+    <string name="forgot_password">Forgot your password?</string>
+    <string name="reset_sent_title">Check your inbox</string>
+    <string name="reset_sent_detail">If %1$s has an account on this station, a link to choose a new password is on its way. It opens the station in your browser. Then come back and sign in here with the new password.</string>
+    <string name="back_to_sign_in">Back to sign in</string>
+    <string name="reset_needs_email">Enter your email address first</string>
+    <string name="reset_not_an_address">That is not an email address. Check what you typed.</string>
+    <string name="reset_too_many">That address has been sent enough links for now. Try again in a few minutes.</string>
+    <string name="reset_no_mail">The station cannot send email, so it cannot send a link. Ask whoever runs it.</string>
+    <string name="reset_could_not_reach">Could not reach the station to send a link</string>
+
+    <!-- The second factor -->
+    <string name="second_factor_title">One more step</string>
+    <string name="second_factor_detail">Enter the code from your authenticator app.</string>
+    <string name="authenticator_code">Authenticator code</string>
+    <!-- "We sent a code to r•••@example.com." The station's label for the address, usually masked -->
+    <string name="second_factor_email_sent_to">We sent a code to %1$s.</string>
+    <string name="second_factor_email_sent">We sent a code to your email.</string>
+    <string name="second_factor_email_sending">Sending a code to your email.</string>
+    <string name="emailed_code">Emailed code</string>
+    <string name="send_again">Send it again</string>
+    <string name="use_email_instead">Email me a code instead</string>
+    <string name="account_emailed_code_refused">That code was not accepted. Check the latest email, or send it again.</string>
+    <string name="account_could_not_send_code">Could not send a code to your email. Try again.</string>
+    <string name="account_code_no_mail">The station cannot send email, so it cannot send a code. Ask whoever runs it.</string>
+    <string name="second_factor_passkey">Use the passkey you saved for this station.</string>
+    <string name="second_factor_passkey_waiting">Waiting for your passkey.</string>
+    <string name="use_passkey">Use your passkey</string>
+    <string name="use_passkey_instead">Use a passkey instead</string>
+    <string name="account_passkey_not_offered">This station\'s passkeys cannot be used from this app. Use another way to sign in, or the console.</string>
+    <string name="account_could_not_start_passkey">Could not reach the station to use your passkey. Try again.</string>
+    <string name="account_no_passkey_on_phone">There is no passkey for this station on this phone.</string>
+    <string name="account_passkey_failed">Your passkey could not be used. Try again.</string>
+    <string name="account_passkey_refused">The station did not accept that passkey. Try again, or start again.</string>
+    <string name="start_again">Start again</string>
+    <string name="account_code_refused">That code was not accepted. Wait for the next one and try again.</string>
+    <string name="account_sign_in_expired">That sign-in took too long and has expired. Start again.</string>
+    <string name="account_factor_refused">The station would not accept that authenticator for this sign-in. Start again.</string>
+</resources>

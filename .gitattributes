@@ -1,0 +1,36 @@
+# Generated output, marked so GitHub folds it out of a pull request's diff and its language count.
+#
+# This changes how the files are SHOWN, nothing else: git still diffs and merges them as text, and a
+# conflict in one is resolved by running its generator again, never by hand. The `generated` CI job
+# regenerates everything but `routeTree.gen.ts` (the web build writes that one) and fails on
+# anything that moved. The list is the one
+# `.claude/hooks/generated.guard.sh` refuses hand-edits to; change the two together. A later line
+# wins, so each exclusion follows the pattern it carves out of.
+
+# From the .ck contracts (pnpm build:contracts)
+apps/api/src/routes/*.router.ts                     linguist-generated
+apps/api/src/routes/assetlinks.router.ts            -linguist-generated
+apps/api/src/routes/oauth.protocol.router.ts        -linguist-generated
+apps/api/src/modules/*/types/*.ts                   linguist-generated
+apps/api/src/modules/plugins/types/plugin.record.ts -linguist-generated
+apps/api/src/mcp/*.mcp.ts                           linguist-generated
+apps/api/src/mcp/mcp.tools.ts                       linguist-generated
+packages/sdk/src/**                                 linguist-generated
+packages/sdk-kotlin/src/**                          linguist-generated
+packages/sdk-csharp/Clients/**                      linguist-generated
+packages/sdk-csharp/Models/**                       linguist-generated
+packages/sdk-csharp/Runtime/**                      linguist-generated
+packages/sdk-csharp/DeadairSdk.cs                   linguist-generated
+packages/sdk-swift/Sources/**                       linguist-generated
+apps/site/static/openapi.yaml                       linguist-generated
+apps/site/docs/api-reference/**                     linguist-generated
+apps/site/docs/api-reference/index.md               -linguist-generated
+
+# From the .perm files (pnpm build:permissions)
+apps/api/src/modules/permissions/generated/**       linguist-generated
+
+# From the migrations (pnpm build:data)
+apps/api/src/modules/data/db.ts                     linguist-generated
+
+# From the route files, by the TanStack Router plugin (the web build)
+apps/web/src/routeTree.gen.ts                       linguist-generated

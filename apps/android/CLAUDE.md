@@ -645,8 +645,10 @@ imports so plain JVM unit tests cover it. There are no instrumented tests and no
 line says (`NowPlayingUiState`, `StationEntryState`, `AccountState`, `WhatsOnUiState`, the two
 clocks) answer with a value from `ui/text/Message.kt` — `Message.OffAir`, `Message.Listeners(n,
 format)`, `Span.Hours(1, 30)`, `AiredLabel.Yesterday(clock)` — and the JVM tests assert on that
-value. The words live in `res/values/strings.xml` and nowhere else, and `Message.resolve()` at the
-Compose edge is where they are looked up, with the plurals and the twelve- or twenty-four-hour clock
+value. The words live in the `res/values/strings*.xml` files and nowhere else, one file per feature
+(`strings_now_playing.xml`, `strings_desk.xml` and so on; the frame, and a line more than one page
+shares, in `strings.xml`; a name must be unique across them all), and `Message.resolve()` at the Compose edge
+is where they are looked up, with the plurals and the twelve- or twenty-four-hour clock
 (`LocalUses24HourClock`, provided once at the root from the phone's setting). The resolver's `when`
 is exhaustive, so a message without a string is a compile error rather than an English fallback.
 `Message.Text` carries words the STATION sent — a title, a credit, a block's label — and is never

@@ -50,6 +50,14 @@ overrides:
     # The website's build. Docusaurus 3.10 asks for tinypool ^1 and the fix is only in 2, which keeps
     # the default-export `Tinypool` class, `run()` and `destroy()` its SSG workers call. Never in the image.
     '@docusaurus/core@3>tinypool': ^2.1.2
+    # The website's build. cheerio-select (search index), css-select 4 (html-webpack-plugin's error
+    # pages) and svgo 3 with its css-select 5 (under cssnano 6 and svgr) all ask for css-what ^6 and the fixes
+    # are only in 8.1, whose `parse`, `stringify`, `isTraversal` and enums are unchanged. 8 is ESM-only,
+    # which these CommonJS parents load through require() on Node 20.19+. Never in the image.
+    'cheerio-select>css-what': ^8.1.0
+    'css-select@4>css-what': ^8.1.0
+    'css-select@5>css-what': ^8.1.0
+    'svgo@3>css-what': ^8.1.0
     # The Stream Deck plugin. @elgato/utils 0.6.1 (still the one @elgato/streamdeck 3.0.3 pins) asks for
     # zod ^3.25 and the fix is only in 4.6.6, but every import it makes is `zod/v4-mini`, which zod 4
     # still exports. Never in the image.

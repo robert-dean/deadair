@@ -254,6 +254,17 @@ shards, and includes the Stream Deck plugin because its tests are in that suite)
 `streamdeck` (the plugin's own bundle, validation and pack), `image` and `variants`. `changes.yml` runs it first in
 both `pr.yml` and `release.yml`, and `build.yml` takes the flags as inputs that default to true.
 
+**A pull request's new migration has to sort after the newest one on main.** Migrations are named by
+the timestamp `migrate:create` took, and dbmate applies every file it has not recorded whatever its
+age, so a branch that sat for a week would run its migration after everything merged since on the
+live station and before it on a database walked from zero. The first step after checkout in the
+`generated` job, `.github/scripts/migration.order.sh`, compares what the pull request adds against the merge commit's
+first parent (main's tip when the run started) and fails on a file that sorts before main's newest,
+a renamed one included. It runs on pull requests only: on a push to main the order is already merged
+and failing there would hold back the image. A branch that is behind main can still pass and merge
+behind a newer migration, which re-running the check after main moves, or requiring branches to be
+up to date, would catch.
+
 **A pull request builds the `slim` image alone unless `variants` is on.** The three variants differ
 only in the speech server and the database the Dockerfile lays down around the station's own tree,
 so a change to the station's code builds in all of them or in none, and `slim` is the cheapest way

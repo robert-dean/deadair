@@ -100,8 +100,9 @@ fi
 flag node "^(apps/api/|apps/web/|apps/streamdeck/|apps/site/|plugins/|packages/|examples/|scripts/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$|vitest\.config\.ts$)|${build_yml}" "${listener_sdks}|\.md$"
 
 # Everything `pnpm codegen` reads or writes: the contracts, permissions and migrations under
-# `apps/api`, the four SDKs, the website's API reference and spec, and the tool versions.
-flag generated "^(apps/api/|packages/(sdk|sdk-kotlin|sdk-csharp|sdk-swift)/|apps/site/docs/api-reference/|apps/site/static/|package\.json$|pnpm-lock\.yaml$)|${build_yml}"
+# `apps/api`, the four SDKs, the website's API reference and spec, and the tool versions. Also the
+# migration order check that job runs first, so a change to the check runs it.
+flag generated "^(apps/api/|packages/(sdk|sdk-kotlin|sdk-csharp|sdk-swift)/|apps/site/docs/api-reference/|apps/site/static/|\.github/scripts/migration\.order\.sh$|package\.json$|pnpm-lock\.yaml$)|${build_yml}"
 
 flag sidecar "^analysis/|${build_yml}" '\.md$'
 flag android "^(apps/android/|packages/sdk-kotlin/)|${build_yml}"

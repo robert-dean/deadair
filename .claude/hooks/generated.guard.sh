@@ -13,6 +13,9 @@
 # file of the same base name exists, because assetlinks.router.ts, oauth.protocol.router.ts and
 # plugins/types/plugin.record.ts are hand-written.
 #
+# /.gitattributes marks the same list `linguist-generated`, with the same hand-written exceptions
+# carved out, so GitHub folds it out of review diffs. A class added or removed here changes there too.
+#
 # What it cannot see:
 #   * a write made through Bash (sed -i, a heredoc, a generator run by hand). The `generated` job in
 #     .github/workflows/build.yml is the check that runs for every author;

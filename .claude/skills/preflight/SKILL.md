@@ -22,7 +22,7 @@ From `git diff --name-only <base>`:
 | --- | --- | --- |
 | `apps/api/data/contracts/**/*.ck` | `pnpm build:contracts` | `pnpm --filter @deadair/sdk build`. If nothing was written after a revert: `rm -rf apps/api/.contractkit/cache` and run it again |
 | `apps/api/data/permissions/*.perm` | `pnpm build:permissions` | |
-| `apps/api/data/migrations/*.sql` | `pnpm build:data` against a database migrated from this branch (a scratch one in a worktree) | check a new enum column's key in `.kysely-codegenrc.json` keeps its `Generated<>` wrapper |
+| `apps/api/data/migrations/*.sql` | `pnpm build:data` against a database migrated from this branch (a scratch one in a worktree) | check a new enum column's key in `.kysely-codegenrc.json` keeps its `Generated<>` wrapper. After `git fetch origin main`, `BASE=origin/main .github/scripts/migration.order.sh` must pass: a new migration has to sort after main's newest, or `migrate:create` it again for a fresh timestamp |
 | a new file in `apps/web/src/routes/` | `pnpm --filter @deadair/web build` | commit `routeTree.gen.ts` |
 
 After them, `git status` must show the generated output beside its source. The `generated` CI job regenerates all of it from a database walked from zero and fails on anything that moved.

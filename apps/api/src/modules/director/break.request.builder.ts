@@ -1043,7 +1043,7 @@ export class BreakRequestBuilder {
         return { sittingInFor: { name, ...(show === undefined ? {} : { show }) } };
     }
 
-    private async notebook(personaKey: string | undefined): Promise<{ notebook?: PersonaNotesForPrompt }> {
+    private async notebook(personaKey: string | undefined): Promise<{ notebook?: PersonaNotesForPrompt; notebookIds?: readonly string[] }> {
         if (personaKey === undefined) return {};
 
         try {
@@ -1051,7 +1051,7 @@ export class BreakRequestBuilder {
             if (ids.length === 0) return {};
 
             await this.notes.markUsed(ids);
-            return { notebook: notes };
+            return { notebook: notes, notebookIds: ids };
         } catch (error) {
             this.logger.warn(`director: could not read what this character has accumulated (${errorText(error)})`);
             return {};

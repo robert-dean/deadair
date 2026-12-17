@@ -83,6 +83,23 @@ describe('writeWithModel', () => {
         expect(outcome.detail?.model).toBe('test:model');
     });
 
+    it('says the prompt carried the notebook only when the shape let it and there was one', async () => {
+        // The record a rating is later counted against: a note the shape withheld was never shown.
+        const notebook = { trait: ['has taken to calling the listener a shipmate'], said: [] };
+        const { host } = build();
+
+        const shown = await writeWithModel(host, ask({ settings: { station: 'Deadair', notebook } }));
+        const withheld = await writeWithModel(
+            host,
+            ask({ settings: { station: 'Deadair', notebook }, shape: { ...TALK_BREAK_SHAPE, showsNotebook: false } }),
+        );
+        const empty = await writeWithModel(host, ask({ settings: { station: 'Deadair', notebook: { trait: [], said: [] } } }));
+
+        expect(shown.detail?.notebook).toBe(true);
+        expect(withheld.detail).not.toHaveProperty('notebook');
+        expect(empty.detail).not.toHaveProperty('notebook');
+    });
+
     it('builds the guard from the same prompt it sends, with the writer’s own half on top', async () => {
         const { host } = build();
         const seen: LlmMessage[][] = [];

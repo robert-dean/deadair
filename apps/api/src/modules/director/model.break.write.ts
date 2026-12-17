@@ -7,6 +7,7 @@ import { settingIsOn } from '#modules/shared/setting.flags.js';
 import { modelList } from '#modules/llm/model.list.js';
 import { homeGuard, languageGuard, speakerGuard, stationGuard } from './prompt.settings.js';
 import { breakPrompt, maxWordsFor, type BreakPromptShape, type PromptSettings } from './break.prompt.js';
+import { notesAreEmpty } from '#modules/personas/persona.note.js';
 import { liftDelivery, readAnswer, writeDecline, writeTrim, type AnswerGuard } from './break.answer.guard.js';
 import { patienceFor, type BreakWriteRequest, type WriteDetail } from './break.writer.js';
 import { breakGeneration, BUDGET_MS, MODEL_WRITER_DEFAULT, MODEL_WRITER_KEYS } from './model.talk.break.writer.js';
@@ -170,6 +171,11 @@ export async function writeWithModel(host: ModelWriteHost, ask: ModelWriteAsk): 
         // this empty, so every row read "the plugin default" and the record could not answer which
         // model wrote anything. See `LlmConversation.model`.
         model: result.model,
+        // Whether the prompt just sent carried this character's notebook, which is what lets a
+        // rating of this attempt count for or against the notes in it. Decided here, beside the
+        // prompt, because the shape is what vetoes it and a writer the shape vetoed must not have a
+        // dislike held against notes it never showed. See `PersonaNoteDecayService`.
+        ...(shape.showsNotebook === false || notesAreEmpty(settings.notebook) ? {} : { notebook: true as const }),
         ...(result.usage === undefined ? {} : { usage: result.usage as Record<string, number> }),
         ...(captureWrites(config) ? { prompt: messages, raw: result.text } : {}),
     };

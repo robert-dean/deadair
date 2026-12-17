@@ -85,6 +85,8 @@ export const SUBSTRATE_FRESHNESS: { [TField in keyof Required<BreakWriteRequest>
     // The same: who is presenting is a fact about the broadcast.
     coPresenters: 'timeless',
     notebook: 'timeless',
+    // Never spoken: which notes the notebook above holds, by id, for the attempt's history row.
+    notebookIds: 'not-spoken',
     story: 'timeless',
     preoccupation: 'timeless',
     // The operator's talk direction, read against `airs_at` rather than now, so a direction that ends

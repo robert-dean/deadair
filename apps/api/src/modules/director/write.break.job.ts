@@ -241,7 +241,7 @@ export class WriteBreakJob extends PlainJob<WriteBreakPayload> {
 
         // Before the row is touched, and before any early return below, so an attempt is recorded
         // whichever way this goes. What the station TRIED is as much of the record as what it said.
-        await this.remember(segmentId, segment.kind, neighbours, result, persona?.key, handedFact);
+        await this.remember(segmentId, segment.kind, neighbours, result, persona?.key, handedFact, built.notebookIds);
 
         if (!isWritten(result)) {
             // Not an error and not logged as one: a break nothing had anything to say for is a break
@@ -691,6 +691,7 @@ export class WriteBreakJob extends PlainJob<WriteBreakPayload> {
         result: BreakWriteResult,
         personaKey?: string,
         handedFact?: string,
+        notebookIds?: readonly string[],
     ): Promise<void> {
         if (result.attempts.length === 0) return;
 
@@ -723,6 +724,9 @@ export class WriteBreakJob extends PlainJob<WriteBreakPayload> {
                     ...(attempt.detail?.model === undefined ? {} : { model: attempt.detail.model }),
                     ...(attempt.detail?.source === undefined ? {} : { source: attempt.detail.source }),
                     ...(attempt.detail?.usage === undefined ? {} : { usage: attempt.detail.usage }),
+                    // Which notes this attempt showed the model, so a rating of it counts against
+                    // those and no others. Only where the writer says its prompt carried them.
+                    ...(attempt.detail?.notebook === true && notebookIds !== undefined ? { notebookNoteIds: notebookIds } : {}),
                     ...(attempt.detail?.prompt === undefined ? {} : { prompt: attempt.detail.prompt }),
                     ...(attempt.detail?.raw === undefined ? {} : { raw: attempt.detail.raw }),
                 })),

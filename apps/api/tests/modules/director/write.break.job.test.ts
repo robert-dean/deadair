@@ -1759,6 +1759,36 @@ describe('WriteBreakJob', () => {
             expect(written[1]).toMatchObject({ writer: 'deterministic', outcome: 'written', script: 'That was Solid Air.' });
         });
 
+        it('marks the notes a break carried on the attempt that showed them, and on no other', async () => {
+            // The decay pass counts a rating against exactly these, so the floor's attempt beside a
+            // model's must not carry them: a dislike of a template break says nothing about a note.
+            const persona = { id: 'p-1', key: 'pirate', label: 'Pirate captain', style: 'a pirate captain', defaultHost: true } as Persona;
+            const notebook = { trait: ['has taken to calling the listener a shipmate'], said: [] };
+            const shown = {
+                written: { script: 'Ahoy, shipmates.', label: 'Link' },
+                writer: 'a-model',
+                attempts: [
+                    { writer: 'a-model', outcome: 'declined', reason: 'rambled', durationMs: 30, detail: { model: 'm', notebook: true } },
+                    {
+                        writer: 'a-model',
+                        outcome: 'written',
+                        written: { script: 'Ahoy, shipmates.', label: 'Link' },
+                        durationMs: 40,
+                        detail: { model: 'm' },
+                    },
+                    { writer: 'deterministic', outcome: 'declined', durationMs: 1 },
+                ],
+            };
+            const { job, history } = harness({ lineup: await lineupWithBreak(), persona, notebook, written: shown });
+
+            await job.run({ segmentId: 'seg-1' });
+
+            const written = history.recordAll.mock.calls[0]![0];
+            expect(written[0]).toMatchObject({ notebookNoteIds: ['n1'] });
+            expect(written[1]).not.toHaveProperty('notebookNoteIds');
+            expect(written[2]).not.toHaveProperty('notebookNoteIds');
+        });
+
         it('tells the feed a break degraded, and says nothing when one did not', async () => {
             // The two facts the registry answers with every attempt for: that a writer was asked and
             // declined, and that the floor covered. `segments.writer` records who won and cannot say

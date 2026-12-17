@@ -199,6 +199,16 @@ export interface BreakStory {
      * Nothing is dropped for being uncategorised.
      */
     categories?: readonly string[];
+    /**
+     * The story the station has already read that this one MOVES ON, when it is an update rather
+     * than news in its own right: "Death toll from Texas floods climbs to 104" after "At least 24
+     * dead in Texas floods". Set by `BulletinSource` on `updateOn`'s rule, and absent for everything
+     * else.
+     *
+     * A writer says it is an update, so a listener hears the story has moved rather than the station
+     * repeating itself. `readAt` is ISO-8601, when the earlier headline was chosen for a bulletin.
+     */
+    follows?: { headline: string; readAt: string };
 }
 
 /**

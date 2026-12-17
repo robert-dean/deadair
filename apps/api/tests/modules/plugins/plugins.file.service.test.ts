@@ -20,9 +20,9 @@ const manifest = {
     ],
 };
 
-function harness(stored: Partial<PluginConfigRecord> | undefined, refuse?: string) {
+function harness(stored: Partial<PluginConfigRecord> | undefined, refuse?: { status: 403 | 422; details: Record<string, string> }) {
     const importPluginConfig = vi.fn(async () => {
-        if (refuse !== undefined) throw httpError(422).withDetails({ message: refuse });
+        if (refuse !== undefined) throw httpError(refuse.status).withDetails(refuse.details);
     });
     const rows = stored === undefined ? [] : [{ pluginId: 'weather', enabled: false, config: {}, secrets: {}, ...stored } as PluginConfigRecord];
     const service = new PluginsFileService(
@@ -74,14 +74,45 @@ describe('PluginsFileService', () => {
     });
 
     it('reports a plugin that is not installed, and one whose own schema refuses the form, without refusing the file', async () => {
-        const { service } = harness(undefined, 'configuration is invalid: apiKey: Required');
+        // The plugin's own message is not repeated: it was checked against the held secrets, and a
+        // refinement that echoes its input would carry one into the report.
+        const { service } = harness(undefined, {
+            status: 422,
+            details: { apiKey: 'sk-held-1234 is wrong', message: 'configuration is invalid: sk-held-1234' },
+        });
         const reading = await service.importFile(
             file([
                 { id: 'gone', enabled: false, config: {}, secrets: [] },
                 { id: 'weather', enabled: false, config: { units: 'metric' }, secrets: [] },
             ]),
         );
-        expect(reading.dropped).toEqual(['gone: not installed on this station', 'Weather: configuration is invalid: apiKey: Required']);
+        expect(reading.dropped).toEqual(['gone: not installed on this station', 'Weather: its own check refused API key']);
+        expect(JSON.stringify(reading)).not.toContain('sk-held');
         expect(reading.adding).toEqual([]);
+    });
+
+    it('lets a denial through rather than reporting the plugin as skipped', async () => {
+        const { service } = harness(undefined, { status: 403, details: { message: 'not allowed' } });
+        await expect(service.importFile(file([{ id: 'weather', enabled: false, config: { units: 'metric' }, secrets: [] }]))).rejects.toMatchObject({
+            statusCode: 403,
+        });
+    });
+
+    it('exports only what the manifest declares plain today, whatever the row still holds', async () => {
+        // `apiKey` was a plain field before an upgrade made it a secret, and `legacy` is declared by nothing.
+        const { service } = harness({
+            config: { units: 'metric', apiKey: 'sk-old-plaintext', legacy: 'x' },
+            secrets: { 'oauth.tokens': 'ciphertext' },
+        });
+        const exported = await service.exportFile();
+        expect(exported.plugins[0]?.config).toEqual({ units: 'metric' });
+        expect(exported.plugins[0]?.secrets).toEqual(['oauth.tokens']);
+        expect(JSON.stringify(exported)).not.toContain('sk-old');
+    });
+
+    it('names an account connection by what it is, and asks for it again', async () => {
+        const { service } = harness({ config: { units: 'metric' }, secrets: {} });
+        const reading = await service.importFile(file([{ id: 'weather', enabled: false, config: { units: 'metric' }, secrets: ['oauth.tokens'] }]));
+        expect(reading.credentials).toEqual(['Weather: its account connection']);
     });
 });

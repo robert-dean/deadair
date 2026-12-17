@@ -30,8 +30,10 @@ const isPlainField = (field: ConfigField): boolean => field.type !== 'secret' &&
 /**
  * How the station's plugins are set up, as a file, and that file back in.
  *
- * The plain half of each plugin's settings travels as it was saved, which for a list holding
- * credentials is its rows with every credential already taken out. No credential travels, and that
+ * The plain half of each plugin's settings travels, read through the plugin's manifest as it stands:
+ * only the fields it declares as plain, and in a list only the columns it does not mark secret. A row
+ * can hold more than that (a field a plugin upgrade has since made a secret keeps its old plaintext
+ * until the plugin's form is next saved), and none of it leaves. No credential travels, and that
  * includes the tokens an account connection keeps: the file names which were set, and the import
  * answers with those this station does not hold, the design's redacted default.
  *
@@ -61,7 +63,7 @@ export class PluginsFileService {
             plugins: rows.map(row => ({
                 id: row.pluginId,
                 enabled: row.enabled,
-                config: { ...row.config },
+                config: plainHalf(this.registry.get(row.pluginId)?.manifest?.configFields ?? [], row.config),
                 secrets: Object.keys(row.secrets).filter(key => row.secrets[key] !== ''),
             })),
         };
@@ -108,8 +110,11 @@ export class PluginsFileService {
                 try {
                     await this.plugins.importPluginConfig(entry.id, submitted);
                 } catch (error) {
-                    if (!IsHttpError(error)) throw error;
-                    reading.dropped.push(`${name}: ${messageOf(error) ?? 'this station would not save its settings'}`);
+                    // Only a refusal of THIS plugin's form is a line in the report. A denial (the actor
+                    // may not configure it) or a fault (its stored secrets would not decrypt) is the
+                    // import's failure and says so, rather than reading as a backup partly applied.
+                    if (!IsHttpError(error) || !REPORTED_REFUSALS.has(error.statusCode)) throw error;
+                    reading.dropped.push(refusalOf(name, fields, error));
                     continue;
                 }
                 (existing === undefined ? reading.adding : reading.changing).push(name);
@@ -143,7 +148,43 @@ function labelOf(fields: readonly ConfigField[], key: string): string {
     return `${field.label}: ${secretColumnsOf(field).find(column => column.key === columnKey)?.label ?? columnKey}`;
 }
 
-function messageOf(error: unknown): string | undefined {
-    const message = (error as { details?: { message?: unknown } }).details?.message;
-    return typeof message === 'string' ? message : undefined;
+/** The statuses that mean this one plugin's form was refused, and nothing worse. */
+const REPORTED_REFUSALS: ReadonlySet<number> = new Set([404, 409, 422]);
+
+/**
+ * Why a plugin's form was refused, naming the fields and never repeating the refusal's own words.
+ *
+ * Those words are the plugin's: its schema's messages, checked against the form merged with the
+ * secrets this station holds, so a refinement that echoes its input would put a held credential into a
+ * report the operator downloads and shares. The field names are the manifest's, and safe.
+ */
+function refusalOf(name: string, fields: readonly ConfigField[], error: { statusCode: number; details?: unknown }): string {
+    if (error.statusCode !== 422) return `${name}: this station would not save its settings`;
+    const details = typeof error.details === 'object' && error.details !== null ? (error.details as Record<string, unknown>) : {};
+    const named = fields.filter(field => Object.hasOwn(details, field.key)).map(field => field.label);
+    return named.length === 0 ? `${name}: its own check refused these settings` : `${name}: its own check refused ${named.join(', ')}`;
+}
+
+/**
+ * A plugin's stored plain settings, cut to what its manifest declares plain today.
+ *
+ * A list keeps its rows, each without the columns the manifest marks secret. A plugin whose manifest
+ * cannot be read declares nothing, so nothing of it travels but its name and its switch.
+ */
+function plainHalf(fields: readonly ConfigField[], stored: Readonly<Record<string, unknown>>): Record<string, unknown> {
+    const plain: Record<string, unknown> = {};
+    for (const field of fields.filter(isPlainField)) {
+        if (!Object.hasOwn(stored, field.key)) continue;
+        const value = stored[field.key];
+        const secret = secretColumnsOf(field).map(column => column.key);
+        plain[field.key] =
+            secret.length > 0 && Array.isArray(value)
+                ? value.map(row =>
+                      typeof row === 'object' && row !== null
+                          ? Object.fromEntries(Object.entries(row as Record<string, unknown>).filter(([key]) => !secret.includes(key)))
+                          : row,
+                  )
+                : value;
+    }
+    return plain;
 }

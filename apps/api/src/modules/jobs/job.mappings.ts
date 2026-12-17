@@ -534,6 +534,10 @@ export const JobMappings: Record<JobNames, JobMapping> = {
     // Forty minutes of headroom because a full roster against one self-hosted model slot is minutes
     // rather than seconds — see `RUN_BUDGET_MS`, which is ten of them.
     //
+    // The same run rests the notes the operator's ratings say are not landing
+    // (`PersonaNoteDecayService`, `personas.noteDecay`), first and whether or not the distil pass is
+    // on, for the same ordering reason: the ratings it reads are swept with their attempts at 04:23.
+    //
     // Nightly rather than hourly because what it is looking for is a HABIT: a character develops
     // over days, and a pass every hour would read four breaks at a time and see nothing in them.
     // `MIN_SCRIPTS` is the same argument stated as a floor.

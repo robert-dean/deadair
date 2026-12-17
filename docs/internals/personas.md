@@ -281,7 +281,7 @@ since the facts arrived.
 out: a model reporting the news and handed a list of the character's own past sayings will read one out, and
 it is worse than a discography note because nothing about it is even trying to be true today.
 
-**The read and the rest are two calls** (`forPrompt` then `markUsed`), so a rehearsal hears the character as
+**The read and the stamp are two calls** (`forPrompt` then `markUsed`), so a rehearsal hears the character as
 it stands without spending the next real break's lines; the notebook's stamp is still at SELECTION, inheriting
 `chooseFacts`' documented inaccuracy. A STORY's is not, any more — see "The stories" below.
 
@@ -320,7 +320,9 @@ the pool and not the note.
 **The rule, whole: a MODEL-written note in use rests when it was carried into at least two breaks the
 operator thumbed down, and into more disliked breaks than liked ones** (`PersonaNotesRepository.restDisliked`,
 run by `PersonaNoteDecayService` at the start of the 03:41 job, before the distil pass and before the 04:23
-sweep takes the ratings with their attempts). Which notes a break carried is
+sweep takes the ratings with their attempts). It needs no model and does not depend on `llm.personaNotes`:
+`PersonaDistilJob` runs it first whatever that switch says, and it reads only ratings. "Rested" here is the
+decay state, `persona_notes.rested_at`, and not the rotation's stamp on `last_used_at`. Which notes a break carried is
 `script_history.notebook_note_ids`, written only on an attempt whose writer says its prompt showed the
 notebook (`WriteDetail.notebook`, set beside the prompt in `writeWithModel`), so a template break or a
 bulletin, whose shape withholds the notebook, is never held against a note it did not use. Productions are
@@ -330,7 +332,8 @@ moves that and clears `rested_at`, so waking a note wipes its slate rather than 
 night. A rollback un-rests anything rested after the moment it goes back to.
 
 **Three things it is not.** Not a delete: a rested note stays `active` to the console, the unique index and
-a rollback, and the console draws it under Resting with "Use again". Not the operator's verdict, which is
+a rollback, and the web console draws it under Resting with "Use again". The desktop app does not yet: it
+lists a rested note as in use. Not the operator's verdict, which is
 `rejected`, and so never applied to a note the operator wrote. And **not an "already said, do not repeat"
 list**: nothing is added to any prompt, a rested note is simply not read into one, because telling a model
 what it may not say makes the thing more available to it. A station that has never rated anything rests

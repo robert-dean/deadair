@@ -1379,6 +1379,10 @@ roster's Rehearse opens the page on its rehearsal, already asked for: a rehearsa
 row, so it belongs beside the sheet it speaks, and the page says to save first to hear an edit.
 Proposals are listed above what is in use and offer Reject, never Delete: a deleted proposal is
 written again by the next pass over the same scripts.
+**A note the station rested (`restedAt` set, `personas.noteDecay`) is still listed as in use here**,
+because `PersonaNotesViewModel` sorts by `State` alone and a rested note keeps `active`. The web console
+draws it apart under Resting with "Use again" (setting it `active` wakes it); this page does not yet, and
+the `personas.noteDecay` switch is drawn only in the web console.
 
 **A rollback is chosen from the timeline and previewed before it can be pressed.** Pointing at a row
 sends that row's own moment back, so nothing is retyped or rounded, and the dialog opens only with

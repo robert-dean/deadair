@@ -159,6 +159,8 @@ With "Let a model read each character back to itself" on under Settings, Words (
 
 Only a model reads the notebook, and never in a bulletin: a model reading the news and handed its own past sayings will read one out.
 
+A notebook can also let go. With **Let characters stop using notes that are not landing** on, under **Settings for presenters** on the Presenting now strip at the top of Voice, Characters (off by default), a note the station wrote stops being used once you have disliked at least two breaks it was in, and more than you liked. It is not deleted: it moves under **Resting** in the notebook, and **Use again**, or editing it, puts it back with a clean slate. Notes you wrote yourself are never rested, and nothing is rested until you rate breaks.
+
 ## The stories
 
 A character can have a past: stories it tells on air, each able to gain details over time. A story is fiction, so it is never offered as a fact about a record. At most one reaches any break, least recently told first, and "How often they bring up their own past" governs how often in ordinary talk breaks. A story band on the format clock asks for one outright; a character with none passes that slot over.

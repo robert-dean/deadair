@@ -306,6 +306,37 @@ cascade with `script_history`, so a dislike protects for `render.scriptHistoryDa
 `script_history` and why optimising against `characterFault` would be steering at the failure `overusedWords`
 already documents.
 
+### Soft decay: a note can stop being read
+
+**The notebook only grew, and nothing decided what a character stops being.** The operator's reject and delete
+are the hard purge, the rotation decides which notes a break is SHOWN, and neither answers the loop that
+makes it matter: the pass reads what a character said, what it said was written under the notes it already
+had, so a trait that lands early is over-represented in the evidence for keeping it. `personas.noteDecay`
+(off, under "Settings for presenters" on the Presenting now strip) is the answer, and it is an eviction on
+what did not land rather than a half-life. A half-life on `last_used_at` decays nothing here, because
+`forPrompt` hands out the least recently used first and every note comes round, so age since use measures
+the pool and not the note.
+
+**The rule, whole: a MODEL-written note in use rests when it was carried into at least two breaks the
+operator thumbed down, and into more disliked breaks than liked ones** (`PersonaNotesRepository.restDisliked`,
+run by `PersonaNoteDecayService` at the start of the 03:41 job, before the distil pass and before the 04:23
+sweep takes the ratings with their attempts). Which notes a break carried is
+`script_history.notebook_note_ids`, written only on an attempt whose writer says its prompt showed the
+notebook (`WriteDetail.notebook`, set beside the prompt in `writeWithModel`), so a template break or a
+bulletin, whose shape withholds the notebook, is never held against a note it did not use. Productions are
+not counted: one is rated as its joined row, which cannot say whose turn a dislike was about. Only attempts
+written after the note's `updated_at` count, and an operator setting a note's state or editing its words
+moves that and clears `rested_at`, so waking a note wipes its slate rather than resting it again the next
+night. A rollback un-rests anything rested after the moment it goes back to.
+
+**Three things it is not.** Not a delete: a rested note stays `active` to the console, the unique index and
+a rollback, and the console draws it under Resting with "Use again". Not the operator's verdict, which is
+`rejected`, and so never applied to a note the operator wrote. And **not an "already said, do not repeat"
+list**: nothing is added to any prompt, a rested note is simply not read into one, because telling a model
+what it may not say makes the thing more available to it. A station that has never rated anything rests
+nothing whatever the switch says, which is the property #25 asked of any decay rule: a character does not
+quietly forget on a fresh install.
+
 ## The stories
 
 **A character also has a PAST, and it is the one thing here nothing can check.** `deadair.persona_stories`

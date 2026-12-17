@@ -344,6 +344,19 @@ data class PluginOAuthCallbackQuery(
     val token: String? = null,
 )
 
+/** One plugin's settings, with its credentials named and never carried */
+@Serializable
+data class PluginsFilePlugin(
+    /** Which plugin, as it is installed */
+    val id: String,
+    /** Whether it was on where the file came from. An import never turns one on */
+    val enabled: Boolean,
+    /** Its settings form without the credentials, as it was saved */
+    val config: Map<String, JsonElement>,
+    /** The keys of the credentials that were set, never their values */
+    val secrets: List<String>,
+)
+
 /** One plugin's standing for one capability, as the Providers section draws it */
 @Serializable
 data class ProviderCandidate(
@@ -443,6 +456,19 @@ data class PluginGrant(
 data class PluginGrantInput(
     val capability: String,
     val decision: GrantDecision,
+)
+
+/**
+ * How the station's plugins are set up, as a file to keep or to take to another station. Never a
+ * credential: the file names the ones that were set, so an import can say which to enter again
+ */
+@Serializable
+data class PluginsFile(
+    /** Says the file is a plugins file */
+    val format: String = "deadair.plugins",
+    /** The version of the document's shape. This station reads version 1 */
+    val version: Long,
+    val plugins: List<PluginsFilePlugin>,
 )
 
 /** One capability, who can answer it, and what the operator has said about the order */

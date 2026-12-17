@@ -248,3 +248,19 @@ contract mode(strip) PluginOAuthCallbackQuery: {
     # undeclared parameter is a 400 before any plugin code runs
     token?: string(max=2048)
 }
+
+# How the station's plugins are set up, as a file to keep or to take to another station. Never a
+# credential: the file names the ones that were set, so an import can say which to enter again
+contract PluginsFile: {
+    format: literal("deadair.plugins") # Says the file is a plugins file
+    version: int(min=1) # The version of the document's shape. This station reads version 1
+    plugins: array(PluginsFilePlugin, max=500)
+}
+
+# One plugin's settings, with its credentials named and never carried
+contract PluginsFilePlugin: {
+    id: string(min=1, max=200) # Which plugin, as it is installed
+    enabled: boolean # Whether it was on where the file came from. An import never turns one on
+    config: record(string, unknown) # Its settings form without the credentials, as it was saved
+    secrets: array(string(min=1, max=300), max=500) # The keys of the credentials that were set, never their values
+}

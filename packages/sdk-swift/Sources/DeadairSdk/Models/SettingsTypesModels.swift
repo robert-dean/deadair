@@ -237,6 +237,53 @@ public struct InvitationPreview: Codable, Equatable, Sendable {
     }
 }
 
+/// The station's settings as a file, to keep or to take to another station. Holds what an operator set
+/// and nothing the station worked out. A credential never travels in one: the file names which were
+/// set where it came from, so an import can say which to enter again
+public struct SettingsFile: Codable, Equatable, Sendable {
+    /// Says the file is a settings file
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    /// Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent
+    public var values: [String: JSONValue]
+    /// The keys of the credentials that were set, never their values
+    public var secrets: [String]
+
+    public init(format: String = "deadair.settings", version: Int, values: [String: JSONValue], secrets: [String]) {
+        self.format = format
+        self.version = version
+        self.values = values
+        self.secrets = secrets
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case values = "values"
+        case secrets = "secrets"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.settings" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.settings\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.values = try container.decode([String: JSONValue].self, forKey: .values)
+        self.secrets = try container.decode([String].self, forKey: .secrets)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
+        try container.encode(self.values, forKey: .values)
+        try container.encode(self.secrets, forKey: .secrets)
+    }
+}
+
 /// A station setting as the console needs to render it. `ConfigFieldDescriptor` is the plugins area's,
 /// and shared deliberately: a plugin's settings form and the station's are the same problem, and the
 /// console renders both with one component

@@ -14,6 +14,7 @@ public final class Deadair: Sendable {
     public let authentication: AuthenticationClient
     public let authenticationFactor: AuthenticationFactorClient
     public let authenticationSessions: AuthenticationSessionsClient
+    public let backup: BackupClient
     public let catalog: CatalogClient
     public let charts: ChartsClient
     public let breakKinds: BreakKindsClient
@@ -69,6 +70,7 @@ public final class Deadair: Sendable {
         self.authentication = AuthenticationClient(http: http)
         self.authenticationFactor = AuthenticationFactorClient(http: http)
         self.authenticationSessions = AuthenticationSessionsClient(http: http)
+        self.backup = BackupClient(http: http)
         self.catalog = CatalogClient(http: http)
         self.charts = ChartsClient(http: http)
         self.breakKinds = BreakKindsClient(http: http)

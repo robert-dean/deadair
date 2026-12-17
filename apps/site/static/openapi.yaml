@@ -711,6 +711,82 @@ paths:
             responses:
                 '204':
                     description: 'No content'
+    '/backup/export':
+        get:
+            operationId: exportBackup
+            summary: 'Export station backup'
+            description: 'Everything an operator wrote on this station, as one file'
+            parameters:
+                - name: include
+                  in: query
+                  required: false
+                  schema:
+                      type: array
+                      items:
+                          '$ref': '#/components/schemas/BackupSection'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/StationBackup'
+                    headers:
+                        Content-Disposition:
+                            schema:
+                                type: string
+    '/backup/import/preview':
+        post:
+            operationId: previewImport
+            summary: 'Preview station backup import'
+            description: 'Reads a backup and reports what importing it would add, change, skip and leave out. Keeps nothing'
+            parameters:
+                - name: include
+                  in: query
+                  required: false
+                  schema:
+                      type: array
+                      items:
+                          '$ref': '#/components/schemas/BackupSection'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/StationBackup'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/BackupImportReport'
+    '/backup/import':
+        post:
+            operationId: importBackup
+            summary: 'Import station backup'
+            description: 'Merges a backup into this station: adds what is new, leaves what is here alone, and answers with what it did. All or nothing'
+            parameters:
+                - name: include
+                  in: query
+                  required: false
+                  schema:
+                      type: array
+                      items:
+                          '$ref': '#/components/schemas/BackupSection'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/StationBackup'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/BackupImportReport'
     '/catalog/artists':
         get:
             operationId: listArtists
@@ -1894,7 +1970,7 @@ paths:
                                 '$ref': '#/components/schemas/ClockPack'
     '/clock/import/preview':
         post:
-            operationId: previewImport
+            operationId: previewClockImport
             summary: 'Preview clock import'
             description: 'Reads a file and reports what importing it would add, skip and leave out. Writes nothing'
             requestBody:
@@ -9538,6 +9614,149 @@ components:
                     email: '#/components/schemas/EmailFactorRegistrationVerification'
                     authenticator: '#/components/schemas/AuthenticatorFactorRegistrationVerification'
                     fido: '#/components/schemas/FidoFactorRegistrationVerification'
+        BackupSection:
+            type: string
+            enum:
+                - settings
+                - plugins
+                - ratings
+                - lexicon
+                - soundboards
+                - personas
+                - playlists
+                - breakKinds
+                - topics
+                - clock
+                - schedule
+                - occasions
+            description: 'A part of the station a backup can carry. Each one is a file that part of the console already exports on its own'
+        StationBackup:
+            type: object
+            properties:
+                format:
+                    const: deadair.backup
+                    description: 'Says the file is a station backup'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                takenAt:
+                    type: string
+                    minLength: 1
+                    maxLength: 40
+                    description: 'When it was exported, ISO-8601'
+                station:
+                    type: string
+                    maxLength: 100
+                    description: 'The station it was taken from. Provenance only: an import writes into whichever station it runs on'
+                settings:
+                    '$ref': '#/components/schemas/SettingsFile'
+                    description: "The station's settings, with its credentials named and never carried"
+                plugins:
+                    '$ref': '#/components/schemas/PluginsFile'
+                    description: 'How each plugin is set up, with its credentials named and never carried'
+                ratings:
+                    '$ref': '#/components/schemas/RatingsFile'
+                    description: 'What the operator has said about artists, albums and songs, by name'
+                lexicon:
+                    '$ref': '#/components/schemas/LexiconFile'
+                    description: 'The names the station says differently from how they are written'
+                soundboards:
+                    '$ref': '#/components/schemas/SoundboardFile'
+                    description: "The soundboards' racks and which sounds are on each. The sounds themselves are not in it"
+                personas:
+                    '$ref': '#/components/schemas/PersonaFile'
+                    description: 'The characters, with their stories'
+                playlists:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/PlaylistFile'
+                    maxItems: 1000
+                    description: "The station's own playlists, one file each"
+                breakKinds:
+                    '$ref': '#/components/schemas/BreakKindFile'
+                    description: 'The kinds of break the operator wrote'
+                topics:
+                    '$ref': '#/components/schemas/TopicPack'
+                    description: 'What breaks can be about: news categories, places, shows and series'
+                clock:
+                    '$ref': '#/components/schemas/ClockPack'
+                    description: 'The format clock'
+                schedule:
+                    '$ref': '#/components/schemas/SchedulePack'
+                    description: 'The shows on the schedule'
+                occasions:
+                    '$ref': '#/components/schemas/OccasionPack'
+                    description: 'The days the station marks'
+            required: [format, version, takenAt]
+            description: 'What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it'
+        BackupSectionReport:
+            type: object
+            properties:
+                section:
+                    '$ref': '#/components/schemas/BackupSection'
+                    readOnly: true
+                adding:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What it adds, by name. Everything an import adds that has an off switch arrives switched off'
+                changing:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What it changes that this station already has, by name'
+                skipped:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What this station already has, which it leaves alone'
+                dropped:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What it cannot use, each with the reason'
+                notices:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: "Anything else to know before importing, in the station's own sentences"
+                credentials:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them'
+            required: [section, adding, changing, skipped, dropped, notices, credentials]
+            description: 'What importing one part of a backup does here, in the words the console shows'
+        BackupImportReport:
+            type: object
+            properties:
+                written:
+                    type: boolean
+                    readOnly: true
+                    description: 'Whether anything was kept. False on a preview'
+                station:
+                    type: string
+                    readOnly: true
+                    description: 'The station the file says it was taken from'
+                takenAt:
+                    type: string
+                    readOnly: true
+                    description: 'When the file says it was taken'
+                sections:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/BackupSectionReport'
+                    readOnly: true
+                    description: 'One per part the file carries and the import was asked to take, in the order they are written'
+            required: [written, takenAt, sections]
+            description: 'What a backup does to this station. The preview runs the import itself and then undoes it, so what the preview says is what the import does'
         Rating:
             type: string
             enum: [liked, neutral, disliked]
@@ -10768,6 +10987,74 @@ components:
                     readOnly: true
                     description: 'More edges matched than `limit` allowed'
             required: [nodes, edges, truncated]
+        RatingsFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.ratings
+                    description: 'Says the file is a ratings file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                artists:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/RatedArtist'
+                    maxItems: 200000
+                albums:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/RatedAlbum'
+                    maxItems: 200000
+                tracks:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/RatedTrack'
+                    maxItems: 200000
+            required: [format, version, artists, albums, tracks]
+            description: "What the operator has said about the records, as a file to keep or to take to another station. Each\nopinion names its record by artist and title rather than by any id, because the receiving station\nreads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion"
+        RatedArtist:
+            type: object
+            properties:
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                rating:
+                    '$ref': '#/components/schemas/Rating'
+            required: [artist, rating]
+            description: 'An opinion of an artist'
+        RatedAlbum:
+            type: object
+            properties:
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                album:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                rating:
+                    '$ref': '#/components/schemas/Rating'
+            required: [artist, album, rating]
+            description: 'An opinion of an album, named by its artist and its title'
+        RatedTrack:
+            type: object
+            properties:
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                rating:
+                    '$ref': '#/components/schemas/Rating'
+            required: [artist, title, rating]
+            description: 'An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist'
         StationChart:
             type: object
             properties:
@@ -16039,6 +16326,48 @@ components:
                     type: string
                     maxLength: 2048
                     description: "What a desktop-style flow returns instead of `code`: the provider mints a token before the\nconsent screen and hands the same one back, which the plugin exchanges for a session. Last.fm's\nauth works this way. Listed here because the route parses this query strictly, so an\nundeclared parameter is a 400 before any plugin code runs"
+        PluginsFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.plugins
+                    description: 'Says the file is a plugins file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                plugins:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/PluginsFilePlugin'
+                    maxItems: 500
+            required: [format, version, plugins]
+            description: "How the station's plugins are set up, as a file to keep or to take to another station. Never a\ncredential: the file names the ones that were set, so an import can say which to enter again"
+        PluginsFilePlugin:
+            type: object
+            properties:
+                id:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'Which plugin, as it is installed'
+                enabled:
+                    type: boolean
+                    description: 'Whether it was on where the file came from. An import never turns one on'
+                config:
+                    type: object
+                    additionalProperties: {}
+                    description: 'Its settings form without the credentials, as it was saved'
+                secrets:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 300
+                    maxItems: 500
+                    description: 'The keys of the credentials that were set, never their values'
+            required: [id, enabled, config, secrets]
+            description: "One plugin's settings, with its credentials named and never carried"
         StationShow:
             type: object
             properties:
@@ -17438,6 +17767,123 @@ components:
                     default: original
                     description: 'A purpose the station interprets rather than a format the caller picks, so what `share` means can change without any caller changing'
             required: [rendition]
+        LexiconFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.lexicon
+                    description: 'Says the file is a lexicon'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                entries:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/LexiconFileEntry'
+                    maxItems: 10000
+            required: [format, version, entries]
+            description: "The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,\naccepted or turned down, and never a proposal nobody has decided on"
+        LexiconFileEntry:
+            type: object
+            properties:
+                written:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'What appears in a script'
+                spoken:
+                    type: string
+                    maxLength: 400
+                    description: 'What the engine is handed instead. Empty drops the words'
+                state:
+                    type: string
+                    enum: [active, rejected]
+                    description: 'Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted'
+                origin:
+                    type: string
+                    enum: [operator, gloss]
+                    description: 'Who says so'
+                sourceUrl:
+                    type: string
+                    maxLength: 2000
+                    description: 'The article, for one an operator did not type'
+                sourceQuote:
+                    type: string
+                    maxLength: 2000
+                    description: 'The sentence in the article that says so'
+                subject:
+                    '$ref': '#/components/schemas/LexiconFileSubject'
+                    description: 'The record the article was about, when there was one'
+            required: [written, spoken, state, origin]
+            description: 'One name the station says differently, as a file carries it: no id, and its record by name rather than by id'
+        LexiconFileSubject:
+            type: object
+            properties:
+                kind:
+                    type: string
+                    enum: [track, album, artist]
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                    description: 'The artist, or the artist of the album or song'
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                    description: "The album's or the song's title. Absent for an artist"
+            required: [kind, artist]
+            description: 'The record a lexicon entry was noticed on, named rather than numbered'
+        SoundboardFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.soundboards
+                    description: 'Says the file is a soundboards file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                sets:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/SoundboardFileSet'
+                    maxItems: 500
+            required: [format, version, sets]
+            description: "The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to\nanother station. The sounds themselves are audio files and are not in it; a sound is named by the\ndirectory it came from and its name, which is how the station that receives it finds its own copy"
+        SoundboardFileSet:
+            type: object
+            properties:
+                key:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'The slug a character names to be handed this rack'
+                label:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                pads:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/SoundboardFilePad'
+                    maxItems: 5000
+            required: [key, label, pads]
+            description: 'One rack, and the sounds on it'
+        SoundboardFilePad:
+            type: object
+            properties:
+                board:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+            required: [board, name]
+            description: 'A sound on a rack, by the directory it came from and the name a script writes to hit it'
         RequestableSource:
             type: object
             properties:
@@ -18875,6 +19321,30 @@ components:
                     description: 'Why the saved wording cannot be used, in a sentence. Absent when it can, or when nothing is saved'
             required: [subject, html, text, ownWording]
             description: 'An invitation as it would be emailed now, with a sample link, inviter and date in place of a real one'
+        SettingsFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.settings
+                    description: 'Says the file is a settings file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                values:
+                    type: object
+                    additionalProperties: {}
+                    description: "Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent"
+                secrets:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 300
+                    maxItems: 500
+                    description: 'The keys of the credentials that were set, never their values'
+            required: [format, version, values, secrets]
+            description: "The station's settings as a file, to keep or to take to another station. Holds what an operator set\nand nothing the station worked out. A credential never travels in one: the file names which were\nset where it came from, so an import can say which to enter again"
         Pagination:
             type: object
             properties:

@@ -1307,6 +1307,69 @@ public enum SegmentAudioRendition: Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// The record a lexicon entry was noticed on, named rather than numbered
+public struct LexiconFileSubject: Codable, Equatable, Sendable {
+    public var kind: LexiconFileSubjectKind
+    /// The artist, or the artist of the album or song
+    public var artist: String
+    /// The album's or the song's title. Absent for an artist
+    public var name: String?
+
+    public init(kind: LexiconFileSubjectKind, artist: String, name: String? = nil) {
+        self.kind = kind
+        self.artist = artist
+        self.name = name
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind = "kind"
+        case artist = "artist"
+        case name = "name"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.kind = try container.decode(LexiconFileSubjectKind.self, forKey: .kind)
+        self.artist = try container.decode(String.self, forKey: .artist)
+        self.name = try container.decodeIfPresent(String.self, forKey: .name)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.kind, forKey: .kind)
+        try container.encode(self.artist, forKey: .artist)
+        try container.encodeIfPresent(self.name, forKey: .name)
+    }
+}
+
+/// A sound on a rack, by the directory it came from and the name a script writes to hit it
+public struct SoundboardFilePad: Codable, Equatable, Sendable {
+    public var board: String
+    public var name: String
+
+    public init(board: String, name: String) {
+        self.board = board
+        self.name = name
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case board = "board"
+        case name = "name"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.board = try container.decode(String.self, forKey: .board)
+        self.name = try container.decode(String.self, forKey: .name)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.board, forKey: .board)
+        try container.encode(self.name, forKey: .name)
+    }
+}
+
 /// Everything the station can play that is not a record
 public struct SegmentList: Codable, Equatable, Sendable {
     public var segments: [Segment]
@@ -2072,6 +2135,100 @@ public struct SegmentAudioQuery: Codable, Equatable, Sendable {
     }
 }
 
+/// One name the station says differently, as a file carries it: no id, and its record by name rather than by id
+public struct LexiconFileEntry: Codable, Equatable, Sendable {
+    /// What appears in a script
+    public var written: String
+    /// What the engine is handed instead. Empty drops the words
+    public var spoken: String
+    /// Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted
+    public var state: LexiconFileEntryState
+    /// Who says so
+    public var origin: LexiconFileEntryOrigin
+    /// The article, for one an operator did not type
+    public var sourceUrl: String?
+    /// The sentence in the article that says so
+    public var sourceQuote: String?
+    /// The record the article was about, when there was one
+    public var subject: LexiconFileSubject?
+
+    public init(written: String, spoken: String, state: LexiconFileEntryState, origin: LexiconFileEntryOrigin, sourceUrl: String? = nil, sourceQuote: String? = nil, subject: LexiconFileSubject? = nil) {
+        self.written = written
+        self.spoken = spoken
+        self.state = state
+        self.origin = origin
+        self.sourceUrl = sourceUrl
+        self.sourceQuote = sourceQuote
+        self.subject = subject
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case written = "written"
+        case spoken = "spoken"
+        case state = "state"
+        case origin = "origin"
+        case sourceUrl = "sourceUrl"
+        case sourceQuote = "sourceQuote"
+        case subject = "subject"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.written = try container.decode(String.self, forKey: .written)
+        self.spoken = try container.decode(String.self, forKey: .spoken)
+        self.state = try container.decode(LexiconFileEntryState.self, forKey: .state)
+        self.origin = try container.decode(LexiconFileEntryOrigin.self, forKey: .origin)
+        self.sourceUrl = try container.decodeIfPresent(String.self, forKey: .sourceUrl)
+        self.sourceQuote = try container.decodeIfPresent(String.self, forKey: .sourceQuote)
+        self.subject = try container.decodeIfPresent(LexiconFileSubject.self, forKey: .subject)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.written, forKey: .written)
+        try container.encode(self.spoken, forKey: .spoken)
+        try container.encode(self.state, forKey: .state)
+        try container.encode(self.origin, forKey: .origin)
+        try container.encodeIfPresent(self.sourceUrl, forKey: .sourceUrl)
+        try container.encodeIfPresent(self.sourceQuote, forKey: .sourceQuote)
+        try container.encodeIfPresent(self.subject, forKey: .subject)
+    }
+}
+
+/// One rack, and the sounds on it
+public struct SoundboardFileSet: Codable, Equatable, Sendable {
+    /// The slug a character names to be handed this rack
+    public var key: String
+    public var label: String
+    public var pads: [SoundboardFilePad]
+
+    public init(key: String, label: String, pads: [SoundboardFilePad]) {
+        self.key = key
+        self.label = label
+        self.pads = pads
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case key = "key"
+        case label = "label"
+        case pads = "pads"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.key = try container.decode(String.self, forKey: .key)
+        self.label = try container.decode(String.self, forKey: .label)
+        self.pads = try container.decode([SoundboardFilePad].self, forKey: .pads)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.key, forKey: .key)
+        try container.encode(self.label, forKey: .label)
+        try container.encode(self.pads, forKey: .pads)
+    }
+}
+
 public struct ScriptHistoryPage: Codable, Equatable, Sendable {
     public var attempts: [ScriptAttempt]
     /// The cursor for the page after this one, absent once the history has been read to its end
@@ -2209,6 +2366,85 @@ public struct PadListInput: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.pads, forKey: .pads)
+        try container.encode(self.sets, forKey: .sets)
+    }
+}
+
+/// The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,
+/// accepted or turned down, and never a proposal nobody has decided on
+public struct LexiconFile: Codable, Equatable, Sendable {
+    /// Says the file is a lexicon
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    public var entries: [LexiconFileEntry]
+
+    public init(format: String = "deadair.lexicon", version: Int, entries: [LexiconFileEntry]) {
+        self.format = format
+        self.version = version
+        self.entries = entries
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case entries = "entries"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.lexicon" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.lexicon\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.entries = try container.decode([LexiconFileEntry].self, forKey: .entries)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
+        try container.encode(self.entries, forKey: .entries)
+    }
+}
+
+/// The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+/// another station. The sounds themselves are audio files and are not in it; a sound is named by the
+/// directory it came from and its name, which is how the station that receives it finds its own copy
+public struct SoundboardFile: Codable, Equatable, Sendable {
+    /// Says the file is a soundboards file
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    public var sets: [SoundboardFileSet]
+
+    public init(format: String = "deadair.soundboards", version: Int, sets: [SoundboardFileSet]) {
+        self.format = format
+        self.version = version
+        self.sets = sets
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case sets = "sets"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.soundboards" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.soundboards\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.sets = try container.decode([SoundboardFileSet].self, forKey: .sets)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
         try container.encode(self.sets, forKey: .sets)
     }
 }
@@ -2603,6 +2839,149 @@ public enum PadStateState: Codable, CaseIterable, Hashable, Sendable {
             throw EncodingError.invalidValue(
                 self,
                 EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "PadStateState.unknown has no wire spelling, so it cannot be sent")
+            )
+        }
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted
+public enum LexiconFileEntryState: Codable, CaseIterable, Hashable, Sendable {
+    case active
+    case rejected
+
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: encoding it throws an `EncodingError`.
+    case unknown
+
+    /// The members the contract declares. `unknown` is not one of them.
+    public static let allCases: [LexiconFileEntryState] = [.active, .rejected]
+
+    /// The wire spelling, or `nil` for `unknown`, which has none.
+    public var rawValue: String? {
+        switch self {
+        case .active: return "active"
+        case .rejected: return "rejected"
+        case .unknown: return nil
+        }
+    }
+
+    /// The member a wire spelling names, or `nil` for one this SDK does not know.
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "active": self = .active
+        case "rejected": self = .rejected
+        default: return nil
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = Self(rawValue: try container.decode(String.self)) ?? .unknown
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        guard let rawValue else {
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "LexiconFileEntryState.unknown has no wire spelling, so it cannot be sent")
+            )
+        }
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// Who says so
+public enum LexiconFileEntryOrigin: Codable, CaseIterable, Hashable, Sendable {
+    case `operator`
+    case gloss
+
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: encoding it throws an `EncodingError`.
+    case unknown
+
+    /// The members the contract declares. `unknown` is not one of them.
+    public static let allCases: [LexiconFileEntryOrigin] = [.`operator`, .gloss]
+
+    /// The wire spelling, or `nil` for `unknown`, which has none.
+    public var rawValue: String? {
+        switch self {
+        case .`operator`: return "operator"
+        case .gloss: return "gloss"
+        case .unknown: return nil
+        }
+    }
+
+    /// The member a wire spelling names, or `nil` for one this SDK does not know.
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "operator": self = .`operator`
+        case "gloss": self = .gloss
+        default: return nil
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = Self(rawValue: try container.decode(String.self)) ?? .unknown
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        guard let rawValue else {
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "LexiconFileEntryOrigin.unknown has no wire spelling, so it cannot be sent")
+            )
+        }
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+public enum LexiconFileSubjectKind: Codable, CaseIterable, Hashable, Sendable {
+    case track
+    case album
+    case artist
+
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: encoding it throws an `EncodingError`.
+    case unknown
+
+    /// The members the contract declares. `unknown` is not one of them.
+    public static let allCases: [LexiconFileSubjectKind] = [.track, .album, .artist]
+
+    /// The wire spelling, or `nil` for `unknown`, which has none.
+    public var rawValue: String? {
+        switch self {
+        case .track: return "track"
+        case .album: return "album"
+        case .artist: return "artist"
+        case .unknown: return nil
+        }
+    }
+
+    /// The member a wire spelling names, or `nil` for one this SDK does not know.
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "track": self = .track
+        case "album": self = .album
+        case "artist": self = .artist
+        default: return nil
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = Self(rawValue: try container.decode(String.self)) ?? .unknown
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        guard let rawValue else {
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "LexiconFileSubjectKind.unknown has no wire spelling, so it cannot be sent")
             )
         }
         var container = encoder.singleValueContainer()

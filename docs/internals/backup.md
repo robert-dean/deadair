@@ -1,0 +1,200 @@
+# Internals: the station as one file
+
+How everything an operator wrote leaves a station as one file and comes back in: the `backup` module,
+the document, the order it lands in, and why its preview is the import itself. The design, and the
+argument for building this rather than documenting `pg_dump`, is
+[backup-and-restore](https://github.com/robert-dean/deadair/discussions/6). This file is what was
+built from it and where the build departed from it.
+
+Every paragraph here records a decision and the reason the obvious alternative lost. The
+always-loaded index is [`CLAUDE.md`](../../CLAUDE.md).
+
+## What it is for, and what it is not
+
+For disaster recovery of ONE install, `pg_dump deadair` plus a copy of the media tree is strictly
+better than anything here and already works. A backup is for the two things a dump cannot do: moving
+what an operator wrote onto a different install, whose catalog ids are all different, and sharing a
+piece of it. So the file carries only what was authored. Records, their measurements and their audio
+are regenerable and never in it. History (plays, scripts, a character's notebook) is out, so a
+character that moves arrives with its sheet and its stories and no memory. Sign-ins, permissions,
+sessions and the running order are never in it; onboarding is the restore path for identity.
+
+## A backup is the parts' own files, side by side
+
+`StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
+exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
+`ClockPack`, `SchedulePack` and `OccasionPack`. The parts that had no file of their own before the backup
+now have one, each owned by its own area: the settings as a `SettingsFile`, each plugin's settings as
+a `PluginsFile`, the operator's opinions of records as a `RatingsFile`, the lexicon as a `LexiconFile`
+and the soundboards' racks as a `SoundboardFile`. The module owns no table and no rule. Export calls
+each part's own export; import calls each part's own import, one after another, inside the request's
+one transaction, so it is all or nothing.
+
+What that buys is that every part's rules hold here because they are the same code. A key match is not
+consent, so a character or a break kind this station already holds is skipped, never rewritten (the
+backup names nothing to `replace`). What an import adds that has an off switch lands switched off, as
+it does through each part's own Import. Settings are the exception, having no switch to land behind: a
+setting the file carries is in force as soon as the import commits, the ones that change what airs
+(the air mode, the break and rotation rules, the sustaining programme) included, exactly as a save on
+the settings page would be. Parts imported after the settings in the same request still read the
+station's old settings, because a setting written in a request is not readable until it commits; the
+preview runs the same way, so it does not promise otherwise. An unresolvable subject refuses its band. None of that is
+restated in `modules/backup`, and a part whose rule changes changes the backup with it. A part's file
+copied out of a backup imports through that part's own console as well.
+
+`include` (on the export and on both import verbs) names the parts to take; absent is every part.
+
+## Settings travel, and a credential never does
+
+`SettingsFile` (`format: deadair.settings`) is the settings part, owned by the settings module
+(`settings.file.service.ts`) like every other part's file. It carries what an operator SET: a setting
+at its default is absent, so a file taken on one build does not pin another build's newer default. A
+list whose rows hold credentials (the identity providers) travels as its stored rows, which already
+have every credential taken out, so a row keeps its credential on the install it came from (same row
+id) and arrives without one anywhere else.
+
+The design's redacted default holds: the file names which credentials were set (`secrets`, keys
+only) and the import answers with those this station does not hold, as the section report's
+`credentials`, for the console to show as a list to enter again. A credential written into `values`
+by hand is dropped, never stored. Neither the ciphertext option (restorable only under the same
+`KMS_LOCAL_ROOT_KEY`) nor plaintext is built.
+
+The import writes through `SettingsService.write` and nothing else, because that is where the reload
+waits for the commit and the stream's files are rendered. One thing differs from the settings page:
+where a save would KEEP a credential while moving the address it is sent to (`sentTo`), the page
+refuses the save, and the backup clears that credential instead and names it among those to enter
+again. Refusing would cost an operator the whole file over one mail server. A setting this station
+does not declare, or whose value it would refuse, is dropped with the reason rather than refusing the
+file. The one refusal left is a list row that keeps its credential while its own address moved
+(`splitRowSecrets`), which only happens importing a station's own file after editing that row by hand.
+
+## A plugin's settings travel, and it stays off
+
+`PluginsFile` (`format: deadair.plugins`) is owned by the plugins module (`plugins.file.service.ts`).
+It carries one entry per installed plugin that has a stored row: its plain fields, whether it was
+enabled, and the KEYS of the credentials it held (its account connection among them). The plain fields
+are read through the manifest as it stands rather than copied from the row, because a row can hold
+more: a field an upgrade has since made a secret keeps its old plaintext until the plugin's form is
+next saved. A plain field holds whatever the operator typed into it, so an address with a password
+inside it travels as it was saved. The import skips a plugin this station has not installed, takes
+only the fields its manifest declares, and saves through `PluginsService.importPluginConfig`, the
+Plugins page's own path: the same schema check, the same reinit after the commit.
+
+A plugin whose schema refuses the form is dropped, naming the fields it refused and never repeating
+its message: the schema checks the form merged with the credentials this station holds, so a
+refinement that echoes its input would carry one into a report the operator may download and share. A
+denial (the operator may not configure it) or a fault (its credentials would not decrypt) is not a
+plugin skipped; it fails the import. A credential whose address the file moves is cleared and asked for
+again, as with settings. A list row's credential whose row address moves is not: the save refuses it
+(`splitRowSecrets`) and that plugin is dropped whole, its old settings untouched.
+
+It never switches a plugin on. An enabled plugin with its credentials missing would fail its first
+call, and switching on is the step an operator takes once the credential is entered, so the report
+says which plugins were on where the file came from. The activity note a configuration change leaves
+is deferred through `AfterCommit` here, unlike the page's, because `ActivityRecorder` writes on its
+own connection and a note written inline would outlive a rolled-back preview.
+
+## Opinions travel by name
+
+`RatingsFile` (`format: deadair.ratings`, owned by the catalog module in `ratings.file.service.ts`) is
+the design's hardest entry: three columns on rows that are regenerable. A library synced on another
+install gives every record a new id, so a rating exported as `track_id` restores onto nothing and
+says nothing. So each opinion names its record by artist, and by album or song title, and the import
+finds it with `normalizeKey`, which is what the resolver's own keys (`artists.artist_key`,
+`albums.name_key`, `tracks.title_key`) are made of. The file carries the names rather than the keys,
+so it reads as a list a person can check, and a later build that changes `normalizeKey` still matches
+names it exported before. Using any other matcher would be a second one that can disagree with the one
+deciding what airs, which is the failure `rotation.keys.ts` opens by warning about.
+
+`neutral` is never exported, since it is no opinion. A song title matches every copy of that song the
+library holds under that artist, because they share the key. A name the library does not hold is
+reported by name in `dropped` and never refuses the file: a library that lacks some of another's
+records is the ordinary case, and that list is the honest miss count. Where the file and this station
+disagree the file wins, since it is the operator saying it. A dislike written here goes through
+`RatingAnnouncer` exactly as one made on the library page does, so the running order loses what the
+file says not to play (deferred through `AfterCommit`, so a preview announces nothing).
+`suspendedUntil` does not travel: it is a scheduling decision with an end date, not an opinion.
+
+## The lexicon travels as proposals
+
+`LexiconFile` (`format: deadair.lexicon`, owned by the render module in `lexicon.file.service.ts`)
+carries every entry somebody DECIDED: what an operator wrote, and every gloss an operator accepted or
+turned down. An undecided proposal stays home, because the mining pass will propose it again on any
+station that reads the same article. A turned-down one travels for the reason the state exists: drop
+it and the same article proposes it forever. The record an article was about travels by name (through
+`NamedRecordsRepository`, the same reads the opinions use) and is dropped where this library does not
+hold it, since `subject_id` is nullable and an entry is as useful without it.
+
+The import never changes an entry held for the same written form (any case), because a match is not
+consent. What it adds that would be SAID arrives as `suggested`, which is the lexicon's off switch:
+the rule from the occasions import, that a file from somebody else changes nothing on air until an
+operator says so, applied to the one part where a switch already existed under another name. So a
+restored station has its pronunciations waiting under Pronunciations to be accepted. A turned-down
+entry arrives turned down, since that is the decision it carries. Written through
+`PronunciationRepository` as the console's own create is: the lexicon is read on every render, so
+there is no reload to defer.
+
+## The racks travel, the sounds do not
+
+`SoundboardFile` (`format: deadair.soundboards`, owned by the render module in
+`soundboard.file.service.ts`) is the design's split table. A pad ROW is derived from an audio file in
+the pad library, and the boot scan rewrites the store from that directory, so a pad belongs with its
+file in an archive and never in JSON. Which sounds are on which rack is the opposite: authored, and
+not readable back off the directory, which is what migration 0023 split `board` from `pad_sets` to
+express. So each rack travels with its sounds named by `(board, name)`, rejected sounds included,
+since membership is what was authored. A sound the receiving library does not hold is named in a
+notice and the rack arrives without it; a sound whose name the rack already has is left off, as the
+console's own add refuses it. A rack held under the same key is left alone, because a key is what a
+character is pointed at and a match is not consent. A new rack needs no off switch: nothing airs it
+until a character is pointed at it. The racks are written before the characters, so a character's
+`soundboard` notice in the preview sees a rack the same file creates.
+
+## The order is the references
+
+`BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
+same order so a file reads the way it lands: settings first, since nothing in them names a row, and
+the plugins beside them; then opinions and the lexicon, which name only records; then the soundboards'
+racks, before the characters pointed at one; subjects before the clock, whose bands name one;
+characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
+the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
+
+## The preview IS the import, rolled back
+
+The design asks for a dry run "keyed exactly the way the real pass will key it, by the same code". A
+preview built from each part's own planner cannot give that once parts depend on each other: every
+planner reads the station as it stands, so a show whose host is a character the same file creates
+previews as "host missing, cleared" and imports with its host. So `BackupDryRun` runs the import
+inside `savepoint backup_preview` and rolls back to it, and the preview answers with whatever the
+import reported. It is the same code on the same rows.
+
+Two things go back with the savepoint. The rows, which Postgres takes back. And the follow-ups those
+writes registered on `AfterCommit` (a settings reload, a plugin reinit, a catalog refresh), which
+nothing else would: `AfterCommit.checkpoint` / `discardSince` exist for this and nothing else. A part
+whose import grows a side effect that is neither a row nor an `AfterCommit` task (a `StationBus`
+publish, an in-memory cache written inline) would leak out of a preview, so that is the thing to check
+when a part's importer changes. Today the importers log, and the playlist import's log line says it
+imported a playlist on a preview too.
+
+## Playlists are skipped by name
+
+A playlist import is a clone and never a merge, by migration 0005's own rule, so importing the same
+backup twice would clone every playlist twice. And a show finds its playlist by a name exactly one
+playlist here has, so the second copy would also unhook every show that named it. So the backup skips
+a playlist whose name (trimmed, any case) the station already held when the import began. That is the
+one thing the backup adds to a part's own import. Two playlists of one name in the file both land, as
+they were.
+
+## Merge only
+
+An import adds what is new and leaves what is here alone. Replacing a station from a file (deleting
+the parts in scope and writing the file, which the design calls the recovery verb and puts behind an
+off-air guard) is not built.
+
+## The console
+
+Settings, Backup (`apps/web/src/components/settings/backup.card.tsx`) takes a file with a checkbox per
+part, and takes one in by asking for the preview as soon as the file is chosen and again whenever a part
+is ticked or unticked, then a separate Import that sends exactly what was previewed. The credentials
+every part asks for again are gathered above the per-part answers, where they will be seen. Its
+`BACKUP_SECTIONS` is a copy of this module's order, used only to draw the checkboxes in the order the
+report comes back in; a part added here is added there too.

@@ -27,6 +27,7 @@ public sealed class DeadairSdk : IDisposable
         Authentication = new AuthenticationClient(Http);
         AuthenticationFactor = new AuthenticationFactorClient(Http);
         AuthenticationSessions = new AuthenticationSessionsClient(Http);
+        Backup = new BackupClient(Http);
         Catalog = new CatalogClient(Http);
         Charts = new ChartsClient(Http);
         BreakKinds = new BreakKindsClient(Http);
@@ -89,6 +90,8 @@ public sealed class DeadairSdk : IDisposable
     public AuthenticationFactorClient AuthenticationFactor { get; }
 
     public AuthenticationSessionsClient AuthenticationSessions { get; }
+
+    public BackupClient Backup { get; }
 
     public CatalogClient Catalog { get; }
 

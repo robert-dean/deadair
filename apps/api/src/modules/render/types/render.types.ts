@@ -516,6 +516,27 @@ export const SegmentAudioRendition = z.enum(['original', 'share']);
 export type SegmentAudioRendition = z.infer<typeof SegmentAudioRendition>;
 
 /**
+ * The record a lexicon entry was noticed on, named rather than numbered
+ * generated from [LexiconFileSubject](../../../../data/contracts/render/render.types.ck)
+ */
+export const LexiconFileSubject = z.strictObject({
+    kind: z.enum(['track', 'album', 'artist']),
+    artist: z.string().min(1).max(1000).describe('The artist, or the artist of the album or song'),
+    name: z.string().min(1).max(1000).optional().describe("The album's or the song's title. Absent for an artist"),
+});
+export type LexiconFileSubject = z.infer<typeof LexiconFileSubject>;
+
+/**
+ * A sound on a rack, by the directory it came from and the name a script writes to hit it
+ * generated from [SoundboardFilePad](../../../../data/contracts/render/render.types.ck)
+ */
+export const SoundboardFilePad = z.strictObject({
+    board: z.string().min(1).max(200),
+    name: z.string().min(1).max(200),
+});
+export type SoundboardFilePad = z.infer<typeof SoundboardFilePad>;
+
+/**
  * Everything the station can play that is not a record
  * generated from [SegmentList](../../../../data/contracts/render/render.types.ck)
  */
@@ -806,6 +827,34 @@ export const SegmentAudioQuery = z.strictObject({
 export type SegmentAudioQuery = z.infer<typeof SegmentAudioQuery>;
 
 /**
+ * One name the station says differently, as a file carries it: no id, and its record by name rather than by id
+ * generated from [LexiconFileEntry](../../../../data/contracts/render/render.types.ck)
+ */
+export const LexiconFileEntry = z.strictObject({
+    written: z.string().min(1).max(200).describe('What appears in a script'),
+    spoken: z.string().max(400).describe('What the engine is handed instead. Empty drops the words'),
+    state: z
+        .enum(['active', 'rejected'])
+        .describe('Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted'),
+    origin: z.enum(['operator', 'gloss']).describe('Who says so'),
+    sourceUrl: z.string().max(2000).optional().describe('The article, for one an operator did not type'),
+    sourceQuote: z.string().max(2000).optional().describe('The sentence in the article that says so'),
+    subject: LexiconFileSubject.optional().describe('The record the article was about, when there was one'),
+});
+export type LexiconFileEntry = z.infer<typeof LexiconFileEntry>;
+
+/**
+ * One rack, and the sounds on it
+ * generated from [SoundboardFileSet](../../../../data/contracts/render/render.types.ck)
+ */
+export const SoundboardFileSet = z.strictObject({
+    key: z.string().min(1).max(200).describe('The slug a character names to be handed this rack'),
+    label: z.string().min(1).max(200),
+    pads: z.array(SoundboardFilePad).max(5000),
+});
+export type SoundboardFileSet = z.infer<typeof SoundboardFileSet>;
+
+/**
  * generated from [ScriptHistoryPage](../../../../data/contracts/render/render.types.ck)
  */
 export const ScriptHistoryPage = z.strictObject({
@@ -857,3 +906,32 @@ export const PadListInput = z.strictObject({
     sets: z.array(PadSetInput),
 });
 export type PadListInput = z.infer<typeof PadListInput>;
+
+/**
+ * The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,
+ * accepted or turned down, and never a proposal nobody has decided on
+ * generated from [LexiconFile](../../../../data/contracts/render/render.types.ck)
+ */
+export const LexiconFile = z.strictObject({
+    format: z.literal('deadair.lexicon').describe('Says the file is a lexicon'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    entries: z.array(LexiconFileEntry).max(10000),
+});
+export type LexiconFile = z.infer<typeof LexiconFile>;
+
+/**
+ * The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+ * another station. The sounds themselves are audio files and are not in it; a sound is named by the
+ * directory it came from and its name, which is how the station that receives it finds its own copy
+ * generated from [SoundboardFile](../../../../data/contracts/render/render.types.ck)
+ */
+export const SoundboardFile = z.strictObject({
+    format: z.literal('deadair.soundboards').describe('Says the file is a soundboards file'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    sets: z.array(SoundboardFileSet).max(500),
+});
+export type SoundboardFile = z.infer<typeof SoundboardFile>;

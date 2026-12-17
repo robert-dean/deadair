@@ -181,6 +181,20 @@ export const PluginOAuthCallbackQuery = z.object({
 export type PluginOAuthCallbackQuery = z.infer<typeof PluginOAuthCallbackQuery>;
 
 /**
+ * One plugin's settings, with its credentials named and never carried
+ * generated from [PluginsFilePlugin](../../../../data/contracts/plugins/plugins.types.ck)
+ */
+export const PluginsFilePlugin = z.strictObject({
+    id: z.string().min(1).max(200).describe('Which plugin, as it is installed'),
+    enabled: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .describe('Whether it was on where the file came from. An import never turns one on'),
+    config: z.record(z.string(), z.unknown()).describe('Its settings form without the credentials, as it was saved'),
+    secrets: z.array(z.string().min(1).max(300)).max(500).describe('The keys of the credentials that were set, never their values'),
+});
+export type PluginsFilePlugin = z.infer<typeof PluginsFilePlugin>;
+
+/**
  * One plugin's standing for one capability, as the Providers section draws it
  * generated from [ProviderCandidate](../../../../data/contracts/plugins/plugins.types.ck)
  */
@@ -323,6 +337,20 @@ export const PluginGrantInput = z.strictObject({
     decision: GrantDecision,
 });
 export type PluginGrantInput = z.infer<typeof PluginGrantInput>;
+
+/**
+ * How the station's plugins are set up, as a file to keep or to take to another station. Never a
+ * credential: the file names the ones that were set, so an import can say which to enter again
+ * generated from [PluginsFile](../../../../data/contracts/plugins/plugins.types.ck)
+ */
+export const PluginsFile = z.strictObject({
+    format: z.literal('deadair.plugins').describe('Says the file is a plugins file'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    plugins: z.array(PluginsFilePlugin).max(500),
+});
+export type PluginsFile = z.infer<typeof PluginsFile>;
 
 /**
  * One capability, who can answer it, and what the operator has said about the order

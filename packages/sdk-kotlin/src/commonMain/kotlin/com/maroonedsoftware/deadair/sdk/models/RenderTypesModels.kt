@@ -454,6 +454,23 @@ object SegmentAudioRenditionSerializer : SdkEnumSerializer<SegmentAudioRendition
     SegmentAudioRendition.SHARE to "share",
 )
 
+/** The record a lexicon entry was noticed on, named rather than numbered */
+@Serializable
+data class LexiconFileSubject(
+    val kind: LexiconFileSubjectKind,
+    /** The artist, or the artist of the album or song */
+    val artist: String,
+    /** The album's or the song's title. Absent for an artist */
+    val name: String? = null,
+)
+
+/** A sound on a rack, by the directory it came from and the name a script writes to hit it */
+@Serializable
+data class SoundboardFilePad(
+    val board: String,
+    val name: String,
+)
+
 /** Everything the station can play that is not a record */
 @Serializable
 data class SegmentList(
@@ -677,6 +694,34 @@ data class SegmentAudioQuery(
     val rendition: SegmentAudioRendition? = SegmentAudioRendition.ORIGINAL,
 )
 
+/** One name the station says differently, as a file carries it: no id, and its record by name rather than by id */
+@Serializable
+data class LexiconFileEntry(
+    /** What appears in a script */
+    val written: String,
+    /** What the engine is handed instead. Empty drops the words */
+    val spoken: String,
+    /** Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted */
+    val state: LexiconFileEntryState,
+    /** Who says so */
+    val origin: LexiconFileEntryOrigin,
+    /** The article, for one an operator did not type */
+    val sourceUrl: String? = null,
+    /** The sentence in the article that says so */
+    val sourceQuote: String? = null,
+    /** The record the article was about, when there was one */
+    val subject: LexiconFileSubject? = null,
+)
+
+/** One rack, and the sounds on it */
+@Serializable
+data class SoundboardFileSet(
+    /** The slug a character names to be handed this rack */
+    val key: String,
+    val label: String,
+    val pads: List<SoundboardFilePad>,
+)
+
 @Serializable
 data class ScriptHistoryPage(
     val attempts: List<ScriptAttempt>,
@@ -711,6 +756,33 @@ data class PadList(
 data class PadListInput(
     val pads: List<PadInput>,
     val sets: List<PadSetInput>,
+)
+
+/**
+ * The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,
+ * accepted or turned down, and never a proposal nobody has decided on
+ */
+@Serializable
+data class LexiconFile(
+    /** Says the file is a lexicon */
+    val format: String = "deadair.lexicon",
+    /** The version of the document's shape. This station reads version 1 */
+    val version: Long,
+    val entries: List<LexiconFileEntry>,
+)
+
+/**
+ * The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+ * another station. The sounds themselves are audio files and are not in it; a sound is named by the
+ * directory it came from and its name, which is how the station that receives it finds its own copy
+ */
+@Serializable
+data class SoundboardFile(
+    /** Says the file is a soundboards file */
+    val format: String = "deadair.soundboards",
+    /** The version of the document's shape. This station reads version 1 */
+    val version: Long,
+    val sets: List<SoundboardFileSet>,
 )
 
 /** One state per stage of making it. Only `ready` can go on air; the station skips anything else rather than waiting for it */
@@ -892,4 +964,68 @@ object PadStateStateSerializer : SdkEnumSerializer<PadStateState>(
     PadStateState.UNKNOWN,
     PadStateState.ACTIVE to "active",
     PadStateState.REJECTED to "rejected",
+)
+
+/** Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted */
+@Serializable(with = LexiconFileEntryStateSerializer::class)
+enum class LexiconFileEntryState {
+    ACTIVE,
+    REJECTED,
+
+    /**
+     * A value this SDK does not know, such as a member the service added after it was generated.
+     * Never sent: encoding it throws a [kotlinx.serialization.SerializationException].
+     */
+    UNKNOWN,
+}
+
+/** Reads and writes [LexiconFileEntryState] by its wire spelling. A spelling it does not know reads as [LexiconFileEntryState.UNKNOWN]. */
+object LexiconFileEntryStateSerializer : SdkEnumSerializer<LexiconFileEntryState>(
+    "LexiconFileEntryState",
+    LexiconFileEntryState.UNKNOWN,
+    LexiconFileEntryState.ACTIVE to "active",
+    LexiconFileEntryState.REJECTED to "rejected",
+)
+
+/** Who says so */
+@Serializable(with = LexiconFileEntryOriginSerializer::class)
+enum class LexiconFileEntryOrigin {
+    OPERATOR,
+    GLOSS,
+
+    /**
+     * A value this SDK does not know, such as a member the service added after it was generated.
+     * Never sent: encoding it throws a [kotlinx.serialization.SerializationException].
+     */
+    UNKNOWN,
+}
+
+/** Reads and writes [LexiconFileEntryOrigin] by its wire spelling. A spelling it does not know reads as [LexiconFileEntryOrigin.UNKNOWN]. */
+object LexiconFileEntryOriginSerializer : SdkEnumSerializer<LexiconFileEntryOrigin>(
+    "LexiconFileEntryOrigin",
+    LexiconFileEntryOrigin.UNKNOWN,
+    LexiconFileEntryOrigin.OPERATOR to "operator",
+    LexiconFileEntryOrigin.GLOSS to "gloss",
+)
+
+@Serializable(with = LexiconFileSubjectKindSerializer::class)
+enum class LexiconFileSubjectKind {
+    TRACK,
+    ALBUM,
+    ARTIST,
+
+    /**
+     * A value this SDK does not know, such as a member the service added after it was generated.
+     * Never sent: encoding it throws a [kotlinx.serialization.SerializationException].
+     */
+    UNKNOWN,
+}
+
+/** Reads and writes [LexiconFileSubjectKind] by its wire spelling. A spelling it does not know reads as [LexiconFileSubjectKind.UNKNOWN]. */
+object LexiconFileSubjectKindSerializer : SdkEnumSerializer<LexiconFileSubjectKind>(
+    "LexiconFileSubjectKind",
+    LexiconFileSubjectKind.UNKNOWN,
+    LexiconFileSubjectKind.TRACK to "track",
+    LexiconFileSubjectKind.ALBUM to "album",
+    LexiconFileSubjectKind.ARTIST to "artist",
 )

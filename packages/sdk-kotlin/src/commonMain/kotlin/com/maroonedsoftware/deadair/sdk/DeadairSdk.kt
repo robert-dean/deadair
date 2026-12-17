@@ -9,6 +9,7 @@ import com.maroonedsoftware.deadair.sdk.clients.AuthenticationApikeysClient
 import com.maroonedsoftware.deadair.sdk.clients.AuthenticationClient
 import com.maroonedsoftware.deadair.sdk.clients.AuthenticationFactorClient
 import com.maroonedsoftware.deadair.sdk.clients.AuthenticationSessionsClient
+import com.maroonedsoftware.deadair.sdk.clients.BackupClient
 import com.maroonedsoftware.deadair.sdk.clients.CatalogClient
 import com.maroonedsoftware.deadair.sdk.clients.ChartsClient
 import com.maroonedsoftware.deadair.sdk.clients.BreakKindsClient
@@ -71,6 +72,7 @@ class DeadairSdk(config: SdkConfig) : AutoCloseable {
     val authentication: AuthenticationClient = AuthenticationClient(http)
     val authenticationFactor: AuthenticationFactorClient = AuthenticationFactorClient(http)
     val authenticationSessions: AuthenticationSessionsClient = AuthenticationSessionsClient(http)
+    val backup: BackupClient = BackupClient(http)
     val catalog: CatalogClient = CatalogClient(http)
     val charts: ChartsClient = ChartsClient(http)
     val breakKinds: BreakKindsClient = BreakKindsClient(http)

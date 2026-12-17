@@ -423,6 +423,27 @@ export interface PadScanResult {
 export type SegmentAudioRendition = 'original' | 'share';
 
 /**
+ * The record a lexicon entry was noticed on, named rather than numbered
+ * generated from [LexiconFileSubject](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface LexiconFileSubject {
+    kind: 'track' | 'album' | 'artist';
+    /** The artist, or the artist of the album or song */
+    artist: string;
+    /** The album's or the song's title. Absent for an artist */
+    name?: string;
+}
+
+/**
+ * A sound on a rack, by the directory it came from and the name a script writes to hit it
+ * generated from [SoundboardFilePad](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface SoundboardFilePad {
+    board: string;
+    name: string;
+}
+
+/**
  * Everything the station can play that is not a record
  * generated from [SegmentList](../../../../../apps/api/data/contracts/render/render.types.ck)
  */
@@ -674,6 +695,38 @@ export interface SegmentAudioQuery {
 }
 
 /**
+ * One name the station says differently, as a file carries it: no id, and its record by name rather than by id
+ * generated from [LexiconFileEntry](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface LexiconFileEntry {
+    /** What appears in a script */
+    written: string;
+    /** What the engine is handed instead. Empty drops the words */
+    spoken: string;
+    /** Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted */
+    state: 'active' | 'rejected';
+    /** Who says so */
+    origin: 'operator' | 'gloss';
+    /** The article, for one an operator did not type */
+    sourceUrl?: string;
+    /** The sentence in the article that says so */
+    sourceQuote?: string;
+    /** The record the article was about, when there was one */
+    subject?: LexiconFileSubject;
+}
+
+/**
+ * One rack, and the sounds on it
+ * generated from [SoundboardFileSet](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface SoundboardFileSet {
+    /** The slug a character names to be handed this rack */
+    key: string;
+    label: string;
+    pads: SoundboardFilePad[];
+}
+
+/**
  * generated from [ScriptHistoryPage](../../../../../apps/api/data/contracts/render/render.types.ck)
  */
 export interface ScriptHistoryPage {
@@ -734,4 +787,31 @@ export function revivePadList(raw: PadList): PadList {
         }
     }
     return raw;
+}
+
+/**
+ * The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,
+ * accepted or turned down, and never a proposal nobody has decided on
+ * generated from [LexiconFile](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface LexiconFile {
+    /** Says the file is a lexicon */
+    format: 'deadair.lexicon';
+    /** The version of the document's shape. This station reads version 1 */
+    version: number;
+    entries: LexiconFileEntry[];
+}
+
+/**
+ * The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+ * another station. The sounds themselves are audio files and are not in it; a sound is named by the
+ * directory it came from and its name, which is how the station that receives it finds its own copy
+ * generated from [SoundboardFile](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface SoundboardFile {
+    /** Says the file is a soundboards file */
+    format: 'deadair.soundboards';
+    /** The version of the document's shape. This station reads version 1 */
+    version: number;
+    sets: SoundboardFileSet[];
 }

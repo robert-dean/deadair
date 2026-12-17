@@ -513,6 +513,38 @@ export const TrackInput = z.strictObject({
 export type TrackInput = z.infer<typeof TrackInput>;
 
 /**
+ * An opinion of an artist
+ * generated from [RatedArtist](../../../../data/contracts/catalog/catalog.types.ck)
+ */
+export const RatedArtist = z.strictObject({
+    artist: z.string().min(1).max(1000),
+    rating: Rating,
+});
+export type RatedArtist = z.infer<typeof RatedArtist>;
+
+/**
+ * An opinion of an album, named by its artist and its title
+ * generated from [RatedAlbum](../../../../data/contracts/catalog/catalog.types.ck)
+ */
+export const RatedAlbum = z.strictObject({
+    artist: z.string().min(1).max(1000),
+    album: z.string().min(1).max(1000),
+    rating: Rating,
+});
+export type RatedAlbum = z.infer<typeof RatedAlbum>;
+
+/**
+ * An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist
+ * generated from [RatedTrack](../../../../data/contracts/catalog/catalog.types.ck)
+ */
+export const RatedTrack = z.strictObject({
+    artist: z.string().min(1).max(1000),
+    title: z.string().min(1).max(1000),
+    rating: Rating,
+});
+export type RatedTrack = z.infer<typeof RatedTrack>;
+
+/**
  * What the measurement sidecar made of a record.
  *
  * `complete` is NOT `analyzedAt`, and the two are separate fields for a reason `0005_music.sql`
@@ -805,6 +837,23 @@ export type TrackRow = z.infer<typeof TrackRow>;
 
 export const TrackRowInput = TrackInput.extend({});
 export type TrackRowInput = z.infer<typeof TrackRowInput>;
+
+/**
+ * What the operator has said about the records, as a file to keep or to take to another station. Each
+ * opinion names its record by artist and title rather than by any id, because the receiving station
+ * reads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion
+ * generated from [RatingsFile](../../../../data/contracts/catalog/catalog.types.ck)
+ */
+export const RatingsFile = z.strictObject({
+    format: z.literal('deadair.ratings').describe('Says the file is a ratings file'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    artists: z.array(RatedArtist).max(200000),
+    albums: z.array(RatedAlbum).max(200000),
+    tracks: z.array(RatedTrack).max(200000),
+});
+export type RatingsFile = z.infer<typeof RatingsFile>;
 
 /**
  * Everything one record has accumulated, in one read.

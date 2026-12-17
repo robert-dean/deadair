@@ -14,6 +14,7 @@ import { AppearanceCard } from './appearance.card';
 import { LanguagesCard } from './languages.card';
 import { ConfigFieldsForm } from './config.fields.form';
 import { InvitationsCard } from './invitations.card';
+import { BackupCard } from './backup.card';
 import { EventDestinationsCard } from './event.destinations.card';
 import { PeopleCard } from './people.card';
 import { PluginGrantsCard } from './plugin.grants.card';
@@ -141,6 +142,7 @@ function StandaloneSection({ section }: { section: SettingsSection }) {
             </Stack>
         );
     if (section.id === 'events') return <EventDestinationsCard />;
+    if (section.id === 'backup') return <BackupCard />;
     if (section.id === 'storage') return <StorageCard />;
     if (section.id === 'grants') return <PluginGrantsCard />;
     // Its settings ARE declared, unlike the others here, and it still draws its own card: the

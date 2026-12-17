@@ -1,0 +1,138 @@
+// The backup card's two promises: the preview is asked for the parts the file carries and nothing
+// else, and Import sends exactly what was previewed; and every credential the station asks for again
+// is gathered where it will be seen, whichever part it came from.
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BackupImportReport, BackupSectionReport, StationBackup } from '@deadair/sdk';
+
+import { BackupCard, parseBackup, sectionsIn } from '../../../src/components/settings/backup.card';
+import { render, screen, setupUser, waitFor } from '../../utils/render';
+
+const exportStationBackup = vi.fn();
+const previewStationBackupImport = vi.fn();
+const importStationBackup = vi.fn();
+
+vi.mock('../../../src/api/client', () => ({
+    sdk: {
+        backup: {
+            exportStationBackup: (...args: unknown[]) => exportStationBackup(...args),
+            previewStationBackupImport: (...args: unknown[]) => previewStationBackupImport(...args),
+            importStationBackup: (...args: unknown[]) => importStationBackup(...args),
+        },
+    },
+}));
+
+afterEach(() => {
+    for (const mock of [exportStationBackup, previewStationBackupImport, importStationBackup]) mock.mockReset();
+});
+
+const FILE = {
+    format: 'deadair.backup',
+    version: 1,
+    takenAt: '2026-12-17T12:00:00.000Z',
+    station: 'Night Shift',
+    settings: { format: 'deadair.settings', version: 1, values: { 'mail.host': 'smtp.example.com' }, secrets: ['mail.password'] },
+    playlists: [],
+    topics: { format: 'deadair.topics', version: 1, topics: [] },
+} as unknown as StationBackup;
+
+const part = (section: BackupSectionReport['section'], more: Partial<BackupSectionReport> = {}): BackupSectionReport => ({
+    section,
+    adding: [],
+    changing: [],
+    skipped: [],
+    dropped: [],
+    notices: [],
+    credentials: [],
+    ...more,
+});
+
+const REPORT: BackupImportReport = {
+    written: false,
+    station: 'Night Shift',
+    takenAt: '2026-12-17T12:00:00.000Z',
+    sections: [part('settings', { changing: ['Mail server'], credentials: ['Mail password'] }), part('topics')],
+} as unknown as BackupImportReport;
+
+const choose = async (user: ReturnType<typeof setupUser>) => {
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File([JSON.stringify(FILE)], 'deadair-backup-2026-12-17.json', { type: 'application/json' }));
+};
+
+describe('reading a file', () => {
+    it('takes only a backup, and counts an empty list of playlists as not carried', () => {
+        expect(sectionsIn(parseBackup(JSON.stringify(FILE)))).toEqual(['settings', 'topics']);
+        expect(() => parseBackup(JSON.stringify({ format: 'deadair.personas' }))).toThrow();
+        expect(() => parseBackup('not json')).toThrow();
+    });
+});
+
+describe('merging a backup in', () => {
+    it('previews the parts the file carries, gathers the credentials, and imports exactly what was previewed', async () => {
+        previewStationBackupImport.mockResolvedValue(REPORT);
+        importStationBackup.mockResolvedValue({ ...REPORT, written: true });
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+
+        await waitFor(() => expect(previewStationBackupImport).toHaveBeenCalledWith(FILE, { include: ['settings', 'topics'] }));
+        expect(await screen.findByText('What this would do')).toBeInTheDocument();
+        expect(screen.getByText('1 credential to enter again')).toBeInTheDocument();
+        expect(screen.getByText('Settings: Mail password')).toBeInTheDocument();
+        expect(screen.getByText('1 changed')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Import 2 parts' }));
+
+        await waitFor(() => expect(importStationBackup).toHaveBeenCalledWith(FILE, { include: ['settings', 'topics'] }));
+        expect(await screen.findByText('Imported')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+    });
+
+    it('asks again without a part the operator leaves out', async () => {
+        previewStationBackupImport.mockResolvedValue(REPORT);
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+        await screen.findByText('What this would do');
+        // The import card's own checkbox, after the export card's.
+        const topics = screen.getAllByRole('checkbox', { name: 'Subjects' }).at(-1)!;
+        await user.click(topics);
+
+        await waitFor(() => expect(previewStationBackupImport).toHaveBeenLastCalledWith(FILE, { include: ['settings'] }));
+        expect(screen.getByRole('button', { name: 'Import 1 part' })).toBeInTheDocument();
+    });
+
+    it('says a file that is not a backup is not one, and sends nothing', async () => {
+        const user = setupUser();
+        render(<BackupCard />);
+
+        const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+        await user.upload(input, new File(['{"format":"deadair.personas"}'], 'hosts.json', { type: 'application/json' }));
+
+        expect(await screen.findByText('hosts.json is not a deadair backup file.')).toBeInTheDocument();
+        expect(previewStationBackupImport).not.toHaveBeenCalled();
+    });
+});
+
+describe('taking a backup', () => {
+    it('asks for the parts left ticked', async () => {
+        exportStationBackup.mockResolvedValue({
+            data: FILE,
+            headers: { contentDisposition: 'attachment; filename="deadair-backup-2026-12-17.json"' },
+        });
+        URL.createObjectURL = vi.fn(() => 'blob:backup');
+        URL.revokeObjectURL = vi.fn();
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await user.click(screen.getByRole('checkbox', { name: 'Ratings of artists, albums and songs' }));
+        await user.click(screen.getByRole('button', { name: 'Download backup' }));
+
+        await waitFor(() => expect(exportStationBackup).toHaveBeenCalledTimes(1));
+        const asked = exportStationBackup.mock.calls[0]![0] as { include: string[] };
+        expect(asked.include).not.toContain('ratings');
+        expect(asked.include).toContain('settings');
+    });
+});

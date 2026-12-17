@@ -23,6 +23,7 @@ import { PluginOAuthStateStore } from './plugin.oauth.state.store.js';
 import { PluginRegistry } from './plugin.registry.js';
 import { PluginStorageRepository } from './plugin.storage.repository.js';
 import { bundledPluginDirs } from './plugins.bundled.js';
+import { PluginsFileService } from './plugins.file.service.js';
 import { PluginsService } from './plugins.service.js';
 import { PluginLogLevel } from './types/plugins.types.js';
 import { errorText } from '#modules/shared/error.text.js';
@@ -113,6 +114,8 @@ export const PluginsModule: ServerKitModule = {
         registry.register(PluginStorageRepository).useClass(PluginStorageRepository).asScoped();
         registry.register(PluginConfigService).useClass(PluginConfigService).asScoped();
         registry.register(PluginsService).useClass(PluginsService).asScoped();
+        // Every plugin's settings as a file, for the backup.
+        registry.register(PluginsFileService).useClass(PluginsFileService).asScoped();
         registry.register(PluginInstallService).useClass(PluginInstallService).asScoped();
         // Its own service rather than another method on `PluginsService`, whose constructor is
         // already fifteen dependencies deep. This one reads the registry, the config and one

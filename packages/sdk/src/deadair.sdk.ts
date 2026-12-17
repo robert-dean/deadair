@@ -3,6 +3,7 @@ import { createSdkFetch } from './sdk-options.js';
 import { ActivityClient } from './activity/activity.client.js';
 import { ArtClient } from './art/art.client.js';
 import { AuthenticationClient } from './authentication/authentication.client.js';
+import { BackupClient } from './backup/backup.client.js';
 import { CatalogClient } from './catalog/catalog.client.js';
 import { ChartsClient } from './charts/charts.client.js';
 import { DirectorClient } from './director/director.client.js';
@@ -37,6 +38,7 @@ export class DeadairSdk {
     readonly activity: ActivityClient;
     readonly art: ArtClient;
     readonly authentication: AuthenticationClient;
+    readonly backup: BackupClient;
     readonly catalog: CatalogClient;
     readonly charts: ChartsClient;
     readonly director: DirectorClient;
@@ -72,6 +74,7 @@ export class DeadairSdk {
         this.activity = new ActivityClient(sdkFetch);
         this.art = new ArtClient(sdkFetch);
         this.authentication = new AuthenticationClient(sdkFetch);
+        this.backup = new BackupClient(sdkFetch);
         this.catalog = new CatalogClient(sdkFetch);
         this.charts = new ChartsClient(sdkFetch);
         this.director = new DirectorClient(sdkFetch);

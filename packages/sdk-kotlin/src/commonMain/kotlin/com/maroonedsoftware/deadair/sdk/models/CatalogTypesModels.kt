@@ -619,6 +619,29 @@ data class TrackInput(
     val rating: Rating? = Rating.NEUTRAL,
 )
 
+/** An opinion of an artist */
+@Serializable
+data class RatedArtist(
+    val artist: String,
+    val rating: Rating,
+)
+
+/** An opinion of an album, named by its artist and its title */
+@Serializable
+data class RatedAlbum(
+    val artist: String,
+    val album: String,
+    val rating: Rating,
+)
+
+/** An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist */
+@Serializable
+data class RatedTrack(
+    val artist: String,
+    val title: String,
+    val rating: Rating,
+)
+
 /**
  * What the measurement sidecar made of a record.
  *
@@ -912,6 +935,22 @@ data class TrackRowInput(
     val year: Long? = null,
     val durationMs: Long? = null,
     val rating: Rating? = Rating.NEUTRAL,
+)
+
+/**
+ * What the operator has said about the records, as a file to keep or to take to another station. Each
+ * opinion names its record by artist and title rather than by any id, because the receiving station
+ * reads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion
+ */
+@Serializable
+data class RatingsFile(
+    /** Says the file is a ratings file */
+    val format: String = "deadair.ratings",
+    /** The version of the document's shape. This station reads version 1 */
+    val version: Long,
+    val artists: List<RatedArtist>,
+    val albums: List<RatedAlbum>,
+    val tracks: List<RatedTrack>,
 )
 
 /**

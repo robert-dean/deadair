@@ -519,6 +519,35 @@ export function reviveTrack(raw: Track): Track {
 }
 
 /**
+ * An opinion of an artist
+ * generated from [RatedArtist](../../../../../apps/api/data/contracts/catalog/catalog.types.ck)
+ */
+export interface RatedArtist {
+    artist: string;
+    rating: Rating;
+}
+
+/**
+ * An opinion of an album, named by its artist and its title
+ * generated from [RatedAlbum](../../../../../apps/api/data/contracts/catalog/catalog.types.ck)
+ */
+export interface RatedAlbum {
+    artist: string;
+    album: string;
+    rating: Rating;
+}
+
+/**
+ * An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist
+ * generated from [RatedTrack](../../../../../apps/api/data/contracts/catalog/catalog.types.ck)
+ */
+export interface RatedTrack {
+    artist: string;
+    title: string;
+    rating: Rating;
+}
+
+/**
  * What the measurement sidecar made of a record.
  *
  * `complete` is NOT `analyzedAt`, and the two are separate fields for a reason `0005_music.sql`
@@ -787,6 +816,22 @@ export interface TrackRowInput extends TrackInput {}
 export function reviveTrackRow(raw: TrackRow): TrackRow {
     reviveTrack(raw as never);
     return raw;
+}
+
+/**
+ * What the operator has said about the records, as a file to keep or to take to another station. Each
+ * opinion names its record by artist and title rather than by any id, because the receiving station
+ * reads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion
+ * generated from [RatingsFile](../../../../../apps/api/data/contracts/catalog/catalog.types.ck)
+ */
+export interface RatingsFile {
+    /** Says the file is a ratings file */
+    format: 'deadair.ratings';
+    /** The version of the document's shape. This station reads version 1 */
+    version: number;
+    artists: RatedArtist[];
+    albums: RatedAlbum[];
+    tracks: RatedTrack[];
 }
 
 /**

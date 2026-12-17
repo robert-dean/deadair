@@ -22,6 +22,7 @@ export type SettingsSectionId =
     | 'station'
     | 'stream'
     | 'housekeeping'
+    | 'backup'
     | 'mail'
     | 'appearance'
     | 'languages'
@@ -74,7 +75,10 @@ export interface SettingsSection {
 }
 
 /** The sections that open with a sentence under their heading: every one that draws a group, and Providers. */
-type BlurbedSectionId = Exclude<SettingsSectionId, 'appearance' | 'languages' | 'people' | 'events' | 'artwork' | 'storage' | 'grants' | 'plugins'>;
+type BlurbedSectionId = Exclude<
+    SettingsSectionId,
+    'backup' | 'appearance' | 'languages' | 'people' | 'events' | 'artwork' | 'storage' | 'grants' | 'plugins'
+>;
 
 /**
  * One entry of the list below. Its words are getters that read the catalog each time they are asked
@@ -139,6 +143,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     // them, nothing outside it holds one, and `settings.registry.ts` says why none is declared.
     blurbed('stream', { group: 'stream' }),
     blurbed('housekeeping', { group: 'housekeeping' }),
+    // After Housekeeping, being the other question about keeping the station: not how long it keeps
+    // its own history, but the station itself as one file, taken out and merged back in.
+    section('backup'),
     // Ahead of Sign-in and security because it is what makes that section's email step work: the
     // codes and sign-in links this station sends go out through whatever is set here, and until
     // something is, they do not go.
@@ -198,6 +205,7 @@ export const SETTINGS_RAIL_GROUPS = {
     station: 'station',
     stream: 'station',
     housekeeping: 'station',
+    backup: 'station',
     mail: 'access',
     security: 'access',
     people: 'access',
@@ -234,6 +242,7 @@ export const SETTINGS_ROUTES: Record<
     | '/settings/station'
     | '/settings/stream'
     | '/settings/housekeeping'
+    | '/settings/backup'
     | '/settings/mail'
     | '/settings/appearance'
     | '/settings/languages'
@@ -257,6 +266,7 @@ export const SETTINGS_ROUTES: Record<
     station: '/settings/station',
     stream: '/settings/stream',
     housekeeping: '/settings/housekeeping',
+    backup: '/settings/backup',
     mail: '/settings/mail',
     appearance: '/settings/appearance',
     languages: '/settings/languages',

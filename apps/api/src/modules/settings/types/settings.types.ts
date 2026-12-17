@@ -84,6 +84,24 @@ export const InvitationPreview = z.strictObject({
 export type InvitationPreview = z.infer<typeof InvitationPreview>;
 
 /**
+ * The station's settings as a file, to keep or to take to another station. Holds what an operator set
+ * and nothing the station worked out. A credential never travels in one: the file names which were
+ * set where it came from, so an import can say which to enter again
+ * generated from [SettingsFile](../../../../data/contracts/settings/settings.types.ck)
+ */
+export const SettingsFile = z.strictObject({
+    format: z.literal('deadair.settings').describe('Says the file is a settings file'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    values: z
+        .record(z.string(), z.unknown())
+        .describe("Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent"),
+    secrets: z.array(z.string().min(1).max(300)).max(500).describe('The keys of the credentials that were set, never their values'),
+});
+export type SettingsFile = z.infer<typeof SettingsFile>;
+
+/**
  * A station setting as the console needs to render it. `ConfigFieldDescriptor` is the plugins area's,
  * and shared deliberately: a plugin's settings form and the station's are the same problem, and the
  * console renders both with one component

@@ -26,6 +26,8 @@ The header carries the tally: whether the station is on air, how many are listen
 
 The console is in English unless you choose otherwise: under **Settings, Languages**, anybody can show it in any language the station has a language pack for, and an admin imports those packs there. Your choice follows you to every browser you sign in from. It has nothing to do with the language the station broadcasts in. See [languages](./languages.md), which also covers translating the console.
 
+**Settings → Backup** saves the station's settings, plugin settings, ratings, pronunciations, soundboard racks, characters, playlists, break kinds, clock, occasions and timetable as one file, with a box per part to leave any out. Choose a file under **Merge a backup in** and the station shows what it would add, change and leave out before anything is written, and which passwords and keys to enter again, since a backup never carries one. See [installing](../install.md#backing-it-up) for how it differs from copying the data directory.
+
 ## Moving around by keyboard
 
 The four destinations have keys: D, P, L and V. They do nothing while you are typing in a field or have a dialog open, so a letter never navigates away from unsaved work. On a show's page, which is not a dialog, they ask before leaving a change you have not saved.

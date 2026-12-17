@@ -834,6 +834,16 @@ public sealed record LexiconFileSubject
     public string? Name { get; init; }
 }
 
+/// <summary>A sound on a rack, by the directory it came from and the name a script writes to hit it</summary>
+public sealed record SoundboardFilePad
+{
+    [JsonPropertyName("board")]
+    public required string Board { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
 /// <summary>Everything the station can play that is not a record</summary>
 public sealed record SegmentList
 {
@@ -1311,6 +1321,20 @@ public sealed record LexiconFileEntry
     public LexiconFileSubject? Subject { get; init; }
 }
 
+/// <summary>One rack, and the sounds on it</summary>
+public sealed record SoundboardFileSet
+{
+    /// <summary>The slug a character names to be handed this rack</summary>
+    [JsonPropertyName("key")]
+    public required string Key { get; init; }
+
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+
+    [JsonPropertyName("pads")]
+    public required List<SoundboardFilePad> Pads { get; init; }
+}
+
 public sealed record ScriptHistoryPage
 {
     [JsonPropertyName("attempts")]
@@ -1380,6 +1404,25 @@ public sealed record LexiconFile
 
     [JsonPropertyName("entries")]
     public required List<LexiconFileEntry> Entries { get; init; }
+}
+
+/// <summary>
+/// The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+/// another station. The sounds themselves are audio files and are not in it; a sound is named by the
+/// directory it came from and its name, which is how the station that receives it finds its own copy
+/// </summary>
+public sealed record SoundboardFile
+{
+    /// <summary>Says the file is a soundboards file</summary>
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = "deadair.soundboards";
+
+    /// <summary>The version of the document's shape. This station reads version 1</summary>
+    [JsonPropertyName("version")]
+    public required long Version { get; init; }
+
+    [JsonPropertyName("sets")]
+    public required List<SoundboardFileSet> Sets { get; init; }
 }
 
 /// <summary>One state per stage of making it. Only `ready` can go on air; the station skips anything else rather than waiting for it</summary>

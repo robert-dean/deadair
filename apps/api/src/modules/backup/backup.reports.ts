@@ -5,6 +5,7 @@ import type { OccasionImportPlan } from '#modules/schedule/types/occasions.types
 import type { PackImportPlan } from '#modules/topics/types/topics.types.js';
 import type { RatingsFileReading } from '#modules/catalog/ratings.file.service.js';
 import type { LexiconFileReading } from '#modules/render/lexicon.file.service.js';
+import type { SoundboardFileReading } from '#modules/render/soundboard.file.service.js';
 import type { SettingsFileReading } from '#modules/settings/settings.file.service.js';
 import type { BackupSection, BackupSectionReport } from './types/backup.types.js';
 
@@ -36,6 +37,12 @@ export const ratingsReport = (reading: RatingsFileReading): BackupSectionReport 
 /** The lexicon, which only ever adds. */
 export const lexiconReport = (reading: LexiconFileReading): BackupSectionReport => ({
     ...emptyReport('lexicon'),
+    ...reading,
+});
+
+/** The soundboards' racks, which only ever add. */
+export const soundboardsReport = (reading: SoundboardFileReading): BackupSectionReport => ({
+    ...emptyReport('soundboards'),
     ...reading,
 });
 

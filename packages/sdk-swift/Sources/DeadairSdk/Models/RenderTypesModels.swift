@@ -1342,6 +1342,34 @@ public struct LexiconFileSubject: Codable, Equatable, Sendable {
     }
 }
 
+/// A sound on a rack, by the directory it came from and the name a script writes to hit it
+public struct SoundboardFilePad: Codable, Equatable, Sendable {
+    public var board: String
+    public var name: String
+
+    public init(board: String, name: String) {
+        self.board = board
+        self.name = name
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case board = "board"
+        case name = "name"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.board = try container.decode(String.self, forKey: .board)
+        self.name = try container.decode(String.self, forKey: .name)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.board, forKey: .board)
+        try container.encode(self.name, forKey: .name)
+    }
+}
+
 /// Everything the station can play that is not a record
 public struct SegmentList: Codable, Equatable, Sendable {
     public var segments: [Segment]
@@ -2167,6 +2195,40 @@ public struct LexiconFileEntry: Codable, Equatable, Sendable {
     }
 }
 
+/// One rack, and the sounds on it
+public struct SoundboardFileSet: Codable, Equatable, Sendable {
+    /// The slug a character names to be handed this rack
+    public var key: String
+    public var label: String
+    public var pads: [SoundboardFilePad]
+
+    public init(key: String, label: String, pads: [SoundboardFilePad]) {
+        self.key = key
+        self.label = label
+        self.pads = pads
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case key = "key"
+        case label = "label"
+        case pads = "pads"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.key = try container.decode(String.self, forKey: .key)
+        self.label = try container.decode(String.self, forKey: .label)
+        self.pads = try container.decode([SoundboardFilePad].self, forKey: .pads)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.key, forKey: .key)
+        try container.encode(self.label, forKey: .label)
+        try container.encode(self.pads, forKey: .pads)
+    }
+}
+
 public struct ScriptHistoryPage: Codable, Equatable, Sendable {
     public var attempts: [ScriptAttempt]
     /// The cursor for the page after this one, absent once the history has been read to its end
@@ -2344,6 +2406,46 @@ public struct LexiconFile: Codable, Equatable, Sendable {
         try container.encode(self.format, forKey: .format)
         try container.encode(self.version, forKey: .version)
         try container.encode(self.entries, forKey: .entries)
+    }
+}
+
+/// The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+/// another station. The sounds themselves are audio files and are not in it; a sound is named by the
+/// directory it came from and its name, which is how the station that receives it finds its own copy
+public struct SoundboardFile: Codable, Equatable, Sendable {
+    /// Says the file is a soundboards file
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    public var sets: [SoundboardFileSet]
+
+    public init(format: String = "deadair.soundboards", version: Int, sets: [SoundboardFileSet]) {
+        self.format = format
+        self.version = version
+        self.sets = sets
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case sets = "sets"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.soundboards" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.soundboards\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.sets = try container.decode([SoundboardFileSet].self, forKey: .sets)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
+        try container.encode(self.sets, forKey: .sets)
     }
 }
 

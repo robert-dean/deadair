@@ -366,3 +366,25 @@ contract LexiconFileSubject: {
     artist: string(min=1, max=1000) # The artist, or the artist of the album or song
     name?: string(min=1, max=1000) # The album's or the song's title. Absent for an artist
 }
+
+# The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+# another station. The sounds themselves are audio files and are not in it; a sound is named by the
+# directory it came from and its name, which is how the station that receives it finds its own copy
+contract SoundboardFile: {
+    format: literal("deadair.soundboards") # Says the file is a soundboards file
+    version: int(min=1) # The version of the document's shape. This station reads version 1
+    sets: array(SoundboardFileSet, max=500)
+}
+
+# One rack, and the sounds on it
+contract SoundboardFileSet: {
+    key: string(min=1, max=200) # The slug a character names to be handed this rack
+    label: string(min=1, max=200)
+    pads: array(SoundboardFilePad, max=5000)
+}
+
+# A sound on a rack, by the directory it came from and the name a script writes to hit it
+contract SoundboardFilePad: {
+    board: string(min=1, max=200)
+    name: string(min=1, max=200)
+}

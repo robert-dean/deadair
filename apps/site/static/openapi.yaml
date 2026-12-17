@@ -9620,6 +9620,7 @@ components:
                 - settings
                 - ratings
                 - lexicon
+                - soundboards
                 - personas
                 - playlists
                 - breakKinds
@@ -9656,6 +9657,9 @@ components:
                 lexicon:
                     '$ref': '#/components/schemas/LexiconFile'
                     description: 'The names the station says differently from how they are written'
+                soundboards:
+                    '$ref': '#/components/schemas/SoundboardFile'
+                    description: "The soundboards' racks and which sounds are on each. The sounds themselves are not in it"
                 personas:
                     '$ref': '#/components/schemas/PersonaFile'
                     description: 'The characters, with their stories'
@@ -17785,6 +17789,55 @@ components:
                     description: "The album's or the song's title. Absent for an artist"
             required: [kind, artist]
             description: 'The record a lexicon entry was noticed on, named rather than numbered'
+        SoundboardFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.soundboards
+                    description: 'Says the file is a soundboards file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                sets:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/SoundboardFileSet'
+                    maxItems: 500
+            required: [format, version, sets]
+            description: "The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to\nanother station. The sounds themselves are audio files and are not in it; a sound is named by the\ndirectory it came from and its name, which is how the station that receives it finds its own copy"
+        SoundboardFileSet:
+            type: object
+            properties:
+                key:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'The slug a character names to be handed this rack'
+                label:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                pads:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/SoundboardFilePad'
+                    maxItems: 5000
+            required: [key, label, pads]
+            description: 'One rack, and the sounds on it'
+        SoundboardFilePad:
+            type: object
+            properties:
+                board:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+            required: [board, name]
+            description: 'A sound on a rack, by the directory it came from and the name a script writes to hit it'
         RequestableSource:
             type: object
             properties:

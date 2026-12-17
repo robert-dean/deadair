@@ -30,6 +30,9 @@ public enum BackupSection
     [JsonStringEnumMemberName("lexicon")]
     Lexicon,
 
+    [JsonStringEnumMemberName("soundboards")]
+    Soundboards,
+
     [JsonStringEnumMemberName("personas")]
     Personas,
 
@@ -82,6 +85,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
         "settings" => BackupSection.Settings,
         "ratings" => BackupSection.Ratings,
         "lexicon" => BackupSection.Lexicon,
+        "soundboards" => BackupSection.Soundboards,
         "personas" => BackupSection.Personas,
         "playlists" => BackupSection.Playlists,
         "breakKinds" => BackupSection.BreakKinds,
@@ -97,6 +101,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
         BackupSection.Settings => "settings",
         BackupSection.Ratings => "ratings",
         BackupSection.Lexicon => "lexicon",
+        BackupSection.Soundboards => "soundboards",
         BackupSection.Personas => "personas",
         BackupSection.Playlists => "playlists",
         BackupSection.BreakKinds => "breakKinds",
@@ -142,6 +147,11 @@ public sealed record StationBackup
     [JsonPropertyName("lexicon")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LexiconFile? Lexicon { get; init; }
+
+    /// <summary>The soundboards' racks and which sounds are on each. The sounds themselves are not in it</summary>
+    [JsonPropertyName("soundboards")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SoundboardFile? Soundboards { get; init; }
 
     /// <summary>The characters, with their stories</summary>
     [JsonPropertyName("personas")]

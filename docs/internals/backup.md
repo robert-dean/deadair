@@ -23,7 +23,7 @@ sessions and the running order are never in it; onboarding is the restore path f
 
 `StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
 exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
-`ClockPack`, `SchedulePack` and `OccasionPack`, the settings as a `SettingsFile` the operator's opinions of records as a `RatingsFile` and the lexicon as a `LexiconFile`. The module owns no table and no rule. Export calls
+`ClockPack`, `SchedulePack` and `OccasionPack`, the settings as a `SettingsFile` the operator's opinions of records as a `RatingsFile` the lexicon as a `LexiconFile` and the soundboards' racks as a `SoundboardFile`. The module owns no table and no rule. Export calls
 each part's own export; import calls each part's own import, one after another, inside the request's
 one transaction, so it is all or nothing.
 
@@ -99,10 +99,25 @@ restored station has its pronunciations waiting under Pronunciations to be accep
 `PronunciationRepository` as the console's own create is: the lexicon is read on every render, so
 there is no reload to defer.
 
+## The racks travel, the sounds do not
+
+`SoundboardFile` (`format: deadair.soundboards`, owned by the render module in
+`soundboard.file.service.ts`) is the design's split table. A pad ROW is derived from an audio file in
+the pad library, and the boot scan rewrites the store from that directory, so a pad belongs with its
+file in an archive and never in JSON. Which sounds are on which rack is the opposite: authored, and
+not readable back off the directory, which is what migration 0023 split `board` from `pad_sets` to
+express. So each rack travels with its sounds named by `(board, name)`, rejected sounds included,
+since membership is what was authored. A sound the receiving library does not hold is named in a
+notice and the rack arrives without it; a sound whose name the rack already has is left off, as the
+console's own add refuses it. A rack held under the same key is left alone, because a key is what a
+character is pointed at and a match is not consent. A new rack needs no off switch: nothing airs it
+until a character is pointed at it. The racks are written before the characters, so a character's
+`soundboard` notice in the preview sees a rack the same file creates.
+
 ## The order is the references
 
 `BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
-same order so a file reads the way it lands: settings first, since nothing in them names a row; then opinions and the lexicon, which name only records; subjects before the clock, whose bands name one;
+same order so a file reads the way it lands: settings first, since nothing in them names a row; then opinions and the lexicon, which name only records; then the soundboards' racks, before the characters pointed at one; subjects before the clock, whose bands name one;
 characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
 the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
 

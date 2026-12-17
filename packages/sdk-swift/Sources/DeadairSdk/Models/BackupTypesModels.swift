@@ -6,6 +6,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     case settings
     case ratings
     case lexicon
+    case soundboards
     case personas
     case playlists
     case breakKinds
@@ -19,7 +20,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     case unknown
 
     /// The members the contract declares. `unknown` is not one of them.
-    public static let allCases: [BackupSection] = [.settings, .ratings, .lexicon, .personas, .playlists, .breakKinds, .topics, .clock, .schedule, .occasions]
+    public static let allCases: [BackupSection] = [.settings, .ratings, .lexicon, .soundboards, .personas, .playlists, .breakKinds, .topics, .clock, .schedule, .occasions]
 
     /// The wire spelling, or `nil` for `unknown`, which has none.
     public var rawValue: String? {
@@ -27,6 +28,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
         case .settings: return "settings"
         case .ratings: return "ratings"
         case .lexicon: return "lexicon"
+        case .soundboards: return "soundboards"
         case .personas: return "personas"
         case .playlists: return "playlists"
         case .breakKinds: return "breakKinds"
@@ -44,6 +46,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
         case "settings": self = .settings
         case "ratings": self = .ratings
         case "lexicon": self = .lexicon
+        case "soundboards": self = .soundboards
         case "personas": self = .personas
         case "playlists": self = .playlists
         case "breakKinds": self = .breakKinds
@@ -88,6 +91,8 @@ public struct StationBackup: Codable, Equatable, Sendable {
     public var ratings: RatingsFile?
     /// The names the station says differently from how they are written
     public var lexicon: LexiconFile?
+    /// The soundboards' racks and which sounds are on each. The sounds themselves are not in it
+    public var soundboards: SoundboardFile?
     /// The characters, with their stories
     public var personas: PersonaFile?
     /// The station's own playlists, one file each
@@ -103,7 +108,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
     /// The days the station marks
     public var occasions: OccasionPack?
 
-    public init(format: String = "deadair.backup", version: Int, takenAt: String, station: String? = nil, settings: SettingsFile? = nil, ratings: RatingsFile? = nil, lexicon: LexiconFile? = nil, personas: PersonaFile? = nil, playlists: [PlaylistFile]? = nil, breakKinds: BreakKindFile? = nil, topics: TopicPack? = nil, clock: ClockPack? = nil, schedule: SchedulePack? = nil, occasions: OccasionPack? = nil) {
+    public init(format: String = "deadair.backup", version: Int, takenAt: String, station: String? = nil, settings: SettingsFile? = nil, ratings: RatingsFile? = nil, lexicon: LexiconFile? = nil, soundboards: SoundboardFile? = nil, personas: PersonaFile? = nil, playlists: [PlaylistFile]? = nil, breakKinds: BreakKindFile? = nil, topics: TopicPack? = nil, clock: ClockPack? = nil, schedule: SchedulePack? = nil, occasions: OccasionPack? = nil) {
         self.format = format
         self.version = version
         self.takenAt = takenAt
@@ -111,6 +116,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         self.settings = settings
         self.ratings = ratings
         self.lexicon = lexicon
+        self.soundboards = soundboards
         self.personas = personas
         self.playlists = playlists
         self.breakKinds = breakKinds
@@ -128,6 +134,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         case settings = "settings"
         case ratings = "ratings"
         case lexicon = "lexicon"
+        case soundboards = "soundboards"
         case personas = "personas"
         case playlists = "playlists"
         case breakKinds = "breakKinds"
@@ -149,6 +156,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         self.settings = try container.decodeIfPresent(SettingsFile.self, forKey: .settings)
         self.ratings = try container.decodeIfPresent(RatingsFile.self, forKey: .ratings)
         self.lexicon = try container.decodeIfPresent(LexiconFile.self, forKey: .lexicon)
+        self.soundboards = try container.decodeIfPresent(SoundboardFile.self, forKey: .soundboards)
         self.personas = try container.decodeIfPresent(PersonaFile.self, forKey: .personas)
         self.playlists = try container.decodeIfPresent([PlaylistFile].self, forKey: .playlists)
         self.breakKinds = try container.decodeIfPresent(BreakKindFile.self, forKey: .breakKinds)
@@ -167,6 +175,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.settings, forKey: .settings)
         try container.encodeIfPresent(self.ratings, forKey: .ratings)
         try container.encodeIfPresent(self.lexicon, forKey: .lexicon)
+        try container.encodeIfPresent(self.soundboards, forKey: .soundboards)
         try container.encodeIfPresent(self.personas, forKey: .personas)
         try container.encodeIfPresent(self.playlists, forKey: .playlists)
         try container.encodeIfPresent(self.breakKinds, forKey: .breakKinds)

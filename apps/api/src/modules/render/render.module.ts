@@ -12,6 +12,7 @@ import { PadRepository } from './pad.repository.js';
 import { PadSetRepository } from './pad.set.repository.js';
 import { DEFAULT_PRONUNCIATIONS } from './pronunciation.lexicon.js';
 import { LexiconFileService } from './lexicon.file.service.js';
+import { SoundboardFileService } from './soundboard.file.service.js';
 import { PronunciationRepository } from './pronunciation.repository.js';
 import { RenderService } from './render.service.js';
 import { SegmentLibrary } from './segment.library.js';
@@ -200,6 +201,8 @@ export const RenderModule: ServerKitModule = {
         registry.register(PronunciationRepository).useClass(PronunciationRepository).asScoped();
         // The lexicon as a file, for the backup.
         registry.register(LexiconFileService).useClass(LexiconFileService).asScoped();
+        // The soundboards' racks as a file, for the backup.
+        registry.register(SoundboardFileService).useClass(SoundboardFileService).asScoped();
 
         // Singleton, for the reason `LlmGate` is one: there is one speech engine, and a per-scope
         // gate would hand every caller its own idea of whether it was busy.

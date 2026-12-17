@@ -10,6 +10,7 @@ enum class BackupSection {
     SETTINGS,
     RATINGS,
     LEXICON,
+    SOUNDBOARDS,
     PERSONAS,
     PLAYLISTS,
     BREAK_KINDS,
@@ -32,6 +33,7 @@ object BackupSectionSerializer : SdkEnumSerializer<BackupSection>(
     BackupSection.SETTINGS to "settings",
     BackupSection.RATINGS to "ratings",
     BackupSection.LEXICON to "lexicon",
+    BackupSection.SOUNDBOARDS to "soundboards",
     BackupSection.PERSONAS to "personas",
     BackupSection.PLAYLISTS to "playlists",
     BackupSection.BREAK_KINDS to "breakKinds",
@@ -58,6 +60,8 @@ data class StationBackup(
     val ratings: RatingsFile? = null,
     /** The names the station says differently from how they are written */
     val lexicon: LexiconFile? = null,
+    /** The soundboards' racks and which sounds are on each. The sounds themselves are not in it */
+    val soundboards: SoundboardFile? = null,
     /** The characters, with their stories */
     val personas: PersonaFile? = null,
     /** The station's own playlists, one file each */

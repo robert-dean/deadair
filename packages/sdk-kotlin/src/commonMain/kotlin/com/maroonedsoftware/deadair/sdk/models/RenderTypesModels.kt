@@ -464,6 +464,13 @@ data class LexiconFileSubject(
     val name: String? = null,
 )
 
+/** A sound on a rack, by the directory it came from and the name a script writes to hit it */
+@Serializable
+data class SoundboardFilePad(
+    val board: String,
+    val name: String,
+)
+
 /** Everything the station can play that is not a record */
 @Serializable
 data class SegmentList(
@@ -706,6 +713,15 @@ data class LexiconFileEntry(
     val subject: LexiconFileSubject? = null,
 )
 
+/** One rack, and the sounds on it */
+@Serializable
+data class SoundboardFileSet(
+    /** The slug a character names to be handed this rack */
+    val key: String,
+    val label: String,
+    val pads: List<SoundboardFilePad>,
+)
+
 @Serializable
 data class ScriptHistoryPage(
     val attempts: List<ScriptAttempt>,
@@ -753,6 +769,20 @@ data class LexiconFile(
     /** The version of the document's shape. This station reads version 1 */
     val version: Long,
     val entries: List<LexiconFileEntry>,
+)
+
+/**
+ * The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+ * another station. The sounds themselves are audio files and are not in it; a sound is named by the
+ * directory it came from and its name, which is how the station that receives it finds its own copy
+ */
+@Serializable
+data class SoundboardFile(
+    /** Says the file is a soundboards file */
+    val format: String = "deadair.soundboards",
+    /** The version of the document's shape. This station reads version 1 */
+    val version: Long,
+    val sets: List<SoundboardFileSet>,
 )
 
 /** One state per stage of making it. Only `ready` can go on air; the station skips anything else rather than waiting for it */

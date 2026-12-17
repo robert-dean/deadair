@@ -435,6 +435,15 @@ export interface LexiconFileSubject {
 }
 
 /**
+ * A sound on a rack, by the directory it came from and the name a script writes to hit it
+ * generated from [SoundboardFilePad](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface SoundboardFilePad {
+    board: string;
+    name: string;
+}
+
+/**
  * Everything the station can play that is not a record
  * generated from [SegmentList](../../../../../apps/api/data/contracts/render/render.types.ck)
  */
@@ -707,6 +716,17 @@ export interface LexiconFileEntry {
 }
 
 /**
+ * One rack, and the sounds on it
+ * generated from [SoundboardFileSet](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface SoundboardFileSet {
+    /** The slug a character names to be handed this rack */
+    key: string;
+    label: string;
+    pads: SoundboardFilePad[];
+}
+
+/**
  * generated from [ScriptHistoryPage](../../../../../apps/api/data/contracts/render/render.types.ck)
  */
 export interface ScriptHistoryPage {
@@ -780,4 +800,18 @@ export interface LexiconFile {
     /** The version of the document's shape. This station reads version 1 */
     version: number;
     entries: LexiconFileEntry[];
+}
+
+/**
+ * The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+ * another station. The sounds themselves are audio files and are not in it; a sound is named by the
+ * directory it came from and its name, which is how the station that receives it finds its own copy
+ * generated from [SoundboardFile](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface SoundboardFile {
+    /** Says the file is a soundboards file */
+    format: 'deadair.soundboards';
+    /** The version of the document's shape. This station reads version 1 */
+    version: number;
+    sets: SoundboardFileSet[];
 }

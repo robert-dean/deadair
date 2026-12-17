@@ -527,6 +527,16 @@ export const LexiconFileSubject = z.strictObject({
 export type LexiconFileSubject = z.infer<typeof LexiconFileSubject>;
 
 /**
+ * A sound on a rack, by the directory it came from and the name a script writes to hit it
+ * generated from [SoundboardFilePad](../../../../data/contracts/render/render.types.ck)
+ */
+export const SoundboardFilePad = z.strictObject({
+    board: z.string().min(1).max(200),
+    name: z.string().min(1).max(200),
+});
+export type SoundboardFilePad = z.infer<typeof SoundboardFilePad>;
+
+/**
  * Everything the station can play that is not a record
  * generated from [SegmentList](../../../../data/contracts/render/render.types.ck)
  */
@@ -834,6 +844,17 @@ export const LexiconFileEntry = z.strictObject({
 export type LexiconFileEntry = z.infer<typeof LexiconFileEntry>;
 
 /**
+ * One rack, and the sounds on it
+ * generated from [SoundboardFileSet](../../../../data/contracts/render/render.types.ck)
+ */
+export const SoundboardFileSet = z.strictObject({
+    key: z.string().min(1).max(200).describe('The slug a character names to be handed this rack'),
+    label: z.string().min(1).max(200),
+    pads: z.array(SoundboardFilePad).max(5000),
+});
+export type SoundboardFileSet = z.infer<typeof SoundboardFileSet>;
+
+/**
  * generated from [ScriptHistoryPage](../../../../data/contracts/render/render.types.ck)
  */
 export const ScriptHistoryPage = z.strictObject({
@@ -899,3 +920,18 @@ export const LexiconFile = z.strictObject({
     entries: z.array(LexiconFileEntry).max(10000),
 });
 export type LexiconFile = z.infer<typeof LexiconFile>;
+
+/**
+ * The station's soundboards as a file: each rack and which sounds are on it, to keep or to take to
+ * another station. The sounds themselves are audio files and are not in it; a sound is named by the
+ * directory it came from and its name, which is how the station that receives it finds its own copy
+ * generated from [SoundboardFile](../../../../data/contracts/render/render.types.ck)
+ */
+export const SoundboardFile = z.strictObject({
+    format: z.literal('deadair.soundboards').describe('Says the file is a soundboards file'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    sets: z.array(SoundboardFileSet).max(500),
+});
+export type SoundboardFile = z.infer<typeof SoundboardFile>;

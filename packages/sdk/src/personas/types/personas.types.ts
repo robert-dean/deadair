@@ -39,6 +39,8 @@ export interface PersonaNote {
     sourceQuote?: string;
     /** When it was last carried into a break. Absent means never, which is what puts it at the front of the rotation */
     lastUsedAt?: string;
+    /** When the station stopped carrying it because the breaks it was in were disliked. Still in the notebook; setting its state or editing it puts it back in use */
+    restedAt?: string;
     createdAt: string;
 }
 

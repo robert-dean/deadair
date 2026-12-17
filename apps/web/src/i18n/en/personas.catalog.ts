@@ -613,6 +613,10 @@ export const personas = {
         inUse: 'In use',
         empty: 'This character has accumulated nothing yet, which is an ordinary state: its breaks are written from its sheet alone, exactly as they were before there was a notebook. Write a note, or let the station propose one from what it has already said.',
         useAnyway: 'Use anyway',
+        resting: 'Resting',
+        useAgain: 'Use again',
+        restingHint:
+            'The station stopped using these because you disliked more of the breaks they were in than you liked. Using one again, or editing it, puts it back and starts its count afresh.',
         kind: {
             trait: 'settled into',
             said: 'said before',

@@ -27,8 +27,14 @@ import { StatusLamp } from '../shared/status.lamp';
  * `rejected` is a state that outlives the pass that proposed it. Delete a proposal and the next run
  * over the same scripts writes it again, forever — so the proposal section offers Reject, and the
  * active section offers Delete, and neither offers both. The one place an operator can genuinely want
- * the other verb is a rejected note they have changed their mind about, which is what the third
+ * the other verb is a rejected note they have changed their mind about, which is what the last
  * section is for.
+ *
+ * ## Resting is the station's, and it sits between the two
+ *
+ * A note the decay pass rested (its breaks were disliked more than liked) is neither in use nor
+ * turned down. It gets its own section with one way back, because the operator's ratings put it there
+ * and the operator's own judgement is what should take it out again.
  *
  * ## The quote is what a decision is actually made on
  *
@@ -47,7 +53,11 @@ export function PersonaNotesPanel({ personaId }: { personaId: string }) {
 
     const all = notes.data?.notes ?? [];
     const suggested = all.filter(note => note.state === 'suggested');
-    const active = all.filter(note => note.state === 'active');
+    // A rested note is still `active` to the server; it is the decay pass's, not the operator's,
+    // verdict that it has stopped landing, so it is drawn apart from the notes in use and keeps one
+    // way back. See `PersonaNoteDecayService`.
+    const active = all.filter(note => note.state === 'active' && note.restedAt === undefined);
+    const resting = all.filter(note => note.state === 'active' && note.restedAt !== undefined);
     const rejected = all.filter(note => note.state === 'rejected');
 
     const busy = write.isPending || update.isPending || remove.isPending || setState.isPending;
@@ -128,6 +138,33 @@ export function PersonaNotesPanel({ personaId }: { personaId: string }) {
 
                     {active.length === 0 && !notes.isPending ? <EmptyState>{t('notes.empty')}</EmptyState> : undefined}
                 </Stack>
+
+                {resting.length > 0 ? (
+                    <Stack gap="xs">
+                        <Eyebrow>{t('notes.resting')}</Eyebrow>
+                        {resting.map(note => (
+                            <NoteRow
+                                key={note.id}
+                                note={note}
+                                busy={busy}
+                                actions={
+                                    <Button
+                                        variant="subtle"
+                                        size="compact-xs"
+                                        disabled={busy}
+                                        onClick={() => setState.mutate({ id: personaId, noteId: note.id, state: 'active' })}
+                                    >
+                                        {t('notes.useAgain')}
+                                    </Button>
+                                }
+                                onSave={value => update.mutate({ id: personaId, noteId: note.id, body: { kind: note.kind, note: value } })}
+                            />
+                        ))}
+                        <Text size="xs" c="dimmed">
+                            {t('notes.restingHint')}
+                        </Text>
+                    </Stack>
+                ) : undefined}
 
                 {rejected.length > 0 ? (
                     <Stack gap="xs">

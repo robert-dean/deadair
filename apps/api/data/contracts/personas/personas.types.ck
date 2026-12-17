@@ -143,6 +143,7 @@ contract PersonaNote: {
     sourceScriptId?: readonly string(max=100) # The attempt this was drawn from, while that row still exists. The nightly sweep takes it and the quote below stays
     sourceQuote?: readonly string(max=2000) # The words that support it, as the station said them. What an operator actually accepts or rejects on, and required of anything a model wrote
     lastUsedAt?: readonly string(max=40) # When it was last carried into a break. Absent means never, which is what puts it at the front of the rotation
+    restedAt?: readonly string(max=40) # When the station stopped carrying it because the breaks it was in were disliked. Still in the notebook; setting its state or editing it puts it back in use
     createdAt: readonly string(min=1, max=40)
 }
 

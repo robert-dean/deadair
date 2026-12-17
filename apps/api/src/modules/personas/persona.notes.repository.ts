@@ -83,6 +83,7 @@ export class PersonaNotesRepository extends DataRepository {
             ...(row.sourceScriptId == null ? {} : { sourceScriptId: row.sourceScriptId }),
             ...(row.sourceQuote == null ? {} : { sourceQuote: row.sourceQuote }),
             ...(row.lastUsedAt == null ? {} : { lastUsedAt: row.lastUsedAt.toISO() ?? '' }),
+            ...(row.restedAt == null ? {} : { restedAt: row.restedAt.toISO() ?? '' }),
             createdAt: row.createdAt.toISO() ?? '',
         }));
     }

@@ -86,7 +86,16 @@ describe('measurementOf', () => {
     it('names every field it can write', () => {
         // MEASUREMENT_FIELDS is what `StationLineup.remeasure` clears before it writes, so a
         // field this can produce and that cannot name is one that would survive a retake.
-        const produced = Object.keys(measurementOf(analysis({ ...CUES, integratedLufs: -9, truePeakDb: 0.4, samplePeakDb: -0.1 })));
+        const everything = {
+            ...CUES,
+            integratedLufs: -9,
+            truePeakDb: 0.4,
+            samplePeakDb: -0.1,
+            bpm: 120,
+            beatConfidence: 0.9,
+            downbeats: [100, 2_100],
+        };
+        const produced = Object.keys(measurementOf({ ...analysis(everything), schemaVersion: 2 }));
 
         expect([...MEASUREMENT_FIELDS].sort()).toEqual(produced.sort());
     });
@@ -112,5 +121,41 @@ describe('awaitsMeasurement', () => {
         // No `trackId` is nothing to look up, so asking would be a row per pass for the
         // whole time a provider pick sits in the order.
         expect(awaitsMeasurement(track({ trackId: undefined }))).toBe(false);
+    });
+});
+
+describe('measurementOf, the pulse', () => {
+    const measured = (data: Record<string, unknown>, schemaVersion = 2): StoredAnalysis =>
+        ({ trackId: 'track-1', schemaVersion, data }) as unknown as StoredAnalysis;
+    /** A bar line every two seconds across the whole 210 second record. */
+    const everyBar = Array.from({ length: 106 }, (_, i) => 100 + i * 2_000);
+
+    it('keeps the tempo, its confidence and the bar lines near each end', () => {
+        const { bpm, beatConfidence, downbeats } = measurementOf(measured({ ...CUES, bpm: 120, beatConfidence: 0.93, downbeats: everyBar }));
+        expect(bpm).toBe(120);
+        expect(beatConfidence).toBe(0.93);
+        // Within sixteen seconds of the cue in (100) or the cue out (210,000), and nothing from the middle.
+        expect(downbeats).toEqual(everyBar.filter(t => t <= 16_100 || t >= 194_000));
+        expect(downbeats!.some(t => t > 20_000 && t < 190_000)).toBe(false);
+    });
+
+    it('reads no pulse from a row measured before the tracker the thresholds were set against', () => {
+        expect(measurementOf(measured({ ...CUES, bpm: 120, beatConfidence: 0.93, downbeats: everyBar }, 1)).bpm).toBeUndefined();
+    });
+
+    it('reads no pulse from a record with no cue points to place it against', () => {
+        expect(measurementOf(measured({ bpm: 120, beatConfidence: 0.93, downbeats: everyBar })).downbeats).toBeUndefined();
+    });
+
+    it('reads all three or none', () => {
+        const m = measurementOf(measured({ ...CUES, bpm: 120, downbeats: everyBar }));
+        expect(m.bpm).toBeUndefined();
+        expect(m.downbeats).toBeUndefined();
+        expect(measurementOf(measured({ ...CUES, bpm: 120, beatConfidence: 0.9, downbeats: 'nope' })).bpm).toBeUndefined();
+    });
+
+    it('drops a bar line that is not a finite number, and sorts the rest', () => {
+        const { downbeats } = measurementOf(measured({ ...CUES, bpm: 120, beatConfidence: 0.9, downbeats: [4_100, 'x', 2_100, Number.NaN, 100] }));
+        expect(downbeats).toEqual([100, 2_100, 4_100]);
     });
 });

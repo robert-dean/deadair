@@ -273,6 +273,24 @@ export interface RundownItem {
     samplePeakDb?: number;
 
     /**
+     * The record's pulse, as the sidecar measured it: its tempo, how far to trust that, and where
+     * its bars start near each end.
+     *
+     * The same snapshot the cue points are, retaken on the same terms, and absent on more of them:
+     * a record measured before the tracker ran, one it gave no answer for (spoken, free time, past
+     * 220), and every record with no cue points, since a bar line is only of use beside them. What it
+     * is FOR is lining up a blend; see `beat.align.ts`. Never filled from a tag's or a provider's
+     * tempo, which is a different claim.
+     *
+     * `downbeats` holds only the bar lines near the cue in and the cue out, in milliseconds into the
+     * file, because that is all a blend reads and the whole list is several hundred numbers on every
+     * item of a long order. See `beatsOf` in `track.measurement.ts`.
+     */
+    bpm?: number;
+    beatConfidence?: number;
+    downbeats?: number[];
+
+    /**
      * Where a published chart placed this record, when a chart is why it is here.
      *
      * Set when the item is resolved from a chart pick and never updated, on `requestId`'s rule: it

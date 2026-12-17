@@ -13,14 +13,28 @@
  */
 
 import type { StoredAnalysis } from '#modules/analysis/analysis.repository.js';
+import { GRID_WINDOW_MS, type MeasuredBeats } from '#modules/playout/beat.align.js';
 import type { MeasuredLoudness } from '#modules/playout/gain.js';
 import type { RundownTrack } from '#modules/playout/rundown.js';
 
 /** The four cue points as an item carries them: all of them, or none. */
 export type CuePointSnapshot = { cueInMs?: number; introEndMs?: number; outroStartMs?: number; cueOutMs?: number };
 
+/** The pulse as an item carries it: the bar lines near each end of the record, not all of them. */
+export type BeatSnapshot = Omit<MeasuredBeats, 'downbeats'> & { downbeats?: number[] };
+
 /** Everything one measurement contributes to an item. */
-export type TrackMeasurement = CuePointSnapshot & MeasuredLoudness;
+export type TrackMeasurement = CuePointSnapshot & MeasuredLoudness & BeatSnapshot;
+
+/**
+ * The oldest analysis version whose pulse is read.
+ *
+ * Not the analyzer's current schema version, which moves whenever the library is to be measured again for
+ * any reason, and would then hide every tempo already measured. Version 2 is the first measured by the
+ * tracker the thresholds in `beat.align.ts` were set against; a version-1 row may carry a tempo from
+ * before that, and it is not read.
+ */
+export const BEATS_SINCE_VERSION = 2;
 
 /**
  * The fields a measurement owns, and the whole list of them.
@@ -32,7 +46,18 @@ export type TrackMeasurement = CuePointSnapshot & MeasuredLoudness;
  * not the other is a `tsc` error rather than a silent half-update — see the
  * satisfies-check below it.
  */
-export const MEASUREMENT_FIELDS = ['cueInMs', 'introEndMs', 'outroStartMs', 'cueOutMs', 'loudnessLufs', 'truePeakDb', 'samplePeakDb'] as const;
+export const MEASUREMENT_FIELDS = [
+    'cueInMs',
+    'introEndMs',
+    'outroStartMs',
+    'cueOutMs',
+    'loudnessLufs',
+    'truePeakDb',
+    'samplePeakDb',
+    'bpm',
+    'beatConfidence',
+    'downbeats',
+] as const;
 
 // The list above IS the keys of the type, both ways round: a field added to
 // `TrackMeasurement` and forgotten here fails the second line, and a name here that is
@@ -56,7 +81,8 @@ void _measurementKeysAreFields;
  * untrimmed and unlevelled, which is what the station did before any of this existed.
  */
 export function measurementOf(analysis: StoredAnalysis | undefined): TrackMeasurement {
-    return { ...cuePoints(analysis), ...loudness(analysis) };
+    const cues = cuePoints(analysis);
+    return { ...cues, ...loudness(analysis), ...beatsOf(analysis, cues) };
 }
 
 /**
@@ -161,6 +187,31 @@ function taggedLoudness(data: StoredAnalysis['data'] | undefined): number | unde
     if (gainDb === undefined || referenceLufs === undefined) return undefined;
 
     return referenceLufs - gainDb;
+}
+
+/**
+ * The measured pulse as an item carries it, or nothing.
+ *
+ * All three or none, like the cue points, and only beside them: a bar line is a position in the file,
+ * and with no cue points there is no boundary to line up. A row older than {@link BEATS_SINCE_VERSION}
+ * is not read. The downbeats kept are those within `GRID_WINDOW_MS` of the cue in or the cue out,
+ * which is every one `beat.align.ts` reads, sorted, and only finite ones.
+ */
+function beatsOf(analysis: StoredAnalysis | undefined, cues: CuePointSnapshot): BeatSnapshot {
+    if (analysis === undefined || analysis.schemaVersion < BEATS_SINCE_VERSION) return {};
+    const { cueInMs, cueOutMs } = cues;
+    if (cueInMs === undefined || cueOutMs === undefined) return {};
+
+    const bpm = measurement(analysis.data.bpm);
+    const beatConfidence = measurement(analysis.data.beatConfidence);
+    const all = analysis.data.downbeats;
+    if (bpm === undefined || beatConfidence === undefined || !Array.isArray(all)) return {};
+
+    const near = (t: number) => Math.abs(t - cueInMs) <= GRID_WINDOW_MS || Math.abs(t - cueOutMs) <= GRID_WINDOW_MS;
+    const downbeats = all.filter((t): t is number => typeof t === 'number' && Number.isFinite(t) && near(t)).sort((x, y) => x - y);
+    if (downbeats.length === 0) return {};
+
+    return { bpm, beatConfidence, downbeats };
 }
 
 const measurement = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);

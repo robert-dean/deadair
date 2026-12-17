@@ -173,8 +173,9 @@ public sealed partial class CharactersViewModel(
     }
 
     /// <summary>
-    /// The two station settings that are about every character rather than one: what an unnamed host
-    /// is called, and how long a story in parts rests between tellings.
+    /// The three station settings that are about every character rather than one: what an unnamed host
+    /// is called, how long a story in parts rests between tellings, and whether the station stops using
+    /// a notebook note the operator's ratings say is not landing.
     /// </summary>
     /// <remarks>
     /// They are drawn here rather than on Settings because the override is in view here: any host with
@@ -185,13 +186,17 @@ public sealed partial class CharactersViewModel(
     {
         PresenterNameKey,
         StoryWaitKey,
+        NoteDecayKey,
     };
 
     public const string PresenterNameKey = "station.djName";
 
     public const string StoryWaitKey = "personas.threadGapMinutes";
 
-    /// <summary>The two settings as a form, or null until the station has said what it holds.</summary>
+    /// <summary>Read once a night by the station's decay pass; the notes it rests are listed under Resting on a character's page.</summary>
+    public const string NoteDecayKey = "personas.noteDecay";
+
+    /// <summary>The settings as a form, or null until the station has said what it holds.</summary>
     [ObservableProperty]
     private ConfigFormViewModel? _settingsForm;
 
@@ -207,6 +212,9 @@ public sealed partial class CharactersViewModel(
 
     [ObservableProperty]
     private string? _storyWaitSummary;
+
+    [ObservableProperty]
+    private string? _noteDecaySummary;
 
     public void PresentSettings(StationSettings settings)
     {
@@ -231,6 +239,12 @@ public sealed partial class CharactersViewModel(
                 ? read
                 : DefaultStoryWait;
         StoryWaitSummary = PersonaMemoryText.StoryWait(gap);
+
+        // Off unless the station says otherwise: a character changing on its own is opted into. The
+        // declared default is honoured, so a station that ever ships it on is read as on.
+        var decay = settings.Descriptors.FirstOrDefault(descriptor => descriptor.Key == NoteDecayKey);
+        NoteDecaySummary = PersonaMemoryText.NoteDecay(
+            FormValues.IsOn(settings.Values.TryGetValue(NoteDecayKey, out var resting) ? FormValues.Read(resting) : null, decay?.Default));
     }
 
     /// <summary>The station's own default for the story wait, restated for a station that holds none.</summary>

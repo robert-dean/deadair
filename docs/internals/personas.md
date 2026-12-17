@@ -332,9 +332,8 @@ moves that and clears `rested_at`, so waking a note wipes its slate rather than 
 night. A rollback un-rests anything rested after the moment it goes back to.
 
 **Three things it is not.** Not a delete: a rested note stays `active` to the console, the unique index and
-a rollback, and the web console draws it under Resting with "Use again". The desktop app does not yet: it
-lists a rested note as in use. Not the operator's verdict, which is
-`rejected`, and so never applied to a note the operator wrote. And **not an "already said, do not repeat"
+a rollback, and both the web console and the desktop app draw it under Resting with "Use again". Not the
+operator's verdict, which is `rejected`, and so never applied to a note the operator wrote. And **not an "already said, do not repeat"
 list**: nothing is added to any prompt, a rested note is simply not read into one, because telling a model
 what it may not say makes the thing more available to it. A station that has never rated anything rests
 nothing whatever the switch says, which is the property #25 asked of any decay rule: a character does not

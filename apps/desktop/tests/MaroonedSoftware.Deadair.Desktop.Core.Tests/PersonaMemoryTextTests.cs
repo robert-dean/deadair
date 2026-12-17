@@ -63,6 +63,13 @@ public class PersonaMemoryTextTests
         Assert.Contains(said, PersonaMemoryText.StoryWait(minutes), StringComparison.Ordinal);
 
     [Fact]
+    public void NoteDecaySaysWhereARestedNoteGoesOnlyWhenItIsOn()
+    {
+        Assert.Contains("Resting", PersonaMemoryText.NoteDecay(on: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("Resting", PersonaMemoryText.NoteDecay(on: false), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AMomentThatIsNotATimeIsShownAsSent()
     {
         Assert.Equal("yesterday", PersonaMemoryText.Moment("yesterday"));

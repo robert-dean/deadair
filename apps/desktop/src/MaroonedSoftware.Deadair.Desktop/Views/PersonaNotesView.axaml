@@ -35,6 +35,10 @@
                             <Button Classes="ghost" FontSize="11" Padding="8,2" Content="Delete" IsVisible="{Binding IsActive}"
                                     Command="{Binding $parent[UserControl].((vm:PersonaNotesViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}" />
+                            <!-- A rested note's one way back; it is a state write, as the console's is. -->
+                            <Button Classes="ghost" FontSize="11" Padding="8,2" Content="Use again" IsVisible="{Binding IsResting}"
+                                    Command="{Binding $parent[UserControl].((vm:PersonaNotesViewModel)DataContext).AcceptCommand}"
+                                    CommandParameter="{Binding}" />
                             <Button Classes="ghost" FontSize="11" Padding="8,2" Content="Use anyway" IsVisible="{Binding IsRejected}"
                                     Command="{Binding $parent[UserControl].((vm:PersonaNotesViewModel)DataContext).AcceptCommand}"
                                     CommandParameter="{Binding}" />
@@ -67,6 +71,13 @@
                 <ItemsControl ItemsSource="{Binding InUse}" />
                 <TextBlock Classes="dimmed" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}"
                            Text="This character has accumulated nothing yet, which is an ordinary state: its breaks are written from its sheet alone. Write a note, or let the station propose one from what it has already said." />
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasResting}">
+                <TextBlock Classes="eyebrow" Text="Resting" />
+                <ItemsControl ItemsSource="{Binding Resting}" />
+                <TextBlock Classes="dimmed" FontSize="11" TextWrapping="Wrap"
+                           Text="The station stopped using these because you disliked more of the breaks they were in than you liked. Using one again, or editing it, puts it back and starts its count afresh." />
             </StackPanel>
 
             <StackPanel Spacing="6" IsVisible="{Binding HasTurnedDown}">

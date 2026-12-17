@@ -88,6 +88,27 @@ describe('RatingsFileService', () => {
         expect(reading.dropped).toEqual(['Lullaby by Low: not in this library']);
     });
 
+    it('announces the dislikes once for the whole file, and a like not at all', async () => {
+        const { service, announce } = harness({
+            artists: [{ id: 'a1', artistKey: k('Low'), name: 'Low', rating: 0 }],
+            tracks: [
+                { id: 't1', artistKey: k('Low'), key: k('Words'), name: 'Words', rating: 0 },
+                { id: 't2', artistKey: k('Low'), key: k('Sunflower'), name: 'Sunflower', rating: 0 },
+            ],
+        });
+        await service.importFile(
+            file({
+                artists: [{ artist: 'Low', rating: 'liked' }],
+                tracks: [
+                    { artist: 'Low', title: 'Words', rating: 'disliked' },
+                    { artist: 'Low', title: 'Sunflower', rating: 'disliked' },
+                ],
+            }),
+        );
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith('track', 't1', 'Words', 'disliked');
+    });
+
     it('says an opinion it replaces is a change', async () => {
         const { service } = harness({ albums: [{ id: 'b1', artistKey: k('Low'), key: k('Cest'), name: 'Cest', rating: 1 }] });
         const reading = await service.importFile(file({ albums: [{ artist: 'Low', album: "C'est", rating: 'disliked' }] }));

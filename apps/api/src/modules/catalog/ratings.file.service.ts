@@ -92,6 +92,11 @@ export class RatingsFileService {
         const reading: RatingsFileReading = { adding: [], changing: [], skipped: [], dropped: [], notices: [] };
 
         const planned = planRatings(file, { artists, albums, tracks });
+        // The first dislike written, announced once after the loop. The director's veto re-reads the
+        // whole running order against every stored rating whatever was named, so one announcement
+        // covers the import; one per row would send the director a burst of identical edits, each
+        // with its own feed line, for a file that can hold thousands of dislikes.
+        let disliked: { level: Planned['level']; id: string; name: string } | undefined;
         for (const entry of planned) {
             if (entry.rows.length === 0) {
                 reading.dropped.push(`${entry.label}: not in this library`);
@@ -108,9 +113,10 @@ export class RatingsFileService {
 
             for (const row of changed) {
                 await this.write(entry.level, row.id, column);
-                this.announcer.announce(entry.level, row.id, row.name, entry.rating);
+                if (entry.rating === 'disliked') disliked ??= { level: entry.level, id: row.id, name: row.name };
             }
         }
+        if (disliked !== undefined) this.announcer.announce(disliked.level, disliked.id, disliked.name, 'disliked');
 
         return reading;
     }

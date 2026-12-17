@@ -18,7 +18,8 @@
 import type { CoverLookup } from '#modules/art/cover.resolver.js';
 import { isRenderItem } from '#modules/render/segment.source.js';
 import { stationArtwork, stationOrigin } from '#modules/stream/stream.settings.js';
-import { blendFor, type MeasuredCuePoints } from './crossfade.js';
+import { alignBlend, type AlignableRecord, type BeatAlignment } from './beat.align.js';
+import { blendFor } from './crossfade.js';
 import { duckBedLufsFor, gainFor, type DuckSettings, programmeGainFor, speechAimLufs, speechGainFor, type MeasuredLoudness } from './gain.js';
 import { CUT_FADE_MS, type RundownItem } from './rundown.js';
 
@@ -140,6 +141,19 @@ export interface AnnotationContext {
     /** Whether a blend hands the bass over, read per hand-over. See `HANDOVER_SETTING_KEY` in `crossfade.ts`. */
     handover: boolean;
     /**
+     * Whether a blend between two steady records starts on the beat, read per hand-over. See
+     * `BEAT_ALIGN_SETTING_KEY` in `crossfade.ts` and {@link alignmentOutOf}.
+     */
+    beatAlign?: boolean;
+    /**
+     * The boundary out of this item as {@link alignmentOutOf} lined it up, when it did.
+     *
+     * Decided by the pusher before the item is stamped, because it moves the item's own cue out, and
+     * carried here so the blend stamped is the lined-up one rather than one recomputed from the moved
+     * cue. Absent is the plain blend.
+     */
+    alignment?: BeatAlignment;
+    /**
      * What the station calls itself, as the setting currently stands. See
      * {@link listenerTitle}, which is the only thing that reads it.
      *
@@ -154,7 +168,7 @@ export interface AnnotationContext {
      * has to be: a blend is a property of the boundary, so the length cannot be
      * decided from either record alone.
      */
-    next?: MeasuredCuePoints;
+    next?: AlignableRecord;
     /**
      * The blend the PREVIOUS boundary was stamped with, in milliseconds.
      *
@@ -633,7 +647,44 @@ export function blendOutOf(item: RundownItem, context: AnnotationContext): numbe
     // cut whose successor was stamped a hard join buffered a tenth of a second and never faded at all.
     const fade = cutFadeOf(item);
     if (fade !== undefined) return fade;
+    if (context.alignment !== undefined) return context.alignment.blendMs;
     return blendFor(item, context.next, context);
+}
+
+/**
+ * The boundary out of this record lined up on the beat, or `undefined` for the plain blend.
+ *
+ * Only when the operator asked for it, and never where something else already owns the boundary: a
+ * link said over this record's end (a hard join), and a record cut short for a hard marker (a fade
+ * out). Everything about whether the two records' pulses can be lined up is `alignBlend`'s.
+ *
+ * The far side of a lined-up boundary is moved onto its downbeat when it is handed over, by the
+ * pusher, and only when nothing has been timed from its old start: see {@link alignedStartFor}.
+ */
+export function alignmentOutOf(item: RundownItem, context: AnnotationContext): BeatAlignment | undefined {
+    if (context.beatAlign !== true || context.next === undefined) return undefined;
+    if (isRenderItem(item) || item.voice?.endOf === true || cutOf(item) !== undefined) return undefined;
+    return alignBlend(item, context.next, context);
+}
+
+/**
+ * Where an item starts when the boundary into it was lined up on the beat, or `undefined` to leave it.
+ *
+ * `into` is what the pusher remembered from the hand-over before: the item that boundary was lined up
+ * against, and the downbeat it starts on. Honoured only for that item, so an order that changed in
+ * between moves nothing, and never for a record carrying a talk-up: its runway was measured from the
+ * cue in it was planned with, and starting it up to a bar later would put the voice over the singing.
+ * Left alone, such a record is still inside the blend the outgoing one was stamped with, because a
+ * lined-up blend is never longer than the intro after the downbeat.
+ */
+export function alignedStartFor(item: RundownItem, into: { id: string; cueInMs: number } | undefined): number | undefined {
+    if (into === undefined || into.id !== item.id) return undefined;
+    if (item.voice !== undefined) return undefined;
+    // Lined up against the snapshot named before this record was prepared. A measurement retaken since
+    // can have moved its cue points, and an old downbeat outside the new intro would start it wrongly.
+    if (item.cueInMs === undefined || item.introEndMs === undefined) return undefined;
+    if (into.cueInMs < item.cueInMs || into.cueInMs >= item.introEndMs) return undefined;
+    return into.cueInMs;
 }
 
 /**

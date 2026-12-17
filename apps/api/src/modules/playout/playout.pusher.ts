@@ -5,6 +5,8 @@ import { CoverResolver } from '#modules/art/cover.resolver.js';
 import { Heartbeat, HEARTBEATS } from '#modules/shared/heartbeat.js';
 import { StationBus } from '#modules/shared/station.bus.js';
 import {
+    alignedStartFor,
+    alignmentOutOf,
     annotateUri,
     blendOutOf,
     duckAnnotations,
@@ -28,7 +30,7 @@ import {
     resolveTargetLufs,
     type DuckSettings,
 } from './gain.js';
-import { DEFAULT_HANDOVER, HANDOVER_SETTING_KEY } from './crossfade.js';
+import { BEAT_ALIGN_SETTING_KEY, DEFAULT_BEAT_ALIGN, DEFAULT_HANDOVER, HANDOVER_SETTING_KEY } from './crossfade.js';
 import { settingIsOn } from '#modules/shared/setting.flags.js';
 import { cutToEndBy, earlyByMs, nextStartsAt } from './end.by.js';
 import { heldBy, PLAYOUT_LEAD, PlayoutControlClient, type QueueStatus } from './liquidsoap.control.js';
@@ -149,6 +151,12 @@ export class PlayoutPusher {
      * the next item begins a boundary with nothing on the other side of it.
      */
     private previousBlendMs = 0;
+    /**
+     * Where the next item starts, when the boundary into it was lined up on the beat: the item that
+     * boundary was lined up against, and its downbeat. The other half of the same fact as
+     * {@link previousBlendMs}, held for the same reason and cleared with it. See `alignedStartFor`.
+     */
+    private alignedInto?: { id: string; cueInMs: number };
     /**
      * The foreign on-air item this loop has already taken the player back from.
      *
@@ -275,6 +283,7 @@ export class PlayoutPusher {
                 // is not the far side of any boundary. Left alone it would stamp a start
                 // buffer against a record that no longer precedes it.
                 this.previousBlendMs = 0;
+                this.alignedInto = undefined;
                 // An armed cue belongs to a record that is no longer going to air, either way.
                 // `/control/offair` clears it too, but a replacement does not go through that, and
                 // a cue left armed would fire over the first record of the NEW running order.
@@ -517,6 +526,7 @@ export class PlayoutPusher {
                     levelingEnabled: this.levelingEnabled(),
                     crossfade: this.rundown.crossfade(),
                     handover: settingIsOn(this.config, HANDOVER_SETTING_KEY, DEFAULT_HANDOVER),
+                    beatAlign: settingIsOn(this.config, BEAT_ALIGN_SETTING_KEY, DEFAULT_BEAT_ALIGN),
                     stationName: this.stationName(),
                     publicUrl: this.publicUrl(),
                     ...(this.covers === undefined ? {} : { covers: this.covers }),
@@ -526,7 +536,16 @@ export class PlayoutPusher {
                 // A record in front of a hard marker is cut here, against what is on air now, so it
                 // ends on the marker's time. See `end.by.ts`.
                 const onAirNow = this.rundown.nowPlaying();
-                const item = cutToEndBy(pulled.item, onAirNow, this.previousBlendMs, Date.now());
+                // The boundary into this record was lined up on the beat, so it starts on its downbeat. Moved
+                // before the cut is worked out, so a cut is measured from where the record really starts.
+                const alignedStart = alignedStartFor(pulled.item, this.alignedInto);
+                const started = alignedStart === undefined ? pulled.item : { ...pulled.item, cueInMs: alignedStart };
+                const cut = cutToEndBy(started, onAirNow, this.previousBlendMs, Date.now());
+                // And the boundary out of it, lined up against what follows. It moves this record's own
+                // cue out, so the blend stamped is the lined-up one carried on the context.
+                const alignment = alignmentOutOf(cut, context);
+                const item = alignment === undefined ? cut : { ...cut, cueOutMs: alignment.outgoingCueOutMs };
+                const stamped = alignment === undefined ? context : { ...context, alignment };
                 // The order arrived earlier than the planner sized this for, and nothing here can make
                 // it longer: the hard marker behind it will air early. Said where an operator looks.
                 const early = earlyByMs(item, nextStartsAt(onAirNow, this.previousBlendMs, Date.now()));
@@ -538,7 +557,19 @@ export class PlayoutPusher {
                         endBy: new Date(item.endBy!).toISOString(),
                     });
                 }
-                const landed = await this.control.push(annotateUri(itemAnnotations(item, context), pulled.url));
+                const landed = await this.control.push(annotateUri(itemAnnotations(item, stamped), pulled.url));
+                if (landed && (alignedStart !== undefined || alignment !== undefined)) {
+                    this.rundown.noteCues(item.id, {
+                        ...(alignedStart === undefined ? {} : { cueInMs: alignedStart }),
+                        ...(alignment === undefined ? {} : { cueOutMs: alignment.outgoingCueOutMs }),
+                    });
+                    this.logger.debug('playout: a blend lined up on the beat', {
+                        item: item.id,
+                        title: item.title,
+                        ...(alignedStart === undefined ? {} : { startsOnMs: alignedStart }),
+                        ...(alignment === undefined ? {} : { blendMs: alignment.blendMs, stopsOnMs: alignment.outgoingCueOutMs }),
+                    });
+                }
                 if (landed && item.cutAtMs !== undefined) {
                     this.rundown.noteCut(item.id, item.cutAtMs);
                     this.logger.info('playout: cutting a record short so the hard marker after it airs on time', {
@@ -551,7 +582,11 @@ export class PlayoutPusher {
 
                 // Remembered AFTER the push, so a push that did not land does not leave the
                 // next item claiming to blend into a record the player never got.
-                this.previousBlendMs = landed ? blendOutOf(item, context) : 0;
+                this.previousBlendMs = landed ? blendOutOf(item, stamped) : 0;
+                this.alignedInto =
+                    landed && alignment !== undefined && pulled.next?.id !== undefined
+                        ? { id: pulled.next.id, cueInMs: alignment.incomingCueInMs }
+                        : undefined;
 
                 // Armed as the record is handed over, which is the earliest honest moment: the id
                 // exists, the item is committed, and the script waits for that record to actually

@@ -22,7 +22,7 @@ import {
     SPEECH_TRIM_KEY,
     TARGET_LUFS_KEY,
 } from '#modules/playout/gain.js';
-import { DEFAULT_HANDOVER, HANDOVER_SETTING_KEY } from '#modules/playout/crossfade.js';
+import { BEAT_ALIGN_SETTING_KEY, DEFAULT_BEAT_ALIGN, DEFAULT_HANDOVER, HANDOVER_SETTING_KEY } from '#modules/playout/crossfade.js';
 import { DEFAULT_TRACK_CACHE_MAX_BYTES, TRACK_CACHE_MAX_BYTES_KEY } from '#modules/playout/audio/track.cache.limit.js';
 import {
     DEFAULT_ORPHAN_GRACE_HOURS,
@@ -1583,6 +1583,14 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
         type: 'boolean',
         default: DEFAULT_HANDOVER,
         help: 'In a blend of three seconds or more, the record that is ending thins out, and the two basslines swap rather than play on top of each other. It is heard most on a long blend between two records that clash, and the blend sits a little quieter for about a second at the swap. Shorter blends, and everything outside a blend, are not changed.',
+    },
+    {
+        group: 'rotation',
+        key: BEAT_ALIGN_SETTING_KEY,
+        label: 'Start a blend on the beat',
+        type: 'boolean',
+        default: DEFAULT_BEAT_ALIGN,
+        help: "When two records with a steady, measured beat are close enough in tempo, the blend starts on a bar line of both and lasts whole bars, so the two beats land together instead of flamming. The record that is ending stops up to a bar earlier and the next one starts up to a bar later, never outside the blend the station would have made anyway. It needs the beat tracker's measurement on both records, so most pairs blend as before, and more will as the library is measured.",
     },
 
     // ── playout ────────────────────────────────────────────────────────────────

@@ -70,6 +70,16 @@ export const MAX_BLEND_MS = 12_000;
 export const HANDOVER_SETTING_KEY = 'rotation.handover';
 export const DEFAULT_HANDOVER = false;
 
+/**
+ * Whether a blend between two steady records starts on a downbeat of both, rather than wherever their
+ * measured ends meet.
+ *
+ * A setting on {@link HANDOVER_SETTING_KEY}'s argument: it changes where a blend starts and how long it
+ * is, never whether there is one. Read through `settingIsOn`, per hand-over. See `beat.align.ts`.
+ */
+export const BEAT_ALIGN_SETTING_KEY = 'rotation.beatAlign';
+export const DEFAULT_BEAT_ALIGN = false;
+
 /** What the boundary depends on beyond the two records. */
 export interface BlendRules {
     /**

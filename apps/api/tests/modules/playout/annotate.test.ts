@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    alignedStartFor,
+    alignmentOutOf,
     blendOutOf,
     CUT_KEY,
     cutFadeOf,
@@ -504,5 +506,80 @@ describe('cutFadeOf', () => {
 
     it('is nothing for an item that is not cut', () => {
         expect(cutFadeOf({ durationMs: 120_000 })).toBeUndefined();
+    });
+});
+
+describe('alignmentOutOf', () => {
+    /** A steady 120 BPM record in 4/4: a bar line every two seconds from `firstBarMs`. */
+    const steady = (id: string, introMs: number, outroMs: number, firstBarMs: number, extra: Partial<RundownItem> = {}): RundownItem => ({
+        ...record(-14),
+        id,
+        cueInMs: 0,
+        introEndMs: introMs,
+        outroStartMs: 200_000,
+        cueOutMs: 200_000 + outroMs,
+        bpm: 120,
+        beatConfidence: 0.95,
+        downbeats: Array.from({ length: 116 }, (_, i) => firstBarMs + i * 2_000),
+        ...extra,
+    });
+    const next = steady('b', 12_000, 30_000, 520);
+    const aligning = (extra: Partial<AnnotationContext> = {}): AnnotationContext => ({
+        ...context(true),
+        crossfade: true,
+        beatAlign: true,
+        next,
+        ...extra,
+    });
+
+    it('lines the boundary up when asked to', () => {
+        expect(alignmentOutOf(steady('a', 0, 30_000, 250), aligning())).toEqual({ blendMs: 10_000, outgoingCueOutMs: 228_250, incomingCueInMs: 520 });
+    });
+
+    it('does nothing unless asked to', () => {
+        expect(alignmentOutOf(steady('a', 0, 30_000, 250), aligning({ beatAlign: false }))).toBeUndefined();
+        expect(alignmentOutOf(steady('a', 0, 30_000, 250), { ...aligning(), beatAlign: undefined })).toBeUndefined();
+    });
+
+    it('leaves a boundary something else owns', () => {
+        // A link over the record's end is a hard join, and a cut record fades out.
+        expect(
+            alignmentOutOf(steady('a', 0, 30_000, 250, { voice: { segmentId: 's', atMs: 0, endOf: true } as RundownItem['voice'] }), aligning()),
+        ).toBeUndefined();
+        expect(alignmentOutOf(steady('a', 0, 30_000, 250, { cutAtMs: 215_000 }), aligning())).toBeUndefined();
+    });
+
+    it('stamps the lined-up blend rather than one recomputed from the moved cue out', () => {
+        const a = steady('a', 0, 30_000, 250);
+        const alignment = alignmentOutOf(a, aligning())!;
+        expect(blendOutOf({ ...a, cueOutMs: alignment.outgoingCueOutMs }, aligning({ alignment }))).toBe(10_000);
+    });
+});
+
+describe('alignedStartFor', () => {
+    const into = { id: 'b', cueInMs: 520 };
+
+    it('starts the record the boundary was lined up against on its downbeat', () => {
+        expect(alignedStartFor({ ...record(-14), cueInMs: 0, introEndMs: 12_000, id: 'b' }, into)).toBe(520);
+    });
+
+    it('moves nothing when a different record came next', () => {
+        expect(alignedStartFor({ ...record(-14), cueInMs: 0, introEndMs: 12_000, id: 'c' }, into)).toBeUndefined();
+        expect(alignedStartFor({ ...record(-14), cueInMs: 0, introEndMs: 12_000, id: 'b' }, undefined)).toBeUndefined();
+    });
+
+    it('moves nothing when the record was measured again and the downbeat is no longer inside its intro', () => {
+        expect(alignedStartFor({ ...record(-14), id: 'b', cueInMs: 800, introEndMs: 12_000 }, into)).toBeUndefined();
+        expect(alignedStartFor({ ...record(-14), id: 'b', cueInMs: 0, introEndMs: 500 }, into)).toBeUndefined();
+        expect(alignedStartFor({ ...record(-14), id: 'b' }, into)).toBeUndefined();
+    });
+
+    it('never moves a record carrying a talk-up, whose runway was timed from its old start', () => {
+        expect(
+            alignedStartFor(
+                { ...record(-14), cueInMs: 0, introEndMs: 12_000, id: 'b', voice: { segmentId: 's', atMs: 0 } as RundownItem['voice'] },
+                into,
+            ),
+        ).toBeUndefined();
     });
 });

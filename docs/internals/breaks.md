@@ -1051,7 +1051,8 @@ or "AI" on a political day is never evidence. **The rule is code, not a judgemen
 sixteen pairs, every one one story or a story and its follow-up, and the closest pairs it left apart were
 true ones, which is the direction to be wrong in (a miss is the repeat this replaced; a wrong join is a
 story nobody hears). Things it gets wrong on purpose: a roundup ("News Wrap") joins whatever it summarises,
-and a market selloff and the next day's rebound are one story to it. `BulletinSource.oneOfEach` keeps the
+and a market selloff and the next day's rebound are one story to it (the rebound airs anyway, as an update;
+see below). `BulletinSource.oneOfEach` keeps the
 first story of each event in the order the roster reached them, and logs each drop at debug with both
 headlines and the shared evidence. **Across bulletins it is `ReadLog.coveredBy`**: each kept story's
 signature is written through beside its key, to a second sorted set (`bulletin-read-about`) so the first
@@ -1065,6 +1066,24 @@ a bulletin a story at worst, never a repeat. Names are read only in a language t
 Not an embedding and not a model: no `llm` capability returns vectors, a bulletin is assembled minutes
 before air through the one model slot, and this is replayable over a saved window, which is how it was
 tuned.
+
+**A story that has MOVED since it was read is read again, as an update** (`updateOn`, behind
+`rotation.newsReadUpdates`, on by default). Joining by what a story is about cannot tell a second newsroom's
+copy of the news from the news having changed: "At least 24 dead in Texas floods" and, a day later, "Death toll
+from Texas floods climbs to 104" are one story to `sameStory`, so the second, the day's most important news,
+was skipped as read. A covered story is an update when its publisher dated it AFTER the station read the
+earlier one, and its HEADLINE carries a figure (a token with a digit, not a CVE id) the earlier story's
+signature never had. Both halves are load-bearing: a wording already published when the first was read is
+another newsroom's copy whatever its figures say, and a figure further down an article is as often background
+as news. No date is no update, a headline read word for word never is one, and one-digit figures are invisible
+to it because `signatureOf` drops them. The rule is code and language-neutral (no "rises" or "climbs"). An
+update stays unread, so it takes a place in the bulletin like fresh news and is then kept in the log under its
+own headline and signature, so the bulletin after it does not read it again and a FURTHER update needs a figure
+the update did not have. It carries `BreakStory.follows` (the earlier headline and when it was read), and the
+model writer is told beside that story that it is an update and to lead with what changed. The floor says
+nothing extra: it reads only the publisher's words and the operator's phrasings, and an update's own headline
+already says what moved. Each one is logged at debug with both headlines and the new figures. Not yet on the
+breaking path, which still declines anything the log covers.
 
 **A news show's edition spends its stories too** (`editionHeadlines`). An episode of one of the station's own
 shows, once the director places it in the running order, keeps the headlines of its linked sources in the

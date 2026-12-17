@@ -759,6 +759,64 @@ describe('what the station has already read', () => {
         });
     });
 
+    // One story to `sameStory`, and the second the story having MOVED. Modelled on the Texas Hill
+    // Country floods of July 2025, teasers reworded.
+    describe('a story that has moved since it was read', () => {
+        const LATER = NOW + 3 * 3_600_000;
+        const first = item('At least 24 dead after flash floods in the Texas Hill Country', {
+            summary: 'The Guadalupe River rose 26 feet before dawn, and girls from Camp Mystic in Kerr County are missing.',
+        });
+        const update = (publishedAt: string): NewsItem =>
+            item('Death toll from Texas floods climbs to 104', {
+                id: 'ap-104',
+                feedId: 'deadair.rss:us',
+                publishedAt,
+                summary: 'Searchers in Kerr County are still looking for girls missing from Camp Mystic along the Guadalupe River.',
+            });
+        const gallery = item('Gallery opens a new wing');
+
+        const twice = async (later: NewsItem, values: Record<string, unknown> = {}) => {
+            const read = readLog();
+            await build({ items: [first], read }, values).source.storiesFor(NEWS_KIND, undefined, NOW);
+            return { read, bulletin: await build({ items: [first, later, gallery], read }, values).source.storiesFor(NEWS_KIND, undefined, LATER) };
+        };
+
+        it('reads it as an update, saying which story it follows and when that was read', async () => {
+            const { bulletin } = await twice(update('2026-08-15T14:00:00.000Z'));
+
+            expect(bulletin?.stories).toEqual([
+                expect.objectContaining({
+                    headline: 'Death toll from Texas floods climbs to 104.',
+                    follows: { headline: 'At least 24 dead after flash floods in the Texas Hill Country.', readAt: new Date(NOW).toISOString() },
+                }),
+                expect.not.objectContaining({ follows: expect.anything() }),
+            ]);
+            expect(bulletin?.recap).toBeUndefined();
+            expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining('read as an update'), expect.objectContaining({ figures: ['104'] }));
+        });
+
+        it('passes over a wording that was already published when the first was read, whatever its figures', async () => {
+            const { bulletin } = await twice(update('2026-08-15T11:30:00.000Z'));
+
+            expect(bulletin?.stories.map(story => story.headline)).toEqual(['Gallery opens a new wing.']);
+        });
+
+        it('passes over it when the operator has turned updates off', async () => {
+            const { bulletin } = await twice(update('2026-08-15T14:00:00.000Z'), { [BULLETIN_KEYS.readUpdates]: 'false' });
+
+            expect(bulletin?.stories.map(story => story.headline)).toEqual(['Gallery opens a new wing.']);
+        });
+
+        it('spends the update, so the bulletin after it does not read it again', async () => {
+            const later = update('2026-08-15T14:00:00.000Z');
+            const { read } = await twice(later);
+
+            const next = await build({ items: [first, later, gallery], read }).source.storiesFor(NEWS_KIND, undefined, LATER + 1_800_000);
+
+            expect(next).toEqual({ stories: [] });
+        });
+    });
+
     it('declines the slot when everything in the window has been read', async () => {
         // Silence rather than a repeat, on the same argument the freshness window is on: a listener
         // cannot tell a station reading this morning's headlines again from one that is simply wrong.

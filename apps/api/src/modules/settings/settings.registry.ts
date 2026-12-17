@@ -62,6 +62,7 @@ import {
     BULLETIN_KEYS,
     DEFAULT_CATEGORY_FALLBACK,
     DEFAULT_MAX_AGE_HOURS,
+    DEFAULT_READ_UPDATES,
     DEFAULT_REPEAT_WHEN_READ,
     DEFAULT_STORY_COUNT_MAX,
     DEFAULT_STORY_COUNT_MIN,
@@ -1404,6 +1405,18 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
             { value: 'repeat', label: 'Repeat the oldest' },
         ],
         help: 'What a bulletin does when the feeds have nothing new since the last one. Skipping keeps the news new: a listener cannot tell this morning’s headlines read again at teatime from a station that is wrong. Repeating reads again the stories read longest ago, still within How old a story may be, presented as a round-up of the day’s headlines. The activity feed says once that bulletins have started repeating.',
+    },
+    {
+        group: 'bulletins',
+        key: BULLETIN_KEYS.readUpdates,
+        label: 'Read a story again when it has moved on',
+        type: 'boolean',
+        default: DEFAULT_READ_UPDATES,
+        help:
+            'A story the station has already read is not read again under another newsroom’s headline. This lets one through when it is ' +
+            'an update: published after the station read the first, with a figure in its headline the first never had, such as a death ' +
+            'toll that has risen or a market that has turned. A presenter writing with a model is told it is an update and leads with what changed. Turn it ' +
+            'off if late copies of a story are being read as updates.',
     },
     {
         group: 'bulletins',

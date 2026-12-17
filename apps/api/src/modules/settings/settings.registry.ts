@@ -137,6 +137,7 @@ import { LLM_PLUGIN_KEY } from '#modules/llm/llm.settings.js';
 import { ALWAYS_REACH_DEFAULT, MUSIC_SEARCH_KEYS } from '#modules/llm/music.search.tool.js';
 import { MODEL_FACTS_DEFAULT, MODEL_FACTS_KEYS } from '#modules/enrichment/fact.extraction.service.js';
 import { PERSONA_NOTES_DEFAULT, PERSONA_NOTES_KEYS } from '#modules/personas/persona.distil.service.js';
+import { PERSONA_NOTE_DECAY_DEFAULT, PERSONA_NOTE_DECAY_KEY } from '#modules/personas/persona.note.decay.service.js';
 import { PERSONA_STORIES_DEFAULT, PERSONA_STORIES_KEYS } from '#modules/personas/persona.story.pass.service.js';
 import { DEFAULT_PERSONA_REASONING, PERSONA_MODEL_KEY, PERSONA_REASONING_KEY } from '#modules/personas/persona.writer.js';
 import { MODEL_LIST_COLUMN } from '#modules/llm/model.list.js';
@@ -2462,6 +2463,17 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
             'How long a presenter leaves a story in parts, or a running joke, before coming back to it. Long enough that a listener hears ' +
             'the character return to something rather than dwell on it. The lowest setting is a floor rather than a suggestion: breaks are ' +
             'written several records ahead, and below it two of them can be handed the same part.',
+    },
+    {
+        group: 'personas',
+        key: PERSONA_NOTE_DECAY_KEY,
+        label: 'Let characters stop using notes that are not landing',
+        type: 'boolean',
+        default: PERSONA_NOTE_DECAY_DEFAULT,
+        help:
+            "Once a night, any note the station wrote in a character's notebook stops being used in breaks when you have disliked at least two breaks it was in, " +
+            'and more than you liked. It is not deleted: it stays in the notebook marked as resting, and accepting or editing it puts it back in use. ' +
+            'Notes you wrote yourself are never rested, and nothing happens until you rate breaks.',
     },
     {
         group: 'personas',

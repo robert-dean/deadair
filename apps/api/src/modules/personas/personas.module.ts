@@ -5,6 +5,7 @@ import { PersonaRepository } from './persona.repository.js';
 import { PersonaAuditionRepository } from './persona.audition.repository.js';
 import { PersonaAuditionService } from './persona.audition.service.js';
 import { PersonaDistilService } from './persona.distil.service.js';
+import { PersonaNoteDecayService } from './persona.note.decay.service.js';
 import { PersonaExportService } from './persona.export.service.js';
 import { PersonaImportService } from './persona.import.service.js';
 import { PersonaNotesRepository } from './persona.notes.repository.js';
@@ -66,6 +67,9 @@ export const PersonasModule: ServerKitModule = {
         // `PersonaRehearsalService` does into the director and is fine for the same reason: this
         // list is a lifecycle order, not a resolution order.
         registry.register(PersonaDistilService).useClass(PersonaDistilService).asScoped();
+        // Run by the same cron job, before the distil pass, and it reads only this module's own
+        // repository and the ratings beside the script history.
+        registry.register(PersonaNoteDecayService).useClass(PersonaNoteDecayService).asScoped();
         // The same arrangement one table over, and resolved by its own cron job. It reaches no
         // further than this module and the LLM one, which is why it is registered beside the pass it
         // is modelled on rather than anywhere more careful.

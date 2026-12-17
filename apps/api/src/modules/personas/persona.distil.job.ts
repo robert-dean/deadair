@@ -3,7 +3,9 @@ import { JobContext } from '@maroonedsoftware/jobbroker';
 import { Logger } from '@maroonedsoftware/logger';
 import { PlainJob } from '#modules/jobs/plain.job.js';
 import { withRunBudget } from '#modules/jobs/run.budget.js';
+import { errorText } from '#modules/shared/error.text.js';
 import { PersonaDistilService } from './persona.distil.service.js';
+import { PersonaNoteDecayService } from './persona.note.decay.service.js';
 
 /**
  * How long a run may keep reading before it stops.
@@ -16,7 +18,8 @@ import { PersonaDistilService } from './persona.distil.service.js';
 export const RUN_BUDGET_MS = 10 * 60 * 1000;
 
 /**
- * The nightly pass that reads each character's own breaks back to it.
+ * The nightly pass that reads each character's own breaks back to it, and rests the notes its
+ * ratings say are not landing (`PersonaNoteDecayService`).
  *
  * A plain `Job` rather than a `TransactionalJob`, following `FactExtractionJob`: this is a walk over
  * several characters and each settles on its own, so wrapping the pass would hold one snapshot open
@@ -31,6 +34,7 @@ export const RUN_BUDGET_MS = 10 * 60 * 1000;
 export class PersonaDistilJob extends PlainJob {
     constructor(
         private readonly distil: PersonaDistilService,
+        private readonly decay: PersonaNoteDecayService,
         context: JobContext,
         container: Container,
         logger: Logger,
@@ -39,6 +43,14 @@ export class PersonaDistilJob extends PlainJob {
     }
 
     protected async execute(_payload?: object, signal?: AbortSignal): Promise<void> {
+        // The decay pass first, and in this job for the distil pass's own reason: it reads ratings,
+        // which `render.prune_script_history` sweeps with their attempts. Before the distil pass, so
+        // a slow model cannot spend the run budget it needs. Best-effort: a failure here costs one
+        // night's decay and never the pass that follows.
+        await this.decay
+            .run()
+            .catch(error => this.logger.warn(`personas: could not rest notes the ratings say are not landing (${errorText(error)})`));
+
         const { result, outOfTime } = await withRunBudget(RUN_BUDGET_MS, signal, async stop => await this.distil.run(stop));
 
         // Quiet when there was nothing to do, which is every run on a station with the setting off,

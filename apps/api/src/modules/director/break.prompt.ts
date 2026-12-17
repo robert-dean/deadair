@@ -1822,6 +1822,14 @@ function describeStory(story: BreakStory): string {
     const lines = [`- Headline: ${story.headline}`];
     const told = story.body ?? story.summary;
     if (told) lines.push(`  Story: ${told}`);
+    // An update on a story already read on air. Said beside the story rather than in the opening,
+    // because a bulletin can hold one update among fresh news, and said with the earlier headline so
+    // the model can tell the listener what has moved rather than telling the story from the start.
+    if (story.follows !== undefined) {
+        lines.push(
+            `  An update: you read this story on air earlier, as "${story.follows.headline}". Say it is an update, and lead with what has changed.`,
+        );
+    }
     // Deliberately not offered as something to say. Attribution is a station's own decision — some
     // read it, some never do — and a model shown a publisher's name will credit it in a sentence
     // the operator never asked for.

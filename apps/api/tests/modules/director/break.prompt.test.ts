@@ -1373,6 +1373,26 @@ describe('breakPrompt', () => {
 
             expect(said).not.toContain('World news');
         });
+
+        it('says which story is an update, and on what the station read earlier', () => {
+            const said = user(
+                prompt({
+                    kind: 'news',
+                    stories: [
+                        { headline: 'Bridge reopens.' },
+                        {
+                            headline: 'Death toll from Texas floods climbs to 104',
+                            follows: { headline: 'At least 24 dead in Texas floods', readAt: '2026-12-16T09:00:00.000Z' },
+                        },
+                    ],
+                }),
+            );
+
+            expect(said).toContain('An update: you read this story on air earlier, as "At least 24 dead in Texas floods"');
+            // Only beside the story that is one, never beside the fresh news before it.
+            expect(said.match(/An update:/g)).toHaveLength(1);
+            expect(said.indexOf('An update:')).toBeGreaterThan(said.indexOf('Texas floods climbs'));
+        });
     });
 
     describe('what half of the day it is', () => {

@@ -117,6 +117,17 @@ const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’.-]*[\p{L}\p{N}]|[\p{L}\p{N}]/gu;
 
 const CVE = /^cve-\d{4}-\d{4,}$/;
 
+/** A figure as {@link updateOn} counts one: a plain number, with a decimal part or not. */
+const FIGURE = /^\d+(?:\.\d+)?$/u;
+
+/**
+ * "1,600" as one number rather than two words, so "1,600" and "1,100" are different figures. A comma
+ * the WORD pattern does not cross would otherwise leave each as its last three digits.
+ */
+function joinThousands(text: string): string {
+    return text.replace(/(?<=\d),(?=\d{3}(?!\d))/gu, '');
+}
+
 /**
  * The signature of one story, from its headline, teaser and the opening of its text.
  *
@@ -130,7 +141,7 @@ export function signatureOf(
     // post <headline> appeared first on <site>", and a Title Case headline inside it made every one
     // of its words a name.
     const text = withoutHeadline([story.summary ?? '', (story.body ?? '').slice(0, OPENING_CHARS)].join(' '), story.headline);
-    const all = `${story.headline} ${text}`;
+    const all = joinThousands(`${story.headline} ${text}`);
 
     const tokens = new Set<string>();
     const ids = new Set<string>();
@@ -186,6 +197,66 @@ export function sameStory(a: StorySignature, b: StorySignature, rarity: StoryRar
 /** Whether this much shared evidence makes two stories one. The whole of the rule, in one place. */
 export function joins(overlap: SameStoryEvidence): boolean {
     return overlap.ids.length > 0 || overlap.names.length >= NAMES_ALONE || (overlap.names.length >= 1 && overlap.words.length >= WORDS_WITH_A_NAME);
+}
+
+/** Why {@link updateOn} called a story an update: the figures its headline brings that the earlier story never had. */
+export interface UpdateEvidence {
+    readonly figures: readonly string[];
+}
+
+/**
+ * Whether a story already covered by an earlier read is an UPDATE on it, and on what evidence, or
+ * `undefined` when it is the same news again.
+ *
+ * ## Why this exists
+ *
+ * {@link sameStory} is what keeps one event from being read twice, and it cannot tell a second
+ * newsroom's wording of the news from the news having MOVED: "At least 24 dead in Texas floods" and,
+ * a day later, "Death toll from Texas floods climbs to 104" are one story to it, so the second, which
+ * is that day's most important news, was skipped. So were a selloff and the next day's rebound.
+ *
+ * ## The rule, applied by code rather than judged
+ *
+ * An update when both hold:
+ *
+ * - its publisher dated it AFTER the station read the earlier story. A wording that was already
+ *   published when the station read the first one is another newsroom's copy of the same news,
+ *   whatever its figures say, and is the repeat this file exists to stop. No date means no update.
+ * - its HEADLINE carries a figure that NOTHING the station read about this story had. A figure is a
+ *   plain number of two digits or more ("104", "1,600", "6.1"); not "5pm", "Covid-19", "F-35", a
+ *   clock time or a year. A headline is where a newsroom puts what moved; a figure further down is
+ *   as often background ("the 2019 fire that killed 12"). `known` is every token of every read this
+ *   story joins, not only the latest, or a late copy bringing back the FIRST report's figure would
+ *   pass as news after an update had been read.
+ *
+ * Dated in the future (`now`) is no date: a feed whose clock runs ahead would otherwise make every
+ * numbered copy of a running story an update.
+ *
+ * Deliberately not a question of verbs ("rises", "climbs"), which would make it English-only, and
+ * deliberately blind to one-digit figures, which {@link signatureOf} drops so the earlier story has
+ * none to compare against. A roundup headlined "News Wrap" brings no figure and stays covered.
+ */
+export function updateOn(
+    story: { readonly headline: string; readonly publishedAt?: string },
+    earlier: { readonly known: readonly string[]; readonly readAt: number },
+    now: number = Number.POSITIVE_INFINITY,
+): UpdateEvidence | undefined {
+    const published = story.publishedAt === undefined ? Number.NaN : Date.parse(story.publishedAt);
+    if (!Number.isFinite(published) || published <= earlier.readAt || published > now) return undefined;
+
+    const known = new Set(earlier.known);
+    const headline = joinThousands(story.headline);
+    const figures = new Set<string>();
+    for (const match of headline.matchAll(WORD)) {
+        const token = tokenOf(match[0]);
+        if (token === undefined || !FIGURE.test(token) || known.has(token)) continue;
+        // A clock time ("14:00") is when, never how many.
+        const before = headline[match.index - 1];
+        const after = headline[match.index + match[0].length];
+        if (before === ':' || after === ':') continue;
+        figures.add(token);
+    }
+    return figures.size === 0 ? undefined : { figures: [...figures] };
 }
 
 /** The rare evidence two stories share, whether or not it is enough. See {@link sameStory}. */

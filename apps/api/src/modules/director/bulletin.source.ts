@@ -14,7 +14,8 @@ import { ReadLogStore } from './bulletin.read.store.js';
 import { NEWS_KIND } from './news.break.writer.js';
 import { numberInRange } from '#modules/shared/setting.numbers.js';
 import { stationLanguage } from '#modules/stream/stream.settings.js';
-import { readsNames, sameStory, signatureOf, StoryRarity, type SameStoryEvidence, type StorySignature } from './story.signature.js';
+import { settingIsOn } from '#modules/shared/setting.flags.js';
+import { readsNames, sameStory, signatureOf, StoryRarity, updateOn, type SameStoryEvidence, type StorySignature } from './story.signature.js';
 
 /**
  * The stories a bulletin is written from, fetched once and handed to whichever writer takes it.
@@ -69,7 +70,17 @@ export const BULLETIN_KEYS = {
     categoryFallback: 'rotation.newsCategoryFallback',
     /** What a bulletin does when every fresh story has been read. See {@link REPEAT_WHEN_READ}. */
     repeatWhenRead: 'rotation.newsRepeatWhenRead',
+    /** Whether a story that has moved since it was read is read again, as an update. See `updateOn`. */
+    readUpdates: 'rotation.newsReadUpdates',
 } as const;
+
+/**
+ * On: an update ("Death toll climbs to 104" after "At least 24 dead") is the day's most important
+ * news, and skipping it as a story already read is the station being wrong in silence. The switch is
+ * there because the rule can mistake a late newsroom's own figures for the story moving, and the
+ * operator who hears that should be able to stop it.
+ */
+export const DEFAULT_READ_UPDATES = true;
 
 /**
  * What a category bulletin does when its category has nothing unread: pass over the slot, or read
@@ -275,24 +286,28 @@ export class ReadLog {
      *
      * `rarity` is the window the caller is judging in, which is what makes a token evidence. The
      * latest of several matches is the one answered, so a story read twice rests from the second.
-     * Valid when {@link has} is.
+     * A match under another headline answers with that headline's KEY (as {@link key} folds it) and
+     * `known`, every token of EVERY read it matches, which is what `updateOn` compares against. Valid when {@link has} is.
      */
     coveredBy(
         headline: string,
         signature: StorySignature | undefined,
         rarity: StoryRarity,
-    ): { at: number; headline?: string; evidence?: SameStoryEvidence } | undefined {
+    ): { at: number; headline?: string; evidence?: SameStoryEvidence; known?: string[] } | undefined {
         const exact = this.readAt.get(key(headline));
         if (exact !== undefined || signature === undefined) return exact === undefined ? undefined : { at: exact };
 
         let found: { at: number; headline: string; evidence: SameStoryEvidence } | undefined;
+        const known = new Set<string>();
         for (const [heard, theirs] of this.about) {
             const at = this.readAt.get(heard);
-            if (at === undefined || (found !== undefined && at <= found.at)) continue;
+            if (at === undefined) continue;
             const evidence = sameStory(signature, theirs, rarity);
-            if (evidence !== undefined) found = { at, headline: heard, evidence };
+            if (evidence === undefined) continue;
+            for (const token of theirs.tokens) known.add(token);
+            if (found === undefined || at > found.at) found = { at, headline: heard, evidence };
         }
-        return found;
+        return found === undefined ? undefined : { ...found, known: [...known] };
     }
 
     /** What every story read inside the window was about, for a caller with no window of its own to measure rarity in. */
@@ -691,10 +706,33 @@ export class BulletinSource {
             // When each offered story was read, under its own headline or as one story with another.
             // A story read under ANOTHER headline is said at debug, with what joined them, because
             // that is the line a wrong join would be found by.
+            //
+            // Unless it is an UPDATE on what was read (`updateOn`): published after the station read
+            // the earlier one, with a figure in its headline the earlier one never had. That is the
+            // story having moved, which is news, so it stays unread and carries what it follows for
+            // the writer. Never for a headline read word for word, which is the same news again.
+            const readUpdates = settingIsOn(this.config, BULLETIN_KEYS.readUpdates, DEFAULT_READ_UPDATES);
             const readAt = new Map<BreakStory, number>();
+            const follows = new Map<BreakStory, NonNullable<BreakStory['follows']>>();
             for (const story of offered) {
                 const covered = this.read.coveredBy(story.headline, signatures.get(story), rarity);
                 if (covered === undefined) continue;
+                const update =
+                    readUpdates && covered.headline !== undefined && covered.known !== undefined
+                        ? updateOn(story, { known: covered.known, readAt: covered.at }, now)
+                        : undefined;
+                if (update !== undefined && covered.headline !== undefined) {
+                    // The earlier story's own words where it is still on offer, and the folded key
+                    // the log holds where it has slid off every page.
+                    const earlier = offered.find(other => key(other.headline) === covered.headline)?.headline ?? covered.headline;
+                    follows.set(story, { headline: earlier, readAt: new Date(covered.at).toISOString() });
+                    this.logger.debug('director: a story in the news window moves on one already read, so it is read as an update', {
+                        story: story.headline,
+                        read: earlier,
+                        ...update,
+                    });
+                    continue;
+                }
                 readAt.set(story, covered.at);
                 if (covered.headline !== undefined) {
                     this.logger.debug('director: a story in the news window was read earlier under another headline, so it is passed over', {
@@ -817,8 +855,14 @@ export class BulletinSource {
                 topic: asked?.key ?? 'anything',
                 ...(asked !== undefined && subject === undefined ? { fellBack: 'general' } : {}),
                 ...(recap ? { recap: true } : {}),
+                ...(follows.size === 0 ? {} : { updates: stories.filter(story => follows.has(story)).length }),
             });
-            return { stories, ...(subject === undefined ? {} : { subject }), ...(recap ? { recap: true as const } : {}) };
+            // What each update follows, put on last: everything above keys on the stories as offered.
+            const told = stories.map(story => {
+                const earlier = follows.get(story);
+                return earlier === undefined ? story : { ...story, follows: earlier };
+            });
+            return { stories: told, ...(subject === undefined ? {} : { subject }), ...(recap ? { recap: true as const } : {}) };
         } catch (error) {
             // `NewsService` already absorbs a failing plugin, so reaching here means something
             // further in broke. Still not a fault worth failing the break over: the writer declines,

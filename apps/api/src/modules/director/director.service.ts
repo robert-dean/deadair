@@ -2773,8 +2773,8 @@ export class DirectorService {
         const next = lineup.nextPlanned(COMMIT_LEAD + SEGMENT_SLACK + 1).find(item => !this.rundown.isPrepared(item.id));
         if (next === undefined || !isTrackItem(next)) return undefined;
 
-        const { cueInMs, introEndMs, outroStartMs, cueOutMs } = next.track;
-        return { id: next.id, cueInMs, introEndMs, outroStartMs, cueOutMs };
+        const { cueInMs, introEndMs, outroStartMs, cueOutMs, bpm, beatConfidence, downbeats } = next.track;
+        return { id: next.id, cueInMs, introEndMs, outroStartMs, cueOutMs, bpm, beatConfidence, downbeats };
     }
 
     /**

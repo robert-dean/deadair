@@ -2,7 +2,7 @@ import { Injectable } from 'injectkit';
 import { Logger } from '@maroonedsoftware/logger';
 import { RENDER_PLUGIN_ID } from '#modules/render/segment.source.js';
 import { Epoch } from '#modules/shared/epoch.js';
-import type { MeasuredCuePoints } from './crossfade.js';
+import type { AlignableRecord } from './beat.align.js';
 import type { LiveOrder } from './live.order.js';
 import { heldBy, type QueueStatus } from './liquidsoap.control.js';
 import { TrackResolver } from './playout.capability.js';
@@ -273,6 +273,24 @@ export interface RundownItem {
     samplePeakDb?: number;
 
     /**
+     * The record's pulse, as the sidecar measured it: its tempo, how far to trust that, and where
+     * its bars start near each end.
+     *
+     * The same snapshot the cue points are, retaken on the same terms, and absent on more of them:
+     * a record measured before the tracker ran, one it gave no answer for (spoken, free time, past
+     * 220), and every record with no cue points, since a bar line is only of use beside them. What it
+     * is FOR is lining up a blend; see `beat.align.ts`. Never filled from a tag's or a provider's
+     * tempo, which is a different claim.
+     *
+     * `downbeats` holds only the bar lines near the cue in and the cue out, in milliseconds into the
+     * file, because that is all a blend reads and the whole list is several hundred numbers on every
+     * item of a long order. See `beatsOf` in `track.measurement.ts`.
+     */
+    bpm?: number;
+    beatConfidence?: number;
+    downbeats?: number[];
+
+    /**
      * Where a published chart placed this record, when a chart is why it is here.
      *
      * Set when the item is resolved from a chart pick and never updated, on `requestId`'s rule: it
@@ -340,7 +358,7 @@ export interface StationChartRecord {
 
 /** An item handed over, with the URL the player was told to fetch. */
 /** A record the director has named but not prepared. See {@link Rundown.setFollowing}. */
-export type FollowingRecord = MeasuredCuePoints & { id: string };
+export type FollowingRecord = AlignableRecord & { id: string };
 
 export interface PulledItem {
     item: RundownItem;
@@ -369,9 +387,12 @@ export interface PulledItem {
      * its audio), and it can change before it airs. It is usually one the director
      * has not prepared yet, which is why it comes through {@link Rundown.setFollowing}
      * as well. Everything reading it has to have a defined answer for absent; see
-     * `crossfade.ts`, which is the only reader today and treats it as a hard join.
+     * `crossfade.ts` and `beat.align.ts`, which treat it as a hard join.
+     *
+     * Its `id` is what a blend lined up against it is remembered by, so the far side of that boundary
+     * is only moved onto its downbeat when it really is the record that comes next.
      */
-    next?: MeasuredCuePoints;
+    next?: AlignableRecord & { id?: string };
 }
 
 /**
@@ -876,6 +897,17 @@ export class Rundown {
     noteCut(id: string, cutAtMs: number): void {
         const item = this.prepared.get(id);
         if (item !== undefined) this.prepared.set(id, { ...item, cutAtMs });
+    }
+
+    /**
+     * Record that the player was given cue points of its own for this item, because a blend was lined
+     * up on the beat (`beat.align.ts`), so everything that reads where the player is in the file reads
+     * where it really starts and stops. {@link noteCut}'s rule: a record this rundown no longer holds is
+     * ignored.
+     */
+    noteCues(id: string, cues: { cueInMs?: number; cueOutMs?: number }): void {
+        const item = this.prepared.get(id);
+        if (item !== undefined) this.prepared.set(id, { ...item, ...cues });
     }
 
     /**

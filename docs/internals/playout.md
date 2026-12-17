@@ -383,7 +383,8 @@ other side of it.
 
 **The successor is usually not prepared yet, so the director names it.** A record is prepared one at
 a time (`COMMIT_LEAD`), so at hand-over the record behind it is still only planned. `Rundown.setFollowing`
-carries that record's cue points, on every commit pass, for sizing the blend and nothing else: it
+carries that record's id, cue points and measured pulse, on every commit pass, for sizing and lining up
+the blend and nothing else: it
 commits nothing and fetches nothing. From 2026-08-14 to 2026-11-03 nothing did this, so every boundary
 read as the end of the order and was a hard join, with the setting on and the console silent about it.
 It was found by logging which path a blend took. A record that is named and then replaced still gets
@@ -410,6 +411,33 @@ dips about 3 dB for a second at the swap. On real records the gain could be hear
 basslines that clash, and could not at 4 seconds on two that sit together. `stream/handover.check.py`
 is the measurement, and [crossfades](https://github.com/robert-dean/deadair/discussions/11) has the
 rungs above it.
+
+**A blend between two steady records can start on the beat, and does it with cue points alone**
+(`playout/beat.align.ts`, behind `rotation.beatAlign`, off by default). When both records carry a
+measured tempo at 0.7 confidence or more and a regular 3 or 4 beat bar near the boundary, the pusher
+moves the outgoing record's `liq_cue_out` so the overlap starts on its downbeat, sizes the overlap in
+whole bars, and starts the incoming record on its first downbeat at or after its measured cue in. The
+far side is carried to the next hand-over in the pusher's `alignedInto`, beside `previousBlendMs` and
+for the same reason, and both cue points are written back with `Rundown.noteCues` so whatever reads
+the played cues reads the real ones. It is never longer than the plain blend and never starts before
+the plain blend would have, because the director times a talk-up on the next record from the plain
+hand-over (`outgoingUnder`) and an earlier overlap would put the voice over the last line; and it never
+moves a record carrying a talk-up, whose runway was measured from its old cue in. Such a boundary still
+gets the whole-bar overlap from the downbeat on the outgoing side, without the incoming side on its beat.
+Each lined-up record ends up to a bar earlier than the director's projections assume, so a run of them
+airs a few seconds ahead of what `air.estimate.ts` projects; the pusher's own `cutToEndBy` reads the
+noted cues, so a hard marker is still met.
+
+**It is not the beat MATCH that #11 designed, because the engine cannot stretch inside a transition.**
+`soundtouch` runs on a clock of its own and the sources `cross` hands a transition will not unify with
+it: the output stops at the boundary with "Clock unification error" (`stream/beatmatch.check.liq`).
+With no stretch, a tempo gap is drift, so the overlap is held short enough that the grids drift no
+more than 20 ms by its end and a pair whose gap leaves less than three seconds is not lined up. In the
+pinned image, two grids lined up this way land within one frame of each other (-6 to +20 ms),
+wherever the boundary falls; `stream/beatmatch.check.py` is the measurement. The bar lines are fitted
+over the downbeats within 16 seconds of the boundary (four at least) rather than read off one, because the tracker answers in 20 ms frames. The
+pulse rides the item from analyses at version 2 or later only (`BEATS_SINCE_VERSION` in
+`track.measurement.ts`), and only the downbeats near each end are kept on it.
 
 **A link talked up to the post is a talk-over, and the mixer cannot tell the difference.** It arrives
 as a `voice` cue on the record it rides, armed with `X-Voice-At-Ms` like an interrupting one, so the

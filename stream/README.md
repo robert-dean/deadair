@@ -278,6 +278,18 @@ python3 stream/handover.check.py
 python3 stream/handover.check.py --listen outgoing.flac incoming.flac /tmp/handover 8
 ```
 
+`beatmatch.check.liq` renders one plain blend between two click records whose grids line up where the
+blend starts, and `beatmatch.check.py` measures where the incoming clicks land against the outgoing
+ones (`numpy`, Docker). It is why the beat-aligned rung lines grids up with cue points and does not
+stretch: `soundtouch` cannot run inside a transition on 2.4.5 (its own clock will not unify with the
+output's). Measured 2026-12-17: the grids land within one frame of each other (-6 to +20 ms) wherever
+the boundary falls, hold there when the tempos match, and drift 35 ms over 8 seconds at a 0.5% gap and
+69 ms at 1%:
+
+```
+python3 stream/beatmatch.check.py
+```
+
 **A boundary whose two stamps disagree is a hard join, and the transition is not what makes it
 one.** The outgoing record can say 8 seconds and the incoming one 0.1 when something resets between
 the two pushes, and `playout_transition` sizes its fades off the outgoing stamp alone. It was

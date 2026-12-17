@@ -24,7 +24,7 @@ import { HARD_JOIN_MS } from '../../../src/modules/playout/annotate.js';
 import { STREAM_KEYS } from '../../../src/modules/stream/stream.settings.js';
 import { Heartbeat } from '../../../src/modules/shared/heartbeat.js';
 import { StationBus } from '../../../src/modules/shared/station.bus.js';
-import { HANDOVER_SETTING_KEY } from '../../../src/modules/playout/crossfade.js';
+import { BEAT_ALIGN_SETTING_KEY, HANDOVER_SETTING_KEY } from '../../../src/modules/playout/crossfade.js';
 import { PlayoutPusher } from '../../../src/modules/playout/playout.pusher.js';
 import { Rundown, type RundownItem, type RundownTrack } from '../../../src/modules/playout/rundown.js';
 import { StationLineup, isTrackItem } from '../../../src/modules/director/station.lineup.js';
@@ -1252,6 +1252,59 @@ describe('PlayoutPusher: the blend', () => {
             await boundaries(pusher, rundown, 1);
 
             expect(pushed[0]!.includes('deadair_handover="1"')).toBe(stamped);
+        });
+    });
+
+    describe('lining a blend up on the beat', () => {
+        afterEach(() => {
+            vi.mocked(config.get).mockImplementation(() => '');
+        });
+
+        /** A steady 120 BPM record in 4/4, its first bar at `firstBarMs`: a bar line every two seconds. */
+        const steady = (externalId: string, introMs: number, outroMs: number, firstBarMs: number): RundownTrack => ({
+            ...measured(externalId, introMs, outroMs),
+            bpm: 120,
+            beatConfidence: 0.95,
+            downbeats: Array.from({ length: 116 }, (_, i) => firstBarMs + i * 2_000),
+        });
+
+        const cueOut = (uri: string): string => /liq_cue_out="([^"]+)"/.exec(uri)?.[1] ?? '';
+        const cueIn = (uri: string): string => /liq_cue_in="([^"]+)"/.exec(uri)?.[1] ?? '';
+
+        it('stops the outgoing record and starts the next on a bar line, by whole bars', async () => {
+            vi.mocked(config.get).mockImplementation((key: string) => (key === BEAT_ALIGN_SETTING_KEY ? 'true' : ''));
+            const { pusher, pushed, rundown } = setupMeasured([steady('a', 0, 30_000, 250), steady('b', 12_000, 30_000, 520)]);
+
+            await boundaries(pusher, rundown, 2);
+
+            // b starts on its first bar at 0.52s, which leaves 11.48 seconds of intro: five two-second
+            // bars. a's last bar line with ten seconds after it before 230s is 218.25s.
+            expect(blend(pushed[0]!)).toBe('10');
+            expect(cueOut(pushed[0]!)).toBe('228.25');
+            expect(cueIn(pushed[1]!)).toBe('0.52');
+            expect(blendIn(pushed[1]!)).toBe('10');
+        });
+
+        it.each([['false'], ['']])('leaves the blend plain when the setting reads %j', async stored => {
+            vi.mocked(config.get).mockImplementation((key: string) => (key === BEAT_ALIGN_SETTING_KEY ? stored : ''));
+            const { pusher, pushed, rundown } = setupMeasured([steady('a', 0, 30_000, 250), steady('b', 12_000, 30_000, 520)]);
+
+            await boundaries(pusher, rundown, 2);
+
+            expect(blend(pushed[0]!)).toBe('12');
+            expect(cueOut(pushed[0]!)).toBe('230');
+            expect(cueIn(pushed[1]!)).toBe('');
+        });
+
+        it('tells the rundown where the player really starts and stops each record', async () => {
+            vi.mocked(config.get).mockImplementation((key: string) => (key === BEAT_ALIGN_SETTING_KEY ? 'true' : ''));
+            const { pusher, rundown } = setupMeasured([steady('a', 0, 30_000, 250), steady('b', 12_000, 30_000, 520)]);
+
+            await boundaries(pusher, rundown, 1);
+            expect(rundown.nowPlaying()?.item.cueOutMs).toBe(228_250);
+
+            await boundaries(pusher, rundown, 1);
+            expect(rundown.nowPlaying()?.item.cueInMs).toBe(520);
         });
     });
 

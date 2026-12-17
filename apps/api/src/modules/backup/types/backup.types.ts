@@ -5,6 +5,7 @@ import { LexiconFile } from '../../render/types/render.types.js';
 import { OccasionPack } from '../../schedule/types/occasions.types.js';
 import { PersonaFile } from '../../personas/types/personas.types.js';
 import { PlaylistFile } from '../../playlists/types/station.playlists.types.js';
+import { PluginsFile } from '../../plugins/types/plugins.types.js';
 import { RatingsFile } from '../../catalog/types/catalog.types.js';
 import { SchedulePack } from '../../schedule/types/schedule.types.js';
 import { SettingsFile } from '../../settings/types/settings.types.js';
@@ -17,6 +18,7 @@ import { TopicPack } from '../../topics/types/topics.types.js';
  */
 export const BackupSection = z.enum([
     'settings',
+    'plugins',
     'ratings',
     'lexicon',
     'soundboards',
@@ -46,6 +48,7 @@ export const StationBackup = z.strictObject({
         .optional()
         .describe('The station it was taken from. Provenance only: an import writes into whichever station it runs on'),
     settings: SettingsFile.optional().describe("The station's settings, with its credentials named and never carried"),
+    plugins: PluginsFile.optional().describe('How each plugin is set up, with its credentials named and never carried'),
     ratings: RatingsFile.optional().describe('What the operator has said about artists, albums and songs, by name'),
     lexicon: LexiconFile.optional().describe('The names the station says differently from how they are written'),
     soundboards: SoundboardFile.optional().describe("The soundboards' racks and which sounds are on each. The sounds themselves are not in it"),

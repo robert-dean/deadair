@@ -764,6 +764,26 @@ public sealed record PluginOAuthCallbackQuery
     public string? Token { get; init; }
 }
 
+/// <summary>One plugin's settings, with its credentials named and never carried</summary>
+public sealed record PluginsFilePlugin
+{
+    /// <summary>Which plugin, as it is installed</summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    /// <summary>Whether it was on where the file came from. An import never turns one on</summary>
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+
+    /// <summary>Its settings form without the credentials, as it was saved</summary>
+    [JsonPropertyName("config")]
+    public required Dictionary<string, JsonElement> Config { get; init; }
+
+    /// <summary>The keys of the credentials that were set, never their values</summary>
+    [JsonPropertyName("secrets")]
+    public required List<string> Secrets { get; init; }
+}
+
 /// <summary>One plugin's standing for one capability, as the Providers section draws it</summary>
 public sealed record ProviderCandidate
 {
@@ -939,6 +959,24 @@ public sealed record PluginGrantInput
 
     [JsonPropertyName("decision")]
     public required GrantDecision Decision { get; init; }
+}
+
+/// <summary>
+/// How the station's plugins are set up, as a file to keep or to take to another station. Never a
+/// credential: the file names the ones that were set, so an import can say which to enter again
+/// </summary>
+public sealed record PluginsFile
+{
+    /// <summary>Says the file is a plugins file</summary>
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = "deadair.plugins";
+
+    /// <summary>The version of the document's shape. This station reads version 1</summary>
+    [JsonPropertyName("version")]
+    public required long Version { get; init; }
+
+    [JsonPropertyName("plugins")]
+    public required List<PluginsFilePlugin> Plugins { get; init; }
 }
 
 /// <summary>One capability, who can answer it, and what the operator has said about the order</summary>

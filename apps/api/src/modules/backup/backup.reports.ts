@@ -6,6 +6,7 @@ import type { PackImportPlan } from '#modules/topics/types/topics.types.js';
 import type { RatingsFileReading } from '#modules/catalog/ratings.file.service.js';
 import type { LexiconFileReading } from '#modules/render/lexicon.file.service.js';
 import type { SoundboardFileReading } from '#modules/render/soundboard.file.service.js';
+import type { PluginsFileReading } from '#modules/plugins/plugins.file.service.js';
 import type { SettingsFileReading } from '#modules/settings/settings.file.service.js';
 import type { BackupSection, BackupSectionReport } from './types/backup.types.js';
 
@@ -30,6 +31,9 @@ export const emptyReport = (section: BackupSection): BackupSectionReport => ({
 
 /** The settings, whose reading is already in the report's own terms. */
 export const settingsReport = (reading: SettingsFileReading): BackupSectionReport => ({ section: 'settings', ...reading });
+
+/** The plugins, whose reading is already in the report's own terms. */
+export const pluginsReport = (reading: PluginsFileReading): BackupSectionReport => ({ section: 'plugins', ...reading });
 
 /** The opinions, which name no credential. */
 export const ratingsReport = (reading: RatingsFileReading): BackupSectionReport => ({ section: 'ratings', ...reading, credentials: [] });

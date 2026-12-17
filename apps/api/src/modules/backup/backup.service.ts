@@ -11,6 +11,7 @@ import { OccasionService } from '#modules/schedule/occasion.service.js';
 import { ScheduleFileService } from '#modules/schedule/schedule.file.service.js';
 import { LexiconFileService } from '#modules/render/lexicon.file.service.js';
 import { SoundboardFileService } from '#modules/render/soundboard.file.service.js';
+import { PluginsFileService } from '#modules/plugins/plugins.file.service.js';
 import { SettingsFileService } from '#modules/settings/settings.file.service.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { TopicsService } from '#modules/topics/topics.service.js';
@@ -24,6 +25,7 @@ import {
     occasionsReport,
     packReport,
     personasReport,
+    pluginsReport,
     ratingsReport,
     settingsReport,
     soundboardsReport,
@@ -51,6 +53,7 @@ export interface BackupQuery {
 export class BackupService {
     constructor(
         private readonly settingsFile: SettingsFileService,
+        private readonly pluginsFile: PluginsFileService,
         private readonly ratingsFile: RatingsFileService,
         private readonly lexiconFile: LexiconFileService,
         private readonly soundboardFile: SoundboardFileService,
@@ -81,6 +84,9 @@ export class BackupService {
             switch (section) {
                 case 'settings':
                     body.settings = this.settingsFile.exportFile();
+                    break;
+                case 'plugins':
+                    body.plugins = await this.pluginsFile.exportFile();
                     break;
                 case 'ratings':
                     body.ratings = await this.ratingsFile.exportFile();
@@ -149,6 +155,9 @@ export class BackupService {
             switch (section) {
                 case 'settings':
                     if (file.settings !== undefined) reports.push(settingsReport(await this.settingsFile.importFile(file.settings)));
+                    break;
+                case 'plugins':
+                    if (file.plugins !== undefined) reports.push(pluginsReport(await this.pluginsFile.importFile(file.plugins)));
                     break;
                 case 'ratings':
                     if (file.ratings !== undefined) reports.push(ratingsReport(await this.ratingsFile.importFile(file.ratings)));

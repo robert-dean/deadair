@@ -9618,6 +9618,7 @@ components:
             type: string
             enum:
                 - settings
+                - plugins
                 - ratings
                 - lexicon
                 - soundboards
@@ -9651,6 +9652,9 @@ components:
                 settings:
                     '$ref': '#/components/schemas/SettingsFile'
                     description: "The station's settings, with its credentials named and never carried"
+                plugins:
+                    '$ref': '#/components/schemas/PluginsFile'
+                    description: 'How each plugin is set up, with its credentials named and never carried'
                 ratings:
                     '$ref': '#/components/schemas/RatingsFile'
                     description: 'What the operator has said about artists, albums and songs, by name'
@@ -16322,6 +16326,48 @@ components:
                     type: string
                     maxLength: 2048
                     description: "What a desktop-style flow returns instead of `code`: the provider mints a token before the\nconsent screen and hands the same one back, which the plugin exchanges for a session. Last.fm's\nauth works this way. Listed here because the route parses this query strictly, so an\nundeclared parameter is a 400 before any plugin code runs"
+        PluginsFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.plugins
+                    description: 'Says the file is a plugins file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                plugins:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/PluginsFilePlugin'
+                    maxItems: 500
+            required: [format, version, plugins]
+            description: "How the station's plugins are set up, as a file to keep or to take to another station. Never a\ncredential: the file names the ones that were set, so an import can say which to enter again"
+        PluginsFilePlugin:
+            type: object
+            properties:
+                id:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'Which plugin, as it is installed'
+                enabled:
+                    type: boolean
+                    description: 'Whether it was on where the file came from. An import never turns one on'
+                config:
+                    type: object
+                    additionalProperties: {}
+                    description: 'Its settings form without the credentials, as it was saved'
+                secrets:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 300
+                    maxItems: 500
+                    description: 'The keys of the credentials that were set, never their values'
+            required: [id, enabled, config, secrets]
+            description: "One plugin's settings, with its credentials named and never carried"
         StationShow:
             type: object
             properties:

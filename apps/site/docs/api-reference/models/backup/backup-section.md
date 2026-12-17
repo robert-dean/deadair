@@ -9,5 +9,16 @@ mdx:
 
 ```typescript
 type BackupSection =
-    'settings' | 'ratings' | 'lexicon' | 'soundboards' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
+    | 'settings'
+    | 'plugins'
+    | 'ratings'
+    | 'lexicon'
+    | 'soundboards'
+    | 'personas'
+    | 'playlists'
+    | 'breakKinds'
+    | 'topics'
+    | 'clock'
+    | 'schedule'
+    | 'occasions';
 ```

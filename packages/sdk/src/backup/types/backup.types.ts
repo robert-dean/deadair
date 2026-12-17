@@ -4,6 +4,7 @@ import type { LexiconFile } from '../../render/types/render.types.js';
 import type { OccasionPack } from '../../schedule/types/occasions.types.js';
 import type { PersonaFile } from '../../personas/types/personas.types.js';
 import type { PlaylistFile } from '../../playlists/types/station.playlists.types.js';
+import type { PluginsFile } from '../../plugins/types/plugins.types.js';
 import type { RatingsFile } from '../../catalog/types/catalog.types.js';
 import type { SchedulePack } from '../../schedule/types/schedule.types.js';
 import type { SettingsFile } from '../../settings/types/settings.types.js';
@@ -15,7 +16,18 @@ import type { TopicPack } from '../../topics/types/topics.types.js';
  * generated from [BackupSection](../../../../../apps/api/data/contracts/backup/backup.types.ck)
  */
 export type BackupSection =
-    'settings' | 'ratings' | 'lexicon' | 'soundboards' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
+    | 'settings'
+    | 'plugins'
+    | 'ratings'
+    | 'lexicon'
+    | 'soundboards'
+    | 'personas'
+    | 'playlists'
+    | 'breakKinds'
+    | 'topics'
+    | 'clock'
+    | 'schedule'
+    | 'occasions';
 
 /**
  * What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
@@ -32,6 +44,8 @@ export interface StationBackup {
     station?: string;
     /** The station's settings, with its credentials named and never carried */
     settings?: SettingsFile;
+    /** How each plugin is set up, with its credentials named and never carried */
+    plugins?: PluginsFile;
     /** What the operator has said about artists, albums and songs, by name */
     ratings?: RatingsFile;
     /** The names the station says differently from how they are written */

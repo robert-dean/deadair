@@ -60,6 +60,23 @@ does not declare, or whose value it would refuse, is dropped with the reason rat
 file. The one refusal left is a list row that keeps its credential while its own address moved
 (`splitRowSecrets`), which only happens importing a station's own file after editing that row by hand.
 
+## A plugin's settings travel, and it stays off
+
+`PluginsFile` (`format: deadair.plugins`) is owned by the plugins module (`plugins.file.service.ts`).
+It carries one entry per installed plugin that has a stored row: its declared plain fields, whether it
+was enabled, and the KEYS of the credentials it held (its account connection among them). The import
+skips a plugin this station has not installed, takes only the fields its manifest declares, and saves
+through `PluginsService.importPluginConfig`, the Plugins page's own path: the same schema check, the
+same reinit after the commit. A plugin whose schema refuses the form is dropped with the reason rather
+than refusing the file, and a credential whose address the file moves is cleared and asked for again,
+as with settings.
+
+It never switches a plugin on. An enabled plugin with its credentials missing would fail its first
+call, and switching on is the step an operator takes once the credential is entered, so the report
+says which plugins were on where the file came from. The activity note a configuration change leaves
+is deferred through `AfterCommit` here, unlike the page's, because `ActivityRecorder` writes on its
+own connection and a note written inline would outlive a rolled-back preview.
+
 ## Opinions travel by name
 
 `RatingsFile` (`format: deadair.ratings`, owned by the catalog module in `ratings.file.service.ts`) is
@@ -117,7 +134,7 @@ until a character is pointed at it. The racks are written before the characters,
 ## The order is the references
 
 `BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
-same order so a file reads the way it lands: settings first, since nothing in them names a row; then opinions and the lexicon, which name only records; then the soundboards' racks, before the characters pointed at one; subjects before the clock, whose bands name one;
+same order so a file reads the way it lands: settings first, since nothing in them names a row, and the plugins beside them; then opinions and the lexicon, which name only records; then the soundboards' racks, before the characters pointed at one; subjects before the clock, whose bands name one;
 characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
 the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
 

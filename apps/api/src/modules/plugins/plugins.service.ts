@@ -316,11 +316,38 @@ export class PluginsService {
      *   rejected the result.
      */
     async updatePluginConfig(id: string, body: PluginConfigInput): Promise<PluginDetail> {
+        const record = await this.applyConfig(id, body.config);
+        // Which plugin was reconfigured, never WHAT was set: half of a plugin's config is
+        // credentials, and unlike the log store this table has no redaction pass.
+        this.note(id, 'plugin.configured', `An operator changed the ${id} plugin's settings.`);
+
+        return this.detailOf(record);
+    }
+
+    /**
+     * {@link updatePluginConfig} for a station backup being imported: the same checks, the same write
+     * and the same follow-ups, with the activity line waiting for the commit too.
+     *
+     * The difference is that a backup's PREVIEW runs this and rolls back to a savepoint
+     * (`BackupDryRun`). Every follow-up here already waits on `AfterCommit` and goes with the
+     * rollback, but the activity recorder writes on a connection of its own, so the line written
+     * inline would say a plugin was reconfigured by an import that never happened.
+     *
+     * @throws 404 unknown id, 409 a plugin that could not be loaded, 422 the plugin's schema refused
+     *   the result or a kept secret's address moved. Nothing is written when it throws.
+     */
+    async importPluginConfig(id: string, config: Record<string, unknown>): Promise<void> {
+        await this.applyConfig(id, config);
+        this.afterCommit.add(async () => this.note(id, 'plugin.configured', `A backup import changed the ${id} plugin's settings.`));
+    }
+
+    /** Validates a submitted form against the plugin's own schema, saves it, and queues what follows a config write. */
+    private async applyConfig(id: string, config: Record<string, unknown>): Promise<PluginRecord> {
         await this.requirePluginPermission(id, 'configure');
         const { record, manifest } = this.requireLoaded(id);
 
-        await this.validateSubmission(manifest, body.config);
-        await this.pluginConfigService.saveConfig(id, manifest.configFields, body.config);
+        await this.validateSubmission(manifest, config);
+        await this.pluginConfigService.saveConfig(id, manifest.configFields, config);
         this.reinitAfterCommit(id);
         // On the config WRITE and not on `reloadPlugin`, which writes nothing: hanging a library
         // walk off an operation that changed no settings would sync on every reload.
@@ -328,11 +355,8 @@ export class PluginsService {
         // What it already stored is now stale, which is a fact for enrichment and not a decision
         // this module gets to make about it — see `StationBus`'s `plugin.configured` doc.
         this.publishConfiguredAfterCommit(id);
-        // Which plugin was reconfigured, never WHAT was set: half of a plugin's config is
-        // credentials, and unlike the log store this table has no redaction pass.
-        this.note(id, 'plugin.configured', `An operator changed the ${id} plugin's settings.`);
 
-        return this.detailOf(record);
+        return record;
     }
 
     /** @throws 404 unknown id, 409 quarantined plugin. */

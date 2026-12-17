@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 @Serializable(with = BackupSectionSerializer::class)
 enum class BackupSection {
     SETTINGS,
+    PLUGINS,
     RATINGS,
     LEXICON,
     SOUNDBOARDS,
@@ -31,6 +32,7 @@ object BackupSectionSerializer : SdkEnumSerializer<BackupSection>(
     "BackupSection",
     BackupSection.UNKNOWN,
     BackupSection.SETTINGS to "settings",
+    BackupSection.PLUGINS to "plugins",
     BackupSection.RATINGS to "ratings",
     BackupSection.LEXICON to "lexicon",
     BackupSection.SOUNDBOARDS to "soundboards",
@@ -56,6 +58,8 @@ data class StationBackup(
     val station: String? = null,
     /** The station's settings, with its credentials named and never carried */
     val settings: SettingsFile? = null,
+    /** How each plugin is set up, with its credentials named and never carried */
+    val plugins: PluginsFile? = null,
     /** What the operator has said about artists, albums and songs, by name */
     val ratings: RatingsFile? = null,
     /** The names the station says differently from how they are written */

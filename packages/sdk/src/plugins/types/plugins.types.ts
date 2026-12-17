@@ -167,6 +167,21 @@ export interface PluginOAuthCallbackQuery {
 }
 
 /**
+ * One plugin's settings, with its credentials named and never carried
+ * generated from [PluginsFilePlugin](../../../../../apps/api/data/contracts/plugins/plugins.types.ck)
+ */
+export interface PluginsFilePlugin {
+    /** Which plugin, as it is installed */
+    id: string;
+    /** Whether it was on where the file came from. An import never turns one on */
+    enabled: boolean;
+    /** Its settings form without the credentials, as it was saved */
+    config: Record<string, unknown>;
+    /** The keys of the credentials that were set, never their values */
+    secrets: string[];
+}
+
+/**
  * One plugin's standing for one capability, as the Providers section draws it
  * generated from [ProviderCandidate](../../../../../apps/api/data/contracts/plugins/plugins.types.ck)
  */
@@ -275,6 +290,19 @@ export interface PluginGrant {
 export interface PluginGrantInput {
     capability: string;
     decision: GrantDecision;
+}
+
+/**
+ * How the station's plugins are set up, as a file to keep or to take to another station. Never a
+ * credential: the file names the ones that were set, so an import can say which to enter again
+ * generated from [PluginsFile](../../../../../apps/api/data/contracts/plugins/plugins.types.ck)
+ */
+export interface PluginsFile {
+    /** Says the file is a plugins file */
+    format: 'deadair.plugins';
+    /** The version of the document's shape. This station reads version 1 */
+    version: number;
+    plugins: PluginsFilePlugin[];
 }
 
 /**

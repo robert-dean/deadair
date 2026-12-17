@@ -9,8 +9,9 @@ export const BACKUP_VERSION = 1;
 /**
  * Every part, in the order an import writes them.
  *
- * The order is the references between them. Settings first, since nothing in them names a row and
- * a part's own import may read one, then the opinions and the lexicon, which name only records, then the racks, before the characters
+ * The order is the references between them. Settings and the plugins first, since nothing in them names a
+ * row and a part's own import may read them (a character's voice is checked against the speech
+ * plugin), then the opinions and the lexicon, which name only records, then the racks, before the characters
  * that are pointed at one. Subjects before the clock, whose bands name one. The
  * characters and the playlists before the schedule, whose shows name a host by key and a playlist by
  * name. Nothing names a schedule slot, so it is last. An export writes them in the same order, so a
@@ -18,6 +19,7 @@ export const BACKUP_VERSION = 1;
  */
 export const BACKUP_SECTIONS: readonly BackupSection[] = [
     'settings',
+    'plugins',
     'ratings',
     'lexicon',
     'soundboards',

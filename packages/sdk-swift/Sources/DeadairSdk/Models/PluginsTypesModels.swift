@@ -739,6 +739,48 @@ public struct PluginOAuthCallbackQuery: Codable, Equatable, Sendable {
     }
 }
 
+/// One plugin's settings, with its credentials named and never carried
+public struct PluginsFilePlugin: Codable, Equatable, Sendable {
+    /// Which plugin, as it is installed
+    public var id: String
+    /// Whether it was on where the file came from. An import never turns one on
+    public var enabled: Bool
+    /// Its settings form without the credentials, as it was saved
+    public var config: [String: JSONValue]
+    /// The keys of the credentials that were set, never their values
+    public var secrets: [String]
+
+    public init(id: String, enabled: Bool, config: [String: JSONValue], secrets: [String]) {
+        self.id = id
+        self.enabled = enabled
+        self.config = config
+        self.secrets = secrets
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id = "id"
+        case enabled = "enabled"
+        case config = "config"
+        case secrets = "secrets"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.enabled = try container.decode(Bool.self, forKey: .enabled)
+        self.config = try container.decode([String: JSONValue].self, forKey: .config)
+        self.secrets = try container.decode([String].self, forKey: .secrets)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.id, forKey: .id)
+        try container.encode(self.enabled, forKey: .enabled)
+        try container.encode(self.config, forKey: .config)
+        try container.encode(self.secrets, forKey: .secrets)
+    }
+}
+
 /// One plugin's standing for one capability, as the Providers section draws it
 public struct ProviderCandidate: Codable, Equatable, Sendable {
     public var pluginId: String
@@ -1077,6 +1119,45 @@ public struct PluginGrantInput: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.capability, forKey: .capability)
         try container.encode(self.decision, forKey: .decision)
+    }
+}
+
+/// How the station's plugins are set up, as a file to keep or to take to another station. Never a
+/// credential: the file names the ones that were set, so an import can say which to enter again
+public struct PluginsFile: Codable, Equatable, Sendable {
+    /// Says the file is a plugins file
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    public var plugins: [PluginsFilePlugin]
+
+    public init(format: String = "deadair.plugins", version: Int, plugins: [PluginsFilePlugin]) {
+        self.format = format
+        self.version = version
+        self.plugins = plugins
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case plugins = "plugins"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.plugins" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.plugins\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.plugins = try container.decode([PluginsFilePlugin].self, forKey: .plugins)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
+        try container.encode(self.plugins, forKey: .plugins)
     }
 }
 

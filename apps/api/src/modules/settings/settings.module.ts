@@ -3,6 +3,7 @@ import { ServerKitModule } from '@maroonedsoftware/koa';
 import { AppConfig, AppConfigStore } from '@maroonedsoftware/appconfig';
 import { Logger } from '@maroonedsoftware/logger';
 import { SettingsService } from './settings.service.js';
+import { SettingsFileService } from './settings.file.service.js';
 import { SettingsRepository } from './settings.repository.js';
 import { getConfigStore } from '#src/server/config.store.js';
 import { errorText } from '#modules/shared/error.text.js';
@@ -11,6 +12,7 @@ export const SettingsModule: ServerKitModule = {
     name: 'Settings',
     setup: async (registry: Registry, _: AppConfig) => {
         registry.register(SettingsService).useClass(SettingsService).asScoped();
+        registry.register(SettingsFileService).useClass(SettingsFileService).asScoped();
         registry.register(SettingsRepository).useClass(SettingsRepository).asScoped();
 
         // The store behind the injected `AppConfig`, reached the same way `PluginsModule` reaches

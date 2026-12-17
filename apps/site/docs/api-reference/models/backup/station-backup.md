@@ -5,10 +5,10 @@ mdx:
     format: 'md'
 ---
 
-> What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it
+> What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
 
 <details>
-<summary>Attributes (11)</summary>
+<summary>Attributes (12)</summary>
 
 | Attribute    | Type               | Required | Description                                                                                        |
 | ------------ | ------------------ | -------- | -------------------------------------------------------------------------------------------------- |
@@ -16,6 +16,7 @@ mdx:
 | `version`    | `number`           | Yes      | The version of the document's shape. This station reads version 1                                  |
 | `takenAt`    | `string`           | Yes      | When it was exported, ISO-8601                                                                     |
 | `station`    | `string`           | No       | The station it was taken from. Provenance only: an import writes into whichever station it runs on |
+| `settings`   | `SettingsFile`     | No       | The station's settings, with its credentials named and never carried                               |
 | `personas`   | `PersonaFile`      | No       | The characters, with their stories                                                                 |
 | `playlists`  | `PlaylistFile[]`   | No       | The station's own playlists, one file each                                                         |
 | `breakKinds` | `BreakKindFile`    | No       | The kinds of break the operator wrote                                                              |

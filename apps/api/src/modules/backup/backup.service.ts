@@ -8,11 +8,12 @@ import { PlaylistImportService } from '#modules/playlists/playlist.import.servic
 import { StationPlaylistsService } from '#modules/playlists/station.playlists.service.js';
 import { OccasionService } from '#modules/schedule/occasion.service.js';
 import { ScheduleFileService } from '#modules/schedule/schedule.file.service.js';
+import { SettingsFileService } from '#modules/settings/settings.file.service.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { TopicsService } from '#modules/topics/topics.service.js';
 import { BackupDryRun } from './backup.dry.run.js';
 import { BACKUP_FORMAT, BACKUP_VERSION, backupFileName, sectionsAskedFor } from './backup.file.js';
-import { addPlaylist, breakKindsReport, emptyReport, occasionsReport, packReport, personasReport } from './backup.reports.js';
+import { addPlaylist, breakKindsReport, emptyReport, occasionsReport, packReport, personasReport, settingsReport } from './backup.reports.js';
 import type { BackupImportReport, BackupSection, BackupSectionReport, StationBackup } from './types/backup.types.js';
 
 /** Which parts of a file to take, as the route hands it over. */
@@ -35,6 +36,7 @@ export interface BackupQuery {
 @Injectable()
 export class BackupService {
     constructor(
+        private readonly settingsFile: SettingsFileService,
         private readonly personaExport: PersonaExportService,
         private readonly personaImport: PersonaImportService,
         private readonly playlists: StationPlaylistsService,
@@ -60,6 +62,9 @@ export class BackupService {
 
         for (const section of sectionsAskedFor(query.include)) {
             switch (section) {
+                case 'settings':
+                    body.settings = this.settingsFile.exportFile();
+                    break;
                 case 'topics':
                     body.topics = await this.topics.exportPack();
                     break;
@@ -116,6 +121,9 @@ export class BackupService {
 
         for (const section of sectionsAskedFor(query.include)) {
             switch (section) {
+                case 'settings':
+                    if (file.settings !== undefined) reports.push(settingsReport(await this.settingsFile.importFile(file.settings)));
+                    break;
                 case 'topics':
                     if (file.topics !== undefined) reports.push(packReport('topics', (await this.topics.importPack(file.topics)).plan));
                     break;

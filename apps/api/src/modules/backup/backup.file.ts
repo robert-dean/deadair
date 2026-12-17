@@ -9,12 +9,22 @@ export const BACKUP_VERSION = 1;
 /**
  * Every part, in the order an import writes them.
  *
- * The order is the references between them. Subjects before the clock, whose bands name one. The
+ * The order is the references between them. Settings first, since nothing in them names a row and
+ * a part's own import may read one. Subjects before the clock, whose bands name one. The
  * characters and the playlists before the schedule, whose shows name a host by key and a playlist by
  * name. Nothing names a schedule slot, so it is last. An export writes them in the same order, so a
  * file reads top to bottom the way it lands.
  */
-export const BACKUP_SECTIONS: readonly BackupSection[] = ['topics', 'personas', 'playlists', 'breakKinds', 'clock', 'occasions', 'schedule'];
+export const BACKUP_SECTIONS: readonly BackupSection[] = [
+    'settings',
+    'topics',
+    'personas',
+    'playlists',
+    'breakKinds',
+    'clock',
+    'occasions',
+    'schedule',
+];
 
 /** The parts asked for, in {@link BACKUP_SECTIONS}' order whatever order they were asked in. Absent or empty is all of them. */
 export function sectionsAskedFor(include: readonly BackupSection[] | undefined): BackupSection[] {

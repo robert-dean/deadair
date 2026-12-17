@@ -4,16 +4,17 @@ import type { OccasionPack } from '../../schedule/types/occasions.types.js';
 import type { PersonaFile } from '../../personas/types/personas.types.js';
 import type { PlaylistFile } from '../../playlists/types/station.playlists.types.js';
 import type { SchedulePack } from '../../schedule/types/schedule.types.js';
+import type { SettingsFile } from '../../settings/types/settings.types.js';
 import type { TopicPack } from '../../topics/types/topics.types.js';
 
 /**
  * A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
  * generated from [BackupSection](../../../../../apps/api/data/contracts/backup/backup.types.ck)
  */
-export type BackupSection = 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
+export type BackupSection = 'settings' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
 
 /**
- * What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it
+ * What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
  * generated from [StationBackup](../../../../../apps/api/data/contracts/backup/backup.types.ck)
  */
 export interface StationBackup {
@@ -25,6 +26,8 @@ export interface StationBackup {
     takenAt: string;
     /** The station it was taken from. Provenance only: an import writes into whichever station it runs on */
     station?: string;
+    /** The station's settings, with its credentials named and never carried */
+    settings?: SettingsFile;
     /** The characters, with their stories */
     personas?: PersonaFile;
     /** The station's own playlists, one file each */
@@ -57,6 +60,8 @@ export interface BackupSectionReport {
     dropped: string[];
     /** Anything else to know before importing, in the station's own sentences */
     notices: string[];
+    /** Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them */
+    credentials: string[];
 }
 
 export interface BackupSectionReportInput {}

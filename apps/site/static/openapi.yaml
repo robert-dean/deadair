@@ -9616,7 +9616,7 @@ components:
                     fido: '#/components/schemas/FidoFactorRegistrationVerification'
         BackupSection:
             type: string
-            enum: [personas, playlists, breakKinds, topics, clock, schedule, occasions]
+            enum: [settings, personas, playlists, breakKinds, topics, clock, schedule, occasions]
             description: 'A part of the station a backup can carry. Each one is a file that part of the console already exports on its own'
         StationBackup:
             type: object
@@ -9637,6 +9637,9 @@ components:
                     type: string
                     maxLength: 100
                     description: 'The station it was taken from. Provenance only: an import writes into whichever station it runs on'
+                settings:
+                    '$ref': '#/components/schemas/SettingsFile'
+                    description: "The station's settings, with its credentials named and never carried"
                 personas:
                     '$ref': '#/components/schemas/PersonaFile'
                     description: 'The characters, with their stories'
@@ -9662,7 +9665,7 @@ components:
                     '$ref': '#/components/schemas/OccasionPack'
                     description: 'The days the station marks'
             required: [format, version, takenAt]
-            description: 'What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it'
+            description: 'What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it'
         BackupSectionReport:
             type: object
             properties:
@@ -9699,7 +9702,13 @@ components:
                         type: string
                     readOnly: true
                     description: "Anything else to know before importing, in the station's own sentences"
-            required: [section, adding, changing, skipped, dropped, notices]
+                credentials:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them'
+            required: [section, adding, changing, skipped, dropped, notices, credentials]
             description: 'What importing one part of a backup does here, in the words the console shows'
         BackupImportReport:
             type: object
@@ -19061,6 +19070,30 @@ components:
                     description: 'Why the saved wording cannot be used, in a sentence. Absent when it can, or when nothing is saved'
             required: [subject, html, text, ownWording]
             description: 'An invitation as it would be emailed now, with a sample link, inviter and date in place of a real one'
+        SettingsFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.settings
+                    description: 'Says the file is a settings file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                values:
+                    type: object
+                    additionalProperties: {}
+                    description: "Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent"
+                secrets:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 300
+                    maxItems: 500
+                    description: 'The keys of the credentials that were set, never their values'
+            required: [format, version, values, secrets]
+            description: "The station's settings as a file, to keep or to take to another station. Holds what an operator set\nand nothing the station worked out. A credential never travels in one: the file names which were\nset where it came from, so an import can say which to enter again"
         Pagination:
             type: object
             properties:

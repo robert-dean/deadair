@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 /** A part of the station a backup can carry. Each one is a file that part of the console already exports on its own */
 @Serializable(with = BackupSectionSerializer::class)
 enum class BackupSection {
+    SETTINGS,
     PERSONAS,
     PLAYLISTS,
     BREAK_KINDS,
@@ -26,6 +27,7 @@ enum class BackupSection {
 object BackupSectionSerializer : SdkEnumSerializer<BackupSection>(
     "BackupSection",
     BackupSection.UNKNOWN,
+    BackupSection.SETTINGS to "settings",
     BackupSection.PERSONAS to "personas",
     BackupSection.PLAYLISTS to "playlists",
     BackupSection.BREAK_KINDS to "breakKinds",
@@ -35,7 +37,7 @@ object BackupSectionSerializer : SdkEnumSerializer<BackupSection>(
     BackupSection.OCCASIONS to "occasions",
 )
 
-/** What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it */
+/** What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it */
 @Serializable
 data class StationBackup(
     /** Says the file is a station backup */
@@ -46,6 +48,8 @@ data class StationBackup(
     val takenAt: String,
     /** The station it was taken from. Provenance only: an import writes into whichever station it runs on */
     val station: String? = null,
+    /** The station's settings, with its credentials named and never carried */
+    val settings: SettingsFile? = null,
     /** The characters, with their stories */
     val personas: PersonaFile? = null,
     /** The station's own playlists, one file each */
@@ -76,6 +80,8 @@ data class BackupSectionReport(
     val dropped: List<String>,
     /** Anything else to know before importing, in the station's own sentences */
     val notices: List<String>,
+    /** Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them */
+    val credentials: List<String>,
 )
 
 /** What importing one part of a backup does here, in the words the console shows */

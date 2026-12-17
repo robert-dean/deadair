@@ -3,6 +3,7 @@ import Foundation
 
 /// A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
 public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
+    case settings
     case personas
     case playlists
     case breakKinds
@@ -16,11 +17,12 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     case unknown
 
     /// The members the contract declares. `unknown` is not one of them.
-    public static let allCases: [BackupSection] = [.personas, .playlists, .breakKinds, .topics, .clock, .schedule, .occasions]
+    public static let allCases: [BackupSection] = [.settings, .personas, .playlists, .breakKinds, .topics, .clock, .schedule, .occasions]
 
     /// The wire spelling, or `nil` for `unknown`, which has none.
     public var rawValue: String? {
         switch self {
+        case .settings: return "settings"
         case .personas: return "personas"
         case .playlists: return "playlists"
         case .breakKinds: return "breakKinds"
@@ -35,6 +37,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     /// The member a wire spelling names, or `nil` for one this SDK does not know.
     public init?(rawValue: String) {
         switch rawValue {
+        case "settings": self = .settings
         case "personas": self = .personas
         case "playlists": self = .playlists
         case "breakKinds": self = .breakKinds
@@ -63,7 +66,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it
+/// What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
 public struct StationBackup: Codable, Equatable, Sendable {
     /// Says the file is a station backup
     public var format: String
@@ -73,6 +76,8 @@ public struct StationBackup: Codable, Equatable, Sendable {
     public var takenAt: String
     /// The station it was taken from. Provenance only: an import writes into whichever station it runs on
     public var station: String?
+    /// The station's settings, with its credentials named and never carried
+    public var settings: SettingsFile?
     /// The characters, with their stories
     public var personas: PersonaFile?
     /// The station's own playlists, one file each
@@ -88,11 +93,12 @@ public struct StationBackup: Codable, Equatable, Sendable {
     /// The days the station marks
     public var occasions: OccasionPack?
 
-    public init(format: String = "deadair.backup", version: Int, takenAt: String, station: String? = nil, personas: PersonaFile? = nil, playlists: [PlaylistFile]? = nil, breakKinds: BreakKindFile? = nil, topics: TopicPack? = nil, clock: ClockPack? = nil, schedule: SchedulePack? = nil, occasions: OccasionPack? = nil) {
+    public init(format: String = "deadair.backup", version: Int, takenAt: String, station: String? = nil, settings: SettingsFile? = nil, personas: PersonaFile? = nil, playlists: [PlaylistFile]? = nil, breakKinds: BreakKindFile? = nil, topics: TopicPack? = nil, clock: ClockPack? = nil, schedule: SchedulePack? = nil, occasions: OccasionPack? = nil) {
         self.format = format
         self.version = version
         self.takenAt = takenAt
         self.station = station
+        self.settings = settings
         self.personas = personas
         self.playlists = playlists
         self.breakKinds = breakKinds
@@ -107,6 +113,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         case version = "version"
         case takenAt = "takenAt"
         case station = "station"
+        case settings = "settings"
         case personas = "personas"
         case playlists = "playlists"
         case breakKinds = "breakKinds"
@@ -125,6 +132,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         self.version = try container.decode(Int.self, forKey: .version)
         self.takenAt = try container.decode(String.self, forKey: .takenAt)
         self.station = try container.decodeIfPresent(String.self, forKey: .station)
+        self.settings = try container.decodeIfPresent(SettingsFile.self, forKey: .settings)
         self.personas = try container.decodeIfPresent(PersonaFile.self, forKey: .personas)
         self.playlists = try container.decodeIfPresent([PlaylistFile].self, forKey: .playlists)
         self.breakKinds = try container.decodeIfPresent(BreakKindFile.self, forKey: .breakKinds)
@@ -140,6 +148,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         try container.encode(self.version, forKey: .version)
         try container.encode(self.takenAt, forKey: .takenAt)
         try container.encodeIfPresent(self.station, forKey: .station)
+        try container.encodeIfPresent(self.settings, forKey: .settings)
         try container.encodeIfPresent(self.personas, forKey: .personas)
         try container.encodeIfPresent(self.playlists, forKey: .playlists)
         try container.encodeIfPresent(self.breakKinds, forKey: .breakKinds)
@@ -163,14 +172,17 @@ public struct BackupSectionReport: Codable, Equatable, Sendable {
     public var dropped: [String]
     /// Anything else to know before importing, in the station's own sentences
     public var notices: [String]
+    /// Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them
+    public var credentials: [String]
 
-    public init(section: BackupSection, adding: [String], changing: [String], skipped: [String], dropped: [String], notices: [String]) {
+    public init(section: BackupSection, adding: [String], changing: [String], skipped: [String], dropped: [String], notices: [String], credentials: [String]) {
         self.section = section
         self.adding = adding
         self.changing = changing
         self.skipped = skipped
         self.dropped = dropped
         self.notices = notices
+        self.credentials = credentials
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -180,6 +192,7 @@ public struct BackupSectionReport: Codable, Equatable, Sendable {
         case skipped = "skipped"
         case dropped = "dropped"
         case notices = "notices"
+        case credentials = "credentials"
     }
 
     public init(from decoder: Decoder) throws {
@@ -190,6 +203,7 @@ public struct BackupSectionReport: Codable, Equatable, Sendable {
         self.skipped = try container.decode([String].self, forKey: .skipped)
         self.dropped = try container.decode([String].self, forKey: .dropped)
         self.notices = try container.decode([String].self, forKey: .notices)
+        self.credentials = try container.decode([String].self, forKey: .credentials)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -200,6 +214,7 @@ public struct BackupSectionReport: Codable, Equatable, Sendable {
         try container.encode(self.skipped, forKey: .skipped)
         try container.encode(self.dropped, forKey: .dropped)
         try container.encode(self.notices, forKey: .notices)
+        try container.encode(self.credentials, forKey: .credentials)
     }
 }
 

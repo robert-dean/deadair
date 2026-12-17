@@ -3,6 +3,7 @@ import type { PersonaImportPlan } from '#modules/personas/types/personas.types.j
 import type { PlaylistImportPlan } from '#modules/playlists/types/station.playlists.types.js';
 import type { OccasionImportPlan } from '#modules/schedule/types/occasions.types.js';
 import type { PackImportPlan } from '#modules/topics/types/topics.types.js';
+import type { SettingsFileReading } from '#modules/settings/settings.file.service.js';
 import type { BackupSection, BackupSectionReport } from './types/backup.types.js';
 
 /**
@@ -21,7 +22,11 @@ export const emptyReport = (section: BackupSection): BackupSectionReport => ({
     skipped: [],
     dropped: [],
     notices: [],
+    credentials: [],
 });
+
+/** The settings, whose reading is already in the report's own terms. */
+export const settingsReport = (reading: SettingsFileReading): BackupSectionReport => ({ section: 'settings', ...reading });
 
 /** The characters. A notice about one character is prefixed with its name, since the list reads as one. */
 export function personasReport(plan: PersonaImportPlan): BackupSectionReport {
@@ -63,6 +68,7 @@ export function packReport(section: BackupSection, plan: PackImportPlan): Backup
         skipped: [...plan.skipped],
         dropped: plan.dropped.map(dropped => `${dropped.words ?? `entry ${dropped.entry}`}: ${dropped.reason}`),
         notices: plan.notices.map(notice => notice.message),
+        credentials: [],
     };
 }
 

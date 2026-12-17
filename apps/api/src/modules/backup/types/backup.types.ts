@@ -5,17 +5,18 @@ import { OccasionPack } from '../../schedule/types/occasions.types.js';
 import { PersonaFile } from '../../personas/types/personas.types.js';
 import { PlaylistFile } from '../../playlists/types/station.playlists.types.js';
 import { SchedulePack } from '../../schedule/types/schedule.types.js';
+import { SettingsFile } from '../../settings/types/settings.types.js';
 import { TopicPack } from '../../topics/types/topics.types.js';
 
 /**
  * A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
  * generated from [BackupSection](../../../../data/contracts/backup/backup.types.ck)
  */
-export const BackupSection = z.enum(['personas', 'playlists', 'breakKinds', 'topics', 'clock', 'schedule', 'occasions']);
+export const BackupSection = z.enum(['settings', 'personas', 'playlists', 'breakKinds', 'topics', 'clock', 'schedule', 'occasions']);
 export type BackupSection = z.infer<typeof BackupSection>;
 
 /**
- * What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it
+ * What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
  * generated from [StationBackup](../../../../data/contracts/backup/backup.types.ck)
  */
 export const StationBackup = z.strictObject({
@@ -29,6 +30,7 @@ export const StationBackup = z.strictObject({
         .max(100)
         .optional()
         .describe('The station it was taken from. Provenance only: an import writes into whichever station it runs on'),
+    settings: SettingsFile.optional().describe("The station's settings, with its credentials named and never carried"),
     personas: PersonaFile.optional().describe('The characters, with their stories'),
     playlists: z.array(PlaylistFile).max(1000).optional().describe("The station's own playlists, one file each"),
     breakKinds: BreakKindFile.optional().describe('The kinds of break the operator wrote'),
@@ -50,6 +52,11 @@ export const BackupSectionReport = z.strictObject({
     skipped: z.array(z.string()).describe('What this station already has, which it leaves alone'),
     dropped: z.array(z.string()).describe('What it cannot use, each with the reason'),
     notices: z.array(z.string()).describe("Anything else to know before importing, in the station's own sentences"),
+    credentials: z
+        .array(z.string())
+        .describe(
+            'Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them',
+        ),
 });
 export type BackupSectionReport = z.infer<typeof BackupSectionReport>;
 

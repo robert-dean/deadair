@@ -23,7 +23,7 @@ sessions and the running order are never in it; onboarding is the restore path f
 
 `StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
 exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
-`ClockPack`, `SchedulePack` and `OccasionPack`. The module owns no table and no rule. Export calls
+`ClockPack`, `SchedulePack` and `OccasionPack`, and the settings as a `SettingsFile`. The module owns no table and no rule. Export calls
 each part's own export; import calls each part's own import, one after another, inside the request's
 one transaction, so it is all or nothing.
 
@@ -36,10 +36,34 @@ copied out of a backup imports through that part's own console as well.
 
 `include` (on the export and on both import verbs) names the parts to take; absent is every part.
 
+## Settings travel, and a credential never does
+
+`SettingsFile` (`format: deadair.settings`) is the settings part, owned by the settings module
+(`settings.file.service.ts`) like every other part's file. It carries what an operator SET: a setting
+at its default is absent, so a file taken on one build does not pin another build's newer default. A
+list whose rows hold credentials (the identity providers) travels as its stored rows, which already
+have every credential taken out, so a row keeps its credential on the install it came from (same row
+id) and arrives without one anywhere else.
+
+The design's redacted default holds: the file names which credentials were set (`secrets`, keys
+only) and the import answers with those this station does not hold, as the section report's
+`credentials`, for the console to show as a list to enter again. A credential written into `values`
+by hand is dropped, never stored. Neither the ciphertext option (restorable only under the same
+`KMS_LOCAL_ROOT_KEY`) nor plaintext is built.
+
+The import writes through `SettingsService.write` and nothing else, because that is where the reload
+waits for the commit and the stream's files are rendered. One thing differs from the settings page:
+where a save would KEEP a credential while moving the address it is sent to (`sentTo`), the page
+refuses the save, and the backup clears that credential instead and names it among those to enter
+again. Refusing would cost an operator the whole file over one mail server. A setting this station
+does not declare, or whose value it would refuse, is dropped with the reason rather than refusing the
+file. The one refusal left is a list row that keeps its credential while its own address moved
+(`splitRowSecrets`), which only happens importing a station's own file after editing that row by hand.
+
 ## The order is the references
 
 `BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
-same order so a file reads the way it lands: subjects before the clock, whose bands name one;
+same order so a file reads the way it lands: settings first, since nothing in them names a row; subjects before the clock, whose bands name one;
 characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
 the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
 

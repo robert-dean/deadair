@@ -21,6 +21,9 @@ public enum BackupSection
     /// </summary>
     Unknown = 0,
 
+    [JsonStringEnumMemberName("settings")]
+    Settings,
+
     [JsonStringEnumMemberName("personas")]
     Personas,
 
@@ -70,6 +73,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
 
     private static BackupSection FromWire(string? text) => text switch
     {
+        "settings" => BackupSection.Settings,
         "personas" => BackupSection.Personas,
         "playlists" => BackupSection.Playlists,
         "breakKinds" => BackupSection.BreakKinds,
@@ -82,6 +86,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
 
     private static string ToWire(BackupSection value) => value switch
     {
+        BackupSection.Settings => "settings",
         BackupSection.Personas => "personas",
         BackupSection.Playlists => "playlists",
         BackupSection.BreakKinds => "breakKinds",
@@ -93,7 +98,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
     };
 }
 
-/// <summary>What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it</summary>
+/// <summary>What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it</summary>
 public sealed record StationBackup
 {
     /// <summary>Says the file is a station backup</summary>
@@ -112,6 +117,11 @@ public sealed record StationBackup
     [JsonPropertyName("station")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Station { get; init; }
+
+    /// <summary>The station's settings, with its credentials named and never carried</summary>
+    [JsonPropertyName("settings")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SettingsFile? Settings { get; init; }
 
     /// <summary>The characters, with their stories</summary>
     [JsonPropertyName("personas")]
@@ -174,6 +184,10 @@ public sealed record BackupSectionReport
     /// <summary>Anything else to know before importing, in the station's own sentences</summary>
     [JsonPropertyName("notices")]
     public required List<string> Notices { get; init; }
+
+    /// <summary>Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them</summary>
+    [JsonPropertyName("credentials")]
+    public required List<string> Credentials { get; init; }
 }
 
 /// <summary>What importing one part of a backup does here, in the words the console shows</summary>

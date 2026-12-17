@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BackupService } from '../../../src/modules/backup/backup.service.js';
+import type { SettingsFileService } from '../../../src/modules/settings/settings.file.service.js';
 import type { BackupDryRun } from '../../../src/modules/backup/backup.dry.run.js';
 import type { StationBackup } from '../../../src/modules/backup/types/backup.types.js';
 import type { BreakKindFileService } from '../../../src/modules/director/break.kind.file.service.js';
@@ -75,7 +76,12 @@ function harness(heldPlaylists: string[] = []) {
     const personaExport = { exportPersonas: async () => ({ body: { format: 'deadair.personas', takenAt: 'x', personas: [] } }) };
     const dryRun = { run: vi.fn(async <T>(work: () => Promise<T>) => await work()) };
 
+    const settingsFile = {
+        exportFile: () => ({ format: 'deadair.settings', version: 1, values: {}, secrets: [] }),
+        importFile: record('settings', { adding: [], changing: [], skipped: [], dropped: [], notices: [], credentials: ['SMTP password'] }),
+    };
     const service = new BackupService(
+        settingsFile as unknown as SettingsFileService,
         personaExport as unknown as PersonaExportService,
         personaImport as unknown as PersonaImportService,
         playlists as unknown as StationPlaylistsService,
@@ -96,6 +102,7 @@ const file = (): StationBackup => ({
     version: 1,
     takenAt: '2026-12-17T00:00:00.000Z',
     station: 'main',
+    settings: { format: 'deadair.settings', version: 1, values: {}, secrets: ['mail.password'] },
     schedule: { format: 'deadair.schedule', version: 1, name: 'Schedule', slots: [] },
     clock: { format: 'deadair.clock', version: 1, name: 'Clock', bands: [] },
     personas: { format: 'deadair.personas', takenAt: 'x', personas: [] },
@@ -109,7 +116,7 @@ describe('BackupService export', () => {
         const all = await service.exportBackup();
         expect(all.body).toMatchObject({ format: 'deadair.backup', version: 1, station: 'main' });
         expect(Object.keys(all.body)).toEqual(
-            expect.arrayContaining(['topics', 'personas', 'playlists', 'breakKinds', 'clock', 'occasions', 'schedule']),
+            expect.arrayContaining(['settings', 'topics', 'personas', 'playlists', 'breakKinds', 'clock', 'occasions', 'schedule']),
         );
         expect(all.body.playlists?.map(playlist => playlist.name)).toEqual(['Sunday']);
         expect(all.headers.contentDisposition).toMatch(/^attachment; filename="deadair-backup-\d{4}-\d{2}-\d{2}\.json"$/);
@@ -124,10 +131,11 @@ describe('BackupService import', () => {
     it('writes the parts in the order their references need, whatever order the file has them in', async () => {
         const { service, order } = harness();
         const report = await service.importBackup(file());
-        expect(order).toEqual(['topics', 'personas', 'playlist:Sunday', 'playlist:Late', 'clock', 'schedule']);
+        expect(order).toEqual(['settings', 'topics', 'personas', 'playlist:Sunday', 'playlist:Late', 'clock', 'schedule']);
         expect(report.written).toBe(true);
-        expect(report.sections.map(section => section.section)).toEqual(['topics', 'personas', 'playlists', 'clock', 'schedule']);
-        expect(report.sections[1]).toMatchObject({ adding: ['Nova'], skipped: ['Wayne'] });
+        expect(report.sections.map(section => section.section)).toEqual(['settings', 'topics', 'personas', 'playlists', 'clock', 'schedule']);
+        expect(report.sections[0]?.credentials).toEqual(['SMTP password']);
+        expect(report.sections[2]).toMatchObject({ adding: ['Nova'], skipped: ['Wayne'] });
     });
 
     it('skips a playlist this station already has by name, so a second import clones nothing twice', async () => {

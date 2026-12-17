@@ -83,3 +83,13 @@ contract InvitationPreview: {
     ownWording: boolean # Whether the station's saved subject or message was used. False when neither is set, or when what is saved cannot be used and the station's own wording is shown instead
     problem?: string(max=2000) # Why the saved wording cannot be used, in a sentence. Absent when it can, or when nothing is saved
 }
+
+# The station's settings as a file, to keep or to take to another station. Holds what an operator set
+# and nothing the station worked out. A credential never travels in one: the file names which were
+# set where it came from, so an import can say which to enter again
+contract SettingsFile: {
+    format: literal("deadair.settings") # Says the file is a settings file
+    version: int(min=1) # The version of the document's shape. This station reads version 1
+    values: record(string, unknown) # Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent
+    secrets: array(string(min=1, max=300), max=500) # The keys of the credentials that were set, never their values
+}

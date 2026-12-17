@@ -340,3 +340,29 @@ contract SegmentAudioRendition: enum(original, share) # Which copy of a segment'
 contract SegmentAudioQuery: {
     rendition: SegmentAudioRendition = original # A purpose the station interprets rather than a format the caller picks, so what `share` means can change without any caller changing
 }
+
+# The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,
+# accepted or turned down, and never a proposal nobody has decided on
+contract LexiconFile: {
+    format: literal("deadair.lexicon") # Says the file is a lexicon
+    version: int(min=1) # The version of the document's shape. This station reads version 1
+    entries: array(LexiconFileEntry, max=10000)
+}
+
+# One name the station says differently, as a file carries it: no id, and its record by name rather than by id
+contract LexiconFileEntry: {
+    written: string(min=1, max=200) # What appears in a script
+    spoken: string(max=400) # What the engine is handed instead. Empty drops the words
+    state: enum(active, rejected) # Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted
+    origin: enum(operator, gloss) # Who says so
+    sourceUrl?: string(max=2000) # The article, for one an operator did not type
+    sourceQuote?: string(max=2000) # The sentence in the article that says so
+    subject?: LexiconFileSubject # The record the article was about, when there was one
+}
+
+# The record a lexicon entry was noticed on, named rather than numbered
+contract LexiconFileSubject: {
+    kind: enum(track, album, artist)
+    artist: string(min=1, max=1000) # The artist, or the artist of the album or song
+    name?: string(min=1, max=1000) # The album's or the song's title. Absent for an artist
+}

@@ -1,5 +1,6 @@
 import type { BreakKindFile } from '../../director/types/break.kinds.types.js';
 import type { ClockPack } from '../../director/types/clock.types.js';
+import type { LexiconFile } from '../../render/types/render.types.js';
 import type { OccasionPack } from '../../schedule/types/occasions.types.js';
 import type { PersonaFile } from '../../personas/types/personas.types.js';
 import type { PlaylistFile } from '../../playlists/types/station.playlists.types.js';
@@ -12,7 +13,8 @@ import type { TopicPack } from '../../topics/types/topics.types.js';
  * A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
  * generated from [BackupSection](../../../../../apps/api/data/contracts/backup/backup.types.ck)
  */
-export type BackupSection = 'settings' | 'ratings' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
+export type BackupSection =
+    'settings' | 'ratings' | 'lexicon' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
 
 /**
  * What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
@@ -31,6 +33,8 @@ export interface StationBackup {
     settings?: SettingsFile;
     /** What the operator has said about artists, albums and songs, by name */
     ratings?: RatingsFile;
+    /** The names the station says differently from how they are written */
+    lexicon?: LexiconFile;
     /** The characters, with their stories */
     personas?: PersonaFile;
     /** The station's own playlists, one file each */

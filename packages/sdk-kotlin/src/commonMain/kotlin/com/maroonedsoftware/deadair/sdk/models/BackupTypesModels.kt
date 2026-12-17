@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 enum class BackupSection {
     SETTINGS,
     RATINGS,
+    LEXICON,
     PERSONAS,
     PLAYLISTS,
     BREAK_KINDS,
@@ -30,6 +31,7 @@ object BackupSectionSerializer : SdkEnumSerializer<BackupSection>(
     BackupSection.UNKNOWN,
     BackupSection.SETTINGS to "settings",
     BackupSection.RATINGS to "ratings",
+    BackupSection.LEXICON to "lexicon",
     BackupSection.PERSONAS to "personas",
     BackupSection.PLAYLISTS to "playlists",
     BackupSection.BREAK_KINDS to "breakKinds",
@@ -54,6 +56,8 @@ data class StationBackup(
     val settings: SettingsFile? = null,
     /** What the operator has said about artists, albums and songs, by name */
     val ratings: RatingsFile? = null,
+    /** The names the station says differently from how they are written */
+    val lexicon: LexiconFile? = null,
     /** The characters, with their stories */
     val personas: PersonaFile? = null,
     /** The station's own playlists, one file each */

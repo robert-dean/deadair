@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BreakKindFile } from '../../director/types/break.kinds.types.js';
 import { ClockPack } from '../../director/types/clock.types.js';
+import { LexiconFile } from '../../render/types/render.types.js';
 import { OccasionPack } from '../../schedule/types/occasions.types.js';
 import { PersonaFile } from '../../personas/types/personas.types.js';
 import { PlaylistFile } from '../../playlists/types/station.playlists.types.js';
@@ -13,7 +14,18 @@ import { TopicPack } from '../../topics/types/topics.types.js';
  * A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
  * generated from [BackupSection](../../../../data/contracts/backup/backup.types.ck)
  */
-export const BackupSection = z.enum(['settings', 'ratings', 'personas', 'playlists', 'breakKinds', 'topics', 'clock', 'schedule', 'occasions']);
+export const BackupSection = z.enum([
+    'settings',
+    'ratings',
+    'lexicon',
+    'personas',
+    'playlists',
+    'breakKinds',
+    'topics',
+    'clock',
+    'schedule',
+    'occasions',
+]);
 export type BackupSection = z.infer<typeof BackupSection>;
 
 /**
@@ -33,6 +45,7 @@ export const StationBackup = z.strictObject({
         .describe('The station it was taken from. Provenance only: an import writes into whichever station it runs on'),
     settings: SettingsFile.optional().describe("The station's settings, with its credentials named and never carried"),
     ratings: RatingsFile.optional().describe('What the operator has said about artists, albums and songs, by name'),
+    lexicon: LexiconFile.optional().describe('The names the station says differently from how they are written'),
     personas: PersonaFile.optional().describe('The characters, with their stories'),
     playlists: z.array(PlaylistFile).max(1000).optional().describe("The station's own playlists, one file each"),
     breakKinds: BreakKindFile.optional().describe('The kinds of break the operator wrote'),

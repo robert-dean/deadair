@@ -9619,6 +9619,7 @@ components:
             enum:
                 - settings
                 - ratings
+                - lexicon
                 - personas
                 - playlists
                 - breakKinds
@@ -9652,6 +9653,9 @@ components:
                 ratings:
                     '$ref': '#/components/schemas/RatingsFile'
                     description: 'What the operator has said about artists, albums and songs, by name'
+                lexicon:
+                    '$ref': '#/components/schemas/LexiconFile'
+                    description: 'The names the station says differently from how they are written'
                 personas:
                     '$ref': '#/components/schemas/PersonaFile'
                     description: 'The characters, with their stories'
@@ -17713,6 +17717,74 @@ components:
                     default: original
                     description: 'A purpose the station interprets rather than a format the caller picks, so what `share` means can change without any caller changing'
             required: [rendition]
+        LexiconFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.lexicon
+                    description: 'Says the file is a lexicon'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                entries:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/LexiconFileEntry'
+                    maxItems: 10000
+            required: [format, version, entries]
+            description: "The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,\naccepted or turned down, and never a proposal nobody has decided on"
+        LexiconFileEntry:
+            type: object
+            properties:
+                written:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'What appears in a script'
+                spoken:
+                    type: string
+                    maxLength: 400
+                    description: 'What the engine is handed instead. Empty drops the words'
+                state:
+                    type: string
+                    enum: [active, rejected]
+                    description: 'Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted'
+                origin:
+                    type: string
+                    enum: [operator, gloss]
+                    description: 'Who says so'
+                sourceUrl:
+                    type: string
+                    maxLength: 2000
+                    description: 'The article, for one an operator did not type'
+                sourceQuote:
+                    type: string
+                    maxLength: 2000
+                    description: 'The sentence in the article that says so'
+                subject:
+                    '$ref': '#/components/schemas/LexiconFileSubject'
+                    description: 'The record the article was about, when there was one'
+            required: [written, spoken, state, origin]
+            description: 'One name the station says differently, as a file carries it: no id, and its record by name rather than by id'
+        LexiconFileSubject:
+            type: object
+            properties:
+                kind:
+                    type: string
+                    enum: [track, album, artist]
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                    description: 'The artist, or the artist of the album or song'
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                    description: "The album's or the song's title. Absent for an artist"
+            required: [kind, artist]
+            description: 'The record a lexicon entry was noticed on, named rather than numbered'
         RequestableSource:
             type: object
             properties:

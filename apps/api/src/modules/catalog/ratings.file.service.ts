@@ -4,7 +4,7 @@ import { AlbumsRepository } from './albums.repository.js';
 import { ArtistsRepository } from './artists.repository.js';
 import { normalizeKey } from './catalog.keys.js';
 import { RatingAnnouncer } from './rating.announce.js';
-import { RatingKeysRepository, type KeyedRow, type NamedRating } from './rating.keys.repository.js';
+import { NamedRecordsRepository, type KeyedRow, type NamedRating } from './named.records.repository.js';
 import { ratingFromColumn, ratingToColumn } from './rating.js';
 import { TracksRepository } from './tracks.repository.js';
 import type { Rating, RatingsFile } from './types/catalog.types.js';
@@ -48,7 +48,7 @@ interface Planned {
 @Injectable()
 export class RatingsFileService {
     constructor(
-        private readonly keys: RatingKeysRepository,
+        private readonly keys: NamedRecordsRepository,
         private readonly artists: ArtistsRepository,
         private readonly albums: AlbumsRepository,
         private readonly tracks: TracksRepository,

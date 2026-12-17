@@ -9,6 +9,7 @@ import { PlaylistImportService } from '#modules/playlists/playlist.import.servic
 import { StationPlaylistsService } from '#modules/playlists/station.playlists.service.js';
 import { OccasionService } from '#modules/schedule/occasion.service.js';
 import { ScheduleFileService } from '#modules/schedule/schedule.file.service.js';
+import { LexiconFileService } from '#modules/render/lexicon.file.service.js';
 import { SettingsFileService } from '#modules/settings/settings.file.service.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { TopicsService } from '#modules/topics/topics.service.js';
@@ -18,6 +19,7 @@ import {
     addPlaylist,
     breakKindsReport,
     emptyReport,
+    lexiconReport,
     occasionsReport,
     packReport,
     personasReport,
@@ -48,6 +50,7 @@ export class BackupService {
     constructor(
         private readonly settingsFile: SettingsFileService,
         private readonly ratingsFile: RatingsFileService,
+        private readonly lexiconFile: LexiconFileService,
         private readonly personaExport: PersonaExportService,
         private readonly personaImport: PersonaImportService,
         private readonly playlists: StationPlaylistsService,
@@ -78,6 +81,9 @@ export class BackupService {
                     break;
                 case 'ratings':
                     body.ratings = await this.ratingsFile.exportFile();
+                    break;
+                case 'lexicon':
+                    body.lexicon = await this.lexiconFile.exportFile();
                     break;
                 case 'topics':
                     body.topics = await this.topics.exportPack();
@@ -140,6 +146,9 @@ export class BackupService {
                     break;
                 case 'ratings':
                     if (file.ratings !== undefined) reports.push(ratingsReport(await this.ratingsFile.importFile(file.ratings)));
+                    break;
+                case 'lexicon':
+                    if (file.lexicon !== undefined) reports.push(lexiconReport(await this.lexiconFile.importFile(file.lexicon)));
                     break;
                 case 'topics':
                     if (file.topics !== undefined) reports.push(packReport('topics', (await this.topics.importPack(file.topics)).plan));

@@ -5,7 +5,7 @@ options {
 }
 
 # A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
-contract BackupSection: enum(settings, ratings, personas, playlists, breakKinds, topics, clock, schedule, occasions)
+contract BackupSection: enum(settings, ratings, lexicon, personas, playlists, breakKinds, topics, clock, schedule, occasions)
 
 # What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
 contract StationBackup: {
@@ -15,6 +15,7 @@ contract StationBackup: {
     station?: string(max=100) # The station it was taken from. Provenance only: an import writes into whichever station it runs on
     settings?: SettingsFile # The station's settings, with its credentials named and never carried
     ratings?: RatingsFile # What the operator has said about artists, albums and songs, by name
+    lexicon?: LexiconFile # The names the station says differently from how they are written
     personas?: PersonaFile # The characters, with their stories
     playlists?: array(PlaylistFile, max=1000) # The station's own playlists, one file each
     breakKinds?: BreakKindFile # The kinds of break the operator wrote

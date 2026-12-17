@@ -23,7 +23,7 @@ sessions and the running order are never in it; onboarding is the restore path f
 
 `StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
 exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
-`ClockPack`, `SchedulePack` and `OccasionPack`, the settings as a `SettingsFile` and the operator's opinions of records as a `RatingsFile`. The module owns no table and no rule. Export calls
+`ClockPack`, `SchedulePack` and `OccasionPack`, the settings as a `SettingsFile` the operator's opinions of records as a `RatingsFile` and the lexicon as a `LexiconFile`. The module owns no table and no rule. Export calls
 each part's own export; import calls each part's own import, one after another, inside the request's
 one transaction, so it is all or nothing.
 
@@ -81,10 +81,28 @@ disagree the file wins, since it is the operator saying it. A dislike written he
 file says not to play (deferred through `AfterCommit`, so a preview announces nothing).
 `suspendedUntil` does not travel: it is a scheduling decision with an end date, not an opinion.
 
+## The lexicon travels as proposals
+
+`LexiconFile` (`format: deadair.lexicon`, owned by the render module in `lexicon.file.service.ts`)
+carries every entry somebody DECIDED: what an operator wrote, and every gloss an operator accepted or
+turned down. An undecided proposal stays home, because the mining pass will propose it again on any
+station that reads the same article. A turned-down one travels for the reason the state exists: drop
+it and the same article proposes it forever. The record an article was about travels by name (through
+`NamedRecordsRepository`, the same reads the opinions use) and is dropped where this library does not
+hold it, since `subject_id` is nullable and an entry is as useful without it.
+
+The import never changes an entry held for the same written form (any case), because a match is not
+consent. What it adds that would be SAID arrives as `suggested`, which is the lexicon's off switch:
+the rule from the occasions import, that a file from somebody else changes nothing on air until an
+operator says so, applied to the one part where a switch already existed under another name. So a
+restored station has its pronunciations waiting under Pronunciations to be accepted. Written through
+`PronunciationRepository` as the console's own create is: the lexicon is read on every render, so
+there is no reload to defer.
+
 ## The order is the references
 
 `BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
-same order so a file reads the way it lands: settings first, since nothing in them names a row; then opinions, which name only records; subjects before the clock, whose bands name one;
+same order so a file reads the way it lands: settings first, since nothing in them names a row; then opinions and the lexicon, which name only records; subjects before the clock, whose bands name one;
 characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
 the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
 

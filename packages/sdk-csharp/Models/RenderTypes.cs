@@ -818,6 +818,22 @@ public sealed class SegmentAudioRenditionConverter : JsonConverter<SegmentAudioR
     };
 }
 
+/// <summary>The record a lexicon entry was noticed on, named rather than numbered</summary>
+public sealed record LexiconFileSubject
+{
+    [JsonPropertyName("kind")]
+    public required LexiconFileSubjectKind Kind { get; init; }
+
+    /// <summary>The artist, or the artist of the album or song</summary>
+    [JsonPropertyName("artist")]
+    public required string Artist { get; init; }
+
+    /// <summary>The album's or the song's title. Absent for an artist</summary>
+    [JsonPropertyName("name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+}
+
 /// <summary>Everything the station can play that is not a record</summary>
 public sealed record SegmentList
 {
@@ -1260,6 +1276,41 @@ public sealed record SegmentAudioQuery
     public SegmentAudioRendition Rendition { get; init; } = SegmentAudioRendition.Original;
 }
 
+/// <summary>One name the station says differently, as a file carries it: no id, and its record by name rather than by id</summary>
+public sealed record LexiconFileEntry
+{
+    /// <summary>What appears in a script</summary>
+    [JsonPropertyName("written")]
+    public required string Written { get; init; }
+
+    /// <summary>What the engine is handed instead. Empty drops the words</summary>
+    [JsonPropertyName("spoken")]
+    public required string Spoken { get; init; }
+
+    /// <summary>Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted</summary>
+    [JsonPropertyName("state")]
+    public required LexiconFileEntryState State { get; init; }
+
+    /// <summary>Who says so</summary>
+    [JsonPropertyName("origin")]
+    public required LexiconFileEntryOrigin Origin { get; init; }
+
+    /// <summary>The article, for one an operator did not type</summary>
+    [JsonPropertyName("sourceUrl")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SourceUrl { get; init; }
+
+    /// <summary>The sentence in the article that says so</summary>
+    [JsonPropertyName("sourceQuote")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SourceQuote { get; init; }
+
+    /// <summary>The record the article was about, when there was one</summary>
+    [JsonPropertyName("subject")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LexiconFileSubject? Subject { get; init; }
+}
+
 public sealed record ScriptHistoryPage
 {
     [JsonPropertyName("attempts")]
@@ -1311,6 +1362,24 @@ public sealed record PadListInput
 
     [JsonPropertyName("sets")]
     public required List<PadSetInput> Sets { get; init; }
+}
+
+/// <summary>
+/// The station's lexicon as a file, to keep or to take to another station. Holds what an operator wrote,
+/// accepted or turned down, and never a proposal nobody has decided on
+/// </summary>
+public sealed record LexiconFile
+{
+    /// <summary>Says the file is a lexicon</summary>
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = "deadair.lexicon";
+
+    /// <summary>The version of the document's shape. This station reads version 1</summary>
+    [JsonPropertyName("version")]
+    public required long Version { get; init; }
+
+    [JsonPropertyName("entries")]
+    public required List<LexiconFileEntry> Entries { get; init; }
 }
 
 /// <summary>One state per stage of making it. Only `ready` can go on air; the station skips anything else rather than waiting for it</summary>
@@ -1803,5 +1872,180 @@ public sealed class PadStateStateConverter : JsonConverter<PadStateState>
         PadStateState.Active => "active",
         PadStateState.Rejected => "rejected",
         _ => throw new JsonException($"PadStateState.{value} has no wire spelling, so it cannot be sent."),
+    };
+}
+
+/// <summary>Said, or turned down. An import adds a said one as a proposal, so it says nothing here until accepted</summary>
+[JsonConverter(typeof(LexiconFileEntryStateConverter))]
+public enum LexiconFileEntryState
+{
+    /// <summary>
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: writing it throws a <see cref="JsonException"/>.
+    /// </summary>
+    Unknown = 0,
+
+    [JsonStringEnumMemberName("active")]
+    Active,
+
+    [JsonStringEnumMemberName("rejected")]
+    Rejected,
+}
+
+/// <summary>
+/// Reads and writes <see cref="LexiconFileEntryState"/> by its wire spelling. A spelling it does not know reads as
+/// <see cref="LexiconFileEntryState.Unknown"/> rather than failing the payload.
+/// </summary>
+public sealed class LexiconFileEntryStateConverter : JsonConverter<LexiconFileEntryState>
+{
+    public override LexiconFileEntryState Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException($"Expected a string for LexiconFileEntryState, got {reader.TokenType}.");
+        }
+
+        return FromWire(reader.GetString());
+    }
+
+    public override void Write(Utf8JsonWriter writer, LexiconFileEntryState value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(ToWire(value));
+
+    public override LexiconFileEntryState ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        FromWire(reader.GetString());
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, LexiconFileEntryState value, JsonSerializerOptions options) =>
+        writer.WritePropertyName(ToWire(value));
+
+    private static LexiconFileEntryState FromWire(string? text) => text switch
+    {
+        "active" => LexiconFileEntryState.Active,
+        "rejected" => LexiconFileEntryState.Rejected,
+        _ => LexiconFileEntryState.Unknown,
+    };
+
+    private static string ToWire(LexiconFileEntryState value) => value switch
+    {
+        LexiconFileEntryState.Active => "active",
+        LexiconFileEntryState.Rejected => "rejected",
+        _ => throw new JsonException($"LexiconFileEntryState.{value} has no wire spelling, so it cannot be sent."),
+    };
+}
+
+/// <summary>Who says so</summary>
+[JsonConverter(typeof(LexiconFileEntryOriginConverter))]
+public enum LexiconFileEntryOrigin
+{
+    /// <summary>
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: writing it throws a <see cref="JsonException"/>.
+    /// </summary>
+    Unknown = 0,
+
+    [JsonStringEnumMemberName("operator")]
+    Operator,
+
+    [JsonStringEnumMemberName("gloss")]
+    Gloss,
+}
+
+/// <summary>
+/// Reads and writes <see cref="LexiconFileEntryOrigin"/> by its wire spelling. A spelling it does not know reads as
+/// <see cref="LexiconFileEntryOrigin.Unknown"/> rather than failing the payload.
+/// </summary>
+public sealed class LexiconFileEntryOriginConverter : JsonConverter<LexiconFileEntryOrigin>
+{
+    public override LexiconFileEntryOrigin Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException($"Expected a string for LexiconFileEntryOrigin, got {reader.TokenType}.");
+        }
+
+        return FromWire(reader.GetString());
+    }
+
+    public override void Write(Utf8JsonWriter writer, LexiconFileEntryOrigin value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(ToWire(value));
+
+    public override LexiconFileEntryOrigin ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        FromWire(reader.GetString());
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, LexiconFileEntryOrigin value, JsonSerializerOptions options) =>
+        writer.WritePropertyName(ToWire(value));
+
+    private static LexiconFileEntryOrigin FromWire(string? text) => text switch
+    {
+        "operator" => LexiconFileEntryOrigin.Operator,
+        "gloss" => LexiconFileEntryOrigin.Gloss,
+        _ => LexiconFileEntryOrigin.Unknown,
+    };
+
+    private static string ToWire(LexiconFileEntryOrigin value) => value switch
+    {
+        LexiconFileEntryOrigin.Operator => "operator",
+        LexiconFileEntryOrigin.Gloss => "gloss",
+        _ => throw new JsonException($"LexiconFileEntryOrigin.{value} has no wire spelling, so it cannot be sent."),
+    };
+}
+
+[JsonConverter(typeof(LexiconFileSubjectKindConverter))]
+public enum LexiconFileSubjectKind
+{
+    /// <summary>
+    /// A value this SDK does not know, such as a member the service added after it was generated.
+    /// Never sent: writing it throws a <see cref="JsonException"/>.
+    /// </summary>
+    Unknown = 0,
+
+    [JsonStringEnumMemberName("track")]
+    Track,
+
+    [JsonStringEnumMemberName("album")]
+    Album,
+
+    [JsonStringEnumMemberName("artist")]
+    Artist,
+}
+
+/// <summary>
+/// Reads and writes <see cref="LexiconFileSubjectKind"/> by its wire spelling. A spelling it does not know reads as
+/// <see cref="LexiconFileSubjectKind.Unknown"/> rather than failing the payload.
+/// </summary>
+public sealed class LexiconFileSubjectKindConverter : JsonConverter<LexiconFileSubjectKind>
+{
+    public override LexiconFileSubjectKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException($"Expected a string for LexiconFileSubjectKind, got {reader.TokenType}.");
+        }
+
+        return FromWire(reader.GetString());
+    }
+
+    public override void Write(Utf8JsonWriter writer, LexiconFileSubjectKind value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(ToWire(value));
+
+    public override LexiconFileSubjectKind ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        FromWire(reader.GetString());
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, LexiconFileSubjectKind value, JsonSerializerOptions options) =>
+        writer.WritePropertyName(ToWire(value));
+
+    private static LexiconFileSubjectKind FromWire(string? text) => text switch
+    {
+        "track" => LexiconFileSubjectKind.Track,
+        "album" => LexiconFileSubjectKind.Album,
+        "artist" => LexiconFileSubjectKind.Artist,
+        _ => LexiconFileSubjectKind.Unknown,
+    };
+
+    private static string ToWire(LexiconFileSubjectKind value) => value switch
+    {
+        LexiconFileSubjectKind.Track => "track",
+        LexiconFileSubjectKind.Album => "album",
+        LexiconFileSubjectKind.Artist => "artist",
+        _ => throw new JsonException($"LexiconFileSubjectKind.{value} has no wire spelling, so it cannot be sent."),
     };
 }

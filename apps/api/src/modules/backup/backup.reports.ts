@@ -4,6 +4,7 @@ import type { PlaylistImportPlan } from '#modules/playlists/types/station.playli
 import type { OccasionImportPlan } from '#modules/schedule/types/occasions.types.js';
 import type { PackImportPlan } from '#modules/topics/types/topics.types.js';
 import type { RatingsFileReading } from '#modules/catalog/ratings.file.service.js';
+import type { LexiconFileReading } from '#modules/render/lexicon.file.service.js';
 import type { SettingsFileReading } from '#modules/settings/settings.file.service.js';
 import type { BackupSection, BackupSectionReport } from './types/backup.types.js';
 
@@ -31,6 +32,12 @@ export const settingsReport = (reading: SettingsFileReading): BackupSectionRepor
 
 /** The opinions, which name no credential. */
 export const ratingsReport = (reading: RatingsFileReading): BackupSectionReport => ({ section: 'ratings', ...reading, credentials: [] });
+
+/** The lexicon, which only ever adds. */
+export const lexiconReport = (reading: LexiconFileReading): BackupSectionReport => ({
+    ...emptyReport('lexicon'),
+    ...reading,
+});
 
 /** The characters. A notice about one character is prefixed with its name, since the list reads as one. */
 export function personasReport(plan: PersonaImportPlan): BackupSectionReport {

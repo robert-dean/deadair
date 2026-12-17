@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AlbumsRepository } from '../../../src/modules/catalog/albums.repository.js';
 import type { ArtistsRepository } from '../../../src/modules/catalog/artists.repository.js';
 import type { RatingAnnouncer } from '../../../src/modules/catalog/rating.announce.js';
-import type { KeyedRow, RatingKeysRepository } from '../../../src/modules/catalog/rating.keys.repository.js';
+import type { KeyedRow, NamedRecordsRepository } from '../../../src/modules/catalog/named.records.repository.js';
 import { normalizeKey as k } from '../../../src/modules/catalog/catalog.keys.js';
 import { RatingsFileService } from '../../../src/modules/catalog/ratings.file.service.js';
 import type { TracksRepository } from '../../../src/modules/catalog/tracks.repository.js';
@@ -27,7 +27,7 @@ function harness(held: { artists?: KeyedRow[]; albums?: KeyedRow[]; tracks?: Key
         ratedTracks: async () => [],
     };
     const service = new RatingsFileService(
-        keys as unknown as RatingKeysRepository,
+        keys as unknown as NamedRecordsRepository,
         { setRating: setArtist } as unknown as ArtistsRepository,
         { setRating: setAlbum } as unknown as AlbumsRepository,
         { setRating: setTrack } as unknown as TracksRepository,

@@ -23,7 +23,9 @@ export interface KeyedRow {
 const CHUNK = 1000;
 
 /**
- * The catalog's opinions by name, for a ratings file.
+ * Records by name rather than by id, for the files a station exports: the operator's opinions, and
+ * the record a lexicon entry was noticed on. Another install's library gives every record its own
+ * ids, so a name is the only thing about one that travels.
  *
  * Reads by the resolver's own match keys (`artists.artist_key`, `albums.name_key`,
  * `tracks.title_key`) and nothing else, because those are what decide which row a name IS here: a
@@ -31,7 +33,7 @@ const CHUNK = 1000;
  * its opinions belong to the row it was merged into.
  */
 @Injectable()
-export class RatingKeysRepository extends DataRepository {
+export class NamedRecordsRepository extends DataRepository {
     /** Every artist with an opinion. */
     async ratedArtists(): Promise<NamedRating[]> {
         return await this.db
@@ -67,6 +69,45 @@ export class RatingKeysRepository extends DataRepository {
             .orderBy('deadair.artists.artistKey')
             .orderBy('deadair.tracks.titleKey')
             .execute();
+    }
+
+    /**
+     * The names of these records, for a file to carry instead of their ids: an artist's name, or an
+     * album's or a song's with its artist's. An id this library does not hold, or holds merged into
+     * another, is absent from the answer.
+     */
+    async namesOf(kind: 'artist' | 'album' | 'track', ids: readonly string[]): Promise<Map<string, { artist: string; name?: string }>> {
+        const names = new Map<string, { artist: string; name?: string }>();
+        for (const chunk of chunks(ids)) {
+            if (kind === 'artist') {
+                const rows = await this.db
+                    .selectFrom('deadair.artists')
+                    .select(['id', 'name'])
+                    .where('id', 'in', chunk)
+                    .where('mergedIntoId', 'is', null)
+                    .execute();
+                for (const row of rows) names.set(row.id, { artist: row.name });
+            } else if (kind === 'album') {
+                const rows = await this.db
+                    .selectFrom('deadair.albums')
+                    .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.albums.artistId')
+                    .select(['deadair.albums.id as id', 'deadair.artists.name as artist', 'deadair.albums.name as name'])
+                    .where('deadair.albums.id', 'in', chunk)
+                    .where('deadair.albums.mergedIntoId', 'is', null)
+                    .execute();
+                for (const row of rows) names.set(row.id, { artist: row.artist, name: row.name });
+            } else {
+                const rows = await this.db
+                    .selectFrom('deadair.tracks')
+                    .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.tracks.artistId')
+                    .select(['deadair.tracks.id as id', 'deadair.artists.name as artist', 'deadair.tracks.title as name'])
+                    .where('deadair.tracks.id', 'in', chunk)
+                    .where('deadair.tracks.mergedIntoId', 'is', null)
+                    .execute();
+                for (const row of rows) names.set(row.id, { artist: row.artist, name: row.name });
+            }
+        }
+        return names;
     }
 
     /** The artists under these keys. */

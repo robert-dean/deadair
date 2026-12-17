@@ -8,7 +8,7 @@ import { TracksService } from './tracks.service.js';
 import { ArtistsRepository } from './artists.repository.js';
 import { AlbumsRepository } from './albums.repository.js';
 import { TracksRepository } from './tracks.repository.js';
-import { RatingKeysRepository } from './rating.keys.repository.js';
+import { NamedRecordsRepository } from './named.records.repository.js';
 import { RatingsFileService } from './ratings.file.service.js';
 import { ListeningProfileService } from './listening.profile.service.js';
 import { TasteRepository } from './taste.repository.js';
@@ -36,7 +36,7 @@ export const CatalogModule: ServerKitModule = {
         registry.register(TracksService).useClass(TracksService).asScoped();
         registry.register(TracksRepository).useClass(TracksRepository).asScoped();
         // A station's opinions as a file, for the backup. Scoped like the repositories it writes through.
-        registry.register(RatingKeysRepository).useClass(RatingKeysRepository).asScoped();
+        registry.register(NamedRecordsRepository).useClass(NamedRecordsRepository).asScoped();
         registry.register(RatingsFileService).useClass(RatingsFileService).asScoped();
         registry.register(SuspensionsService).useClass(SuspensionsService).asScoped();
         // Read by the director's prompt builder and by the model's own tool, which is why it lives

@@ -27,6 +27,9 @@ public enum BackupSection
     [JsonStringEnumMemberName("ratings")]
     Ratings,
 
+    [JsonStringEnumMemberName("lexicon")]
+    Lexicon,
+
     [JsonStringEnumMemberName("personas")]
     Personas,
 
@@ -78,6 +81,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
     {
         "settings" => BackupSection.Settings,
         "ratings" => BackupSection.Ratings,
+        "lexicon" => BackupSection.Lexicon,
         "personas" => BackupSection.Personas,
         "playlists" => BackupSection.Playlists,
         "breakKinds" => BackupSection.BreakKinds,
@@ -92,6 +96,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
     {
         BackupSection.Settings => "settings",
         BackupSection.Ratings => "ratings",
+        BackupSection.Lexicon => "lexicon",
         BackupSection.Personas => "personas",
         BackupSection.Playlists => "playlists",
         BackupSection.BreakKinds => "breakKinds",
@@ -132,6 +137,11 @@ public sealed record StationBackup
     [JsonPropertyName("ratings")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RatingsFile? Ratings { get; init; }
+
+    /// <summary>The names the station says differently from how they are written</summary>
+    [JsonPropertyName("lexicon")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LexiconFile? Lexicon { get; init; }
 
     /// <summary>The characters, with their stories</summary>
     [JsonPropertyName("personas")]

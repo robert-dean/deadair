@@ -38,6 +38,7 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAnalysisRouteImport } from './routes/settings/analysis'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
 import { Route as SettingsArtworkRouteImport } from './routes/settings/artwork'
+import { Route as SettingsBackupRouteImport } from './routes/settings/backup'
 import { Route as SettingsBreaksRouteImport } from './routes/settings/breaks'
 import { Route as SettingsBulletinsRouteImport } from './routes/settings/bulletins'
 import { Route as SettingsEventsRouteImport } from './routes/settings/events'
@@ -213,6 +214,11 @@ const SettingsArtworkRoute = SettingsArtworkRouteImport.update({
   path: '/settings/artwork',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsBackupRoute = SettingsBackupRouteImport.update({
+  id: '/settings/backup',
+  path: '/settings/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsBreaksRoute = SettingsBreaksRouteImport.update({
   id: '/settings/breaks',
   path: '/settings/breaks',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/settings/analysis': typeof SettingsAnalysisRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/artwork': typeof SettingsArtworkRoute
+  '/settings/backup': typeof SettingsBackupRoute
   '/settings/breaks': typeof SettingsBreaksRoute
   '/settings/bulletins': typeof SettingsBulletinsRoute
   '/settings/events': typeof SettingsEventsRoute
@@ -445,6 +452,7 @@ export interface FileRoutesByTo {
   '/settings/analysis': typeof SettingsAnalysisRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/artwork': typeof SettingsArtworkRoute
+  '/settings/backup': typeof SettingsBackupRoute
   '/settings/breaks': typeof SettingsBreaksRoute
   '/settings/bulletins': typeof SettingsBulletinsRoute
   '/settings/events': typeof SettingsEventsRoute
@@ -506,6 +514,7 @@ export interface FileRoutesById {
   '/settings/analysis': typeof SettingsAnalysisRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/artwork': typeof SettingsArtworkRoute
+  '/settings/backup': typeof SettingsBackupRoute
   '/settings/breaks': typeof SettingsBreaksRoute
   '/settings/bulletins': typeof SettingsBulletinsRoute
   '/settings/events': typeof SettingsEventsRoute
@@ -568,6 +577,7 @@ export interface FileRouteTypes {
     | '/settings/analysis'
     | '/settings/appearance'
     | '/settings/artwork'
+    | '/settings/backup'
     | '/settings/breaks'
     | '/settings/bulletins'
     | '/settings/events'
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/settings/analysis'
     | '/settings/appearance'
     | '/settings/artwork'
+    | '/settings/backup'
     | '/settings/breaks'
     | '/settings/bulletins'
     | '/settings/events'
@@ -688,6 +699,7 @@ export interface FileRouteTypes {
     | '/settings/analysis'
     | '/settings/appearance'
     | '/settings/artwork'
+    | '/settings/backup'
     | '/settings/breaks'
     | '/settings/bulletins'
     | '/settings/events'
@@ -749,6 +761,7 @@ export interface RootRouteChildren {
   SettingsAnalysisRoute: typeof SettingsAnalysisRoute
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsArtworkRoute: typeof SettingsArtworkRoute
+  SettingsBackupRoute: typeof SettingsBackupRoute
   SettingsBreaksRoute: typeof SettingsBreaksRoute
   SettingsBulletinsRoute: typeof SettingsBulletinsRoute
   SettingsEventsRoute: typeof SettingsEventsRoute
@@ -990,6 +1003,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsArtworkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/backup': {
+      id: '/settings/backup'
+      path: '/settings/backup'
+      fullPath: '/settings/backup'
+      preLoaderRoute: typeof SettingsBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/breaks': {
       id: '/settings/breaks'
       path: '/settings/breaks'
@@ -1221,6 +1241,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAnalysisRoute: SettingsAnalysisRoute,
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsArtworkRoute: SettingsArtworkRoute,
+  SettingsBackupRoute: SettingsBackupRoute,
   SettingsBreaksRoute: SettingsBreaksRoute,
   SettingsBulletinsRoute: SettingsBulletinsRoute,
   SettingsEventsRoute: SettingsEventsRoute,

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MaroonedSoftware.Deadair.Desktop.Core.Auth;
+using MaroonedSoftware.Deadair.Desktop.Core.Voicing;
 using MaroonedSoftware.Deadair.Sdk;
 using MaroonedSoftware.Deadair.Sdk.Models;
 
@@ -29,11 +30,20 @@ public sealed partial class NoteRowViewModel(PersonaNote note) : ObservableObjec
     /// <summary>What the station actually said, which is what a proposal is judged on.</summary>
     public string? Quote => string.IsNullOrEmpty(Note.SourceQuote) ? null : $"“{Note.SourceQuote}”";
 
-    public bool IsProposed => Note.State == PersonaNoteState2.Suggested;
+    /// <summary>Which section lists it; a rested note keeps <c>active</c>, so state alone is not enough.</summary>
+    public NotebookSection Section { get; } = NotebookSections.Of(note);
 
-    public bool IsActive => Note.State == PersonaNoteState2.Active;
+    public bool IsProposed => Section == NotebookSection.Proposed;
 
-    public bool IsRejected => Note.State == PersonaNoteState2.Rejected;
+    public bool IsActive => Section == NotebookSection.InUse;
+
+    /// <summary>
+    /// Rested by the station's nightly pass (<c>personas.noteDecay</c>) because the breaks it was in were
+    /// disliked more than liked. Still in the notebook, not carried into breaks until it is used again.
+    /// </summary>
+    public bool IsResting => Section == NotebookSection.Resting;
+
+    public bool IsRejected => Section == NotebookSection.TurnedDown;
 
     /// <summary>A turned-down note has nothing to edit: it is not in use.</summary>
     public bool CanEdit => !IsRejected && !Editing;
@@ -62,13 +72,18 @@ public sealed partial class NoteRowViewModel(PersonaNote note) : ObservableObjec
 /// <remarks>
 /// <para>
 /// Proposals come first because they are the only thing here waiting on a person; everything below is
-/// already in use. A notebook that buried three proposals under twenty notes would be one where the
+/// already in use or resting. A notebook that buried three proposals under twenty notes would be one where the
 /// nightly pass quietly stopped mattering.
 /// </para>
 /// <para>
 /// Reject and delete are different verbs and neither section offers both. A turned-down note outlives
 /// the pass that proposed it; delete a proposal and the next pass over the same scripts writes it
 /// again, forever.
+/// </para>
+/// <para>
+/// Resting sits between the two. A note the decay pass rested is neither in use nor turned down: the
+/// operator's ratings put it there, so it has one way back, Use again, which sets it `active` and
+/// clears the rest. Editing it does the same on the station's side.
 /// </para>
 /// </remarks>
 public sealed partial class PersonaNotesViewModel(OperatorActions actions, HttpClient http, string personaId)
@@ -78,13 +93,18 @@ public sealed partial class PersonaNotesViewModel(OperatorActions actions, HttpC
 
     public ObservableCollection<NoteRowViewModel> InUse { get; } = [];
 
+    public ObservableCollection<NoteRowViewModel> Resting { get; } = [];
+
     public ObservableCollection<NoteRowViewModel> TurnedDown { get; } = [];
 
     public bool HasProposed => Proposed.Count > 0;
 
+    public bool HasResting => Resting.Count > 0;
+
     public bool HasTurnedDown => TurnedDown.Count > 0;
 
-    public bool IsEmpty => InUse.Count == 0;
+    /// <summary>Nothing in use and nothing resting; a rested note is still something accumulated.</summary>
+    public bool IsEmpty => InUse.Count == 0 && Resting.Count == 0;
 
     public static IReadOnlyList<DialOption> Kinds { get; } =
     [
@@ -117,14 +137,22 @@ public sealed partial class PersonaNotesViewModel(OperatorActions actions, HttpC
 
         Proposed.Clear();
         InUse.Clear();
+        Resting.Clear();
         TurnedDown.Clear();
         foreach (var note in list.Notes)
         {
             var row = new NoteRowViewModel(note);
-            (row.IsProposed ? Proposed : row.IsActive ? InUse : TurnedDown).Add(row);
+            (row.Section switch
+            {
+                NotebookSection.Proposed => Proposed,
+                NotebookSection.Resting => Resting,
+                NotebookSection.InUse => InUse,
+                _ => TurnedDown,
+            }).Add(row);
         }
 
         OnPropertyChanged(nameof(HasProposed));
+        OnPropertyChanged(nameof(HasResting));
         OnPropertyChanged(nameof(HasTurnedDown));
         OnPropertyChanged(nameof(IsEmpty));
     }
@@ -141,6 +169,7 @@ public sealed partial class PersonaNotesViewModel(OperatorActions actions, HttpC
 
     private bool CanAdd() => NewNote.Trim().Length > 0;
 
+    /// <summary>Accepts a proposal, takes back a turned-down note, or wakes a rested one: each is setting it active.</summary>
     [RelayCommand]
     private Task AcceptAsync(NoteRowViewModel row) => SetStateAsync(row, PersonaNoteStateState.Active);
 

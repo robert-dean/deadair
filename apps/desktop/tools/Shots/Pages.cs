@@ -198,7 +198,7 @@ internal static class Pages
         yield return ("dialog-persona-import", PersonaImport(), 1180, 720);
 
         // What a character has accumulated, each section of its page, and the question a rollback asks.
-        yield return ("shell-voice-persona-notebook", Section(PersonaSection.Notebook), 1180, 900);
+        yield return ("shell-voice-persona-notebook", Section(PersonaSection.Notebook), 1180, 1100);
         yield return ("shell-voice-persona-stories", Section(PersonaSection.Stories), 1180, 1100);
         yield return ("shell-voice-persona-memory", Section(PersonaSection.Memory), 1180, 720);
         yield return ("shell-voice-persona-rehearsal", Section(PersonaSection.Rehearsal), 1180, 720);

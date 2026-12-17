@@ -1379,19 +1379,22 @@ roster's Rehearse opens the page on its rehearsal, already asked for: a rehearsa
 row, so it belongs beside the sheet it speaks, and the page says to save first to hear an edit.
 Proposals are listed above what is in use and offer Reject, never Delete: a deleted proposal is
 written again by the next pass over the same scripts.
-**A note the station rested (`restedAt` set, `personas.noteDecay`) is still listed as in use here**,
-because `PersonaNotesViewModel` sorts by `State` alone and a rested note keeps `active`. The web console
-draws it apart under Resting with "Use again" (setting it `active` wakes it); this page does not yet, and
-the `personas.noteDecay` switch is drawn only in the web console.
+**A note the station rested is listed under Resting, between in use and turned down.** The decay pass
+(`personas.noteDecay`) sets `restedAt` and leaves the state `active`, so sorting by state alone listed a
+note the station had stopped carrying as in use. `Core/Voicing/NotebookSections` reads the two
+together, and the one way back is Use again, which sets it `active` (as Accept does) and clears the
+rest; editing it does the same on the station's side. A rested note offers no Delete, as on the console.
 
 **A rollback is chosen from the timeline and previewed before it can be pressed.** Pointing at a row
 sends that row's own moment back, so nothing is retyped or rounded, and the dialog opens only with
 the station's count of what would go (`PersonaMemoryText.Summary`), including the two costs nobody
 expects. Re-learning starts off: it is the testing answer, not the undoing one.
 
-**The presenter name and the story wait are drawn above the roster through the shared form**, filtered
-from `GET /settings` to their two keys and saved with only what changed. What stays on screen is who
-they reach, named, because every host with a name of its own overrides the first.
+**The presenter name, the story wait and note decay are drawn above the roster through the shared
+form**, filtered from `GET /settings` to their three keys and saved with only what changed. What stays
+on screen is who they reach, named, because every host with a name of its own overrides the first.
+Note decay sits here, as the console puts it under its settings for presenters, because it is about
+every character and the notes it rests are on each character's page.
 
 **Auditions is the one tab that polls, and only while a run can still change.** A run fills in over
 minutes, each break waiting for the model behind the station's own work, so the tab asks again every

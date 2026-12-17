@@ -129,4 +129,9 @@ public static class PersonaMemoryText
 
         return $"A presenter leaves {duration} before returning to a story in parts or a running joke.";
     }
+
+    /// <summary>Whether the station rests notes that are not landing, as a sentence.</summary>
+    public static string NoteDecay(bool on) => on
+        ? "Once a night, a note the station wrote stops being used when you have disliked at least two breaks it was in, and more than you liked. It waits under Resting on the character's page."
+        : "The station keeps using every note in a character's notebook, however its breaks are rated.";
 }

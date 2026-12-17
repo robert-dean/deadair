@@ -569,6 +569,7 @@ internal static class Fakes
                 new() { Id = "n1", Kind = PersonaNoteKind.Trait, Note = "Has taken to calling the listener a night-shift colleague, and never explains why.", State = PersonaNoteState2.Suggested, Origin = PersonaNoteOrigin.Model, SourceQuote = "Stay with me, colleague. The kettle is on and the records are long tonight.", CreatedAt = "2026-09-28T02:00:00Z" },
                 new() { Id = "n2", Kind = PersonaNoteKind.Said, Note = "Said she once worked the graveyard shift at a pressing plant in Hull.", State = PersonaNoteState2.Active, Origin = PersonaNoteOrigin.Model, CreatedAt = "2026-09-20T02:00:00Z" },
                 new() { Id = "n3", Kind = PersonaNoteKind.Trait, Note = "Never says good morning before four.", State = PersonaNoteState2.Active, Origin = PersonaNoteOrigin.Operator, CreatedAt = "2026-09-10T02:00:00Z" },
+                new() { Id = "n5", Kind = PersonaNoteKind.Said, Note = "Claims to have met every caller's aunt at a wedding in Grimsby.", State = PersonaNoteState2.Active, Origin = PersonaNoteOrigin.Model, CreatedAt = "2026-09-14T02:00:00Z", RestedAt = "2026-12-17T03:00:00Z" },
                 new() { Id = "n4", Kind = PersonaNoteKind.Trait, Note = "Hums along to the outro.", State = PersonaNoteState2.Rejected, Origin = PersonaNoteOrigin.Model, CreatedAt = "2026-09-12T02:00:00Z" },
             ],
         });
@@ -704,7 +705,7 @@ internal static class Fakes
         },
     ];
 
-    /// <summary>The presenter name and the story wait, as the station declares and holds them.</summary>
+    /// <summary>The presenter name, the story wait and note decay, as the station declares and holds them.</summary>
     public static void CharacterSettings(CharactersViewModel characters) =>
         characters.PresentSettings(new StationSettings
         {
@@ -712,11 +713,13 @@ internal static class Fakes
             [
                 new() { Key = "station.djName", Label = "Presenter name", Help = "Used by any host without a name of its own, and while nobody is on air.", Type = ConfigFieldType.String, Group = SettingGroup.Personas },
                 new() { Key = "personas.threadGapMinutes", Label = "Wait before returning to a story (minutes)", Help = "How long a presenter leaves a story in parts, or a running joke, before coming back to it.", Type = ConfigFieldType.Number, Group = SettingGroup.Personas },
+                new() { Key = "personas.noteDecay", Label = "Let characters stop using notes that are not landing", Help = "Once a night, any note the station wrote in a character's notebook stops being used in breaks when you have disliked at least two breaks it was in, and more than you liked.", Type = ConfigFieldType.Boolean, Group = SettingGroup.Personas },
             ],
             Values = new Dictionary<string, JsonElement>
             {
                 ["station.djName"] = JsonSerializer.SerializeToElement("Night Desk"),
                 ["personas.threadGapMinutes"] = JsonSerializer.SerializeToElement("90"),
+                ["personas.noteDecay"] = JsonSerializer.SerializeToElement("true"),
             },
             Configured = [],
             Derived = [],

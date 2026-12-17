@@ -18,8 +18,8 @@
                 <Button Classes="ghost" Content="Restore built-ins" Command="{Binding RestoreCommand}" />
             </WrapPanel>
 
-            <!-- The two station settings that are about every character: what an unnamed host is
-                 called, and how long a story in parts rests. What stays on screen is who they
+            <!-- The three station settings that are about every character: what an unnamed host is
+                 called, how long a story in parts rests, and whether notes that are not landing rest. What stays on screen is who they
                  reach, which is also the way in to changing them. -->
             <Border Classes="card" Padding="12" MaxWidth="680" HorizontalAlignment="Left"
                     IsVisible="{Binding SettingsForm, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -33,6 +33,10 @@
                             <StackPanel Spacing="2">
                                 <TextBlock Classes="eyebrow" Text="Returning to a story" />
                                 <TextBlock Classes="dimmed" FontSize="12" TextWrapping="Wrap" Text="{Binding StoryWaitSummary}" />
+                            </StackPanel>
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="eyebrow" Text="Notes that are not landing" />
+                                <TextBlock Classes="dimmed" FontSize="12" TextWrapping="Wrap" Text="{Binding NoteDecaySummary}" />
                             </StackPanel>
                         </StackPanel>
                         <Button Grid.Column="1" Classes="ghost" FontSize="12" Padding="10,3" VerticalAlignment="Top"

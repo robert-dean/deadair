@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.111.0] — 2026-12-17
+
+- A blend between two records with a steady beat can now start on the beat. With **Start a blend on the beat** on, under Settings, Rotation (it is off by default), when both records have a tempo the station has measured with confidence and the two are within about two thirds of a percent of each other, the blend starts on a bar line of both and lasts a whole number of bars, so the beats land together instead of flamming. The ending record stops up to a bar earlier and the next starts up to a bar later, always inside the blend the station would have made anyway. Records are not sped up or slowed down to match, so a pair further apart blends as before, and so does any record without the new tempo measurement, which the background re-measure is still filling in.
+- The station can put each batch of records it chooses in an order that steps between close tempos. With **Keep neighbouring records close in tempo** on, under Settings, Rotation (it is off by default), more blends meet two records that sit together, and more of them can start on the beat. Half and double time count as the same tempo. It reorders the records the station was going to play rather than choosing others: a record without a confident tempo measurement keeps its place, an artist is never put next to themselves, and requests, countdowns and other placed records keep the order they were given.
+
 ## [0.110.1] — 2026-12-13
 
 - The presenter now knows what day of the week it is, and a break that calls today a different day is written again. Until now a model-written break was never told the day, so it borrowed one from the character's own sheet: Satan, who sees his therapist on Tuesdays, called a Sunday afternoon "a bit much for a Tuesday afternoon". A character's other days still come up as things that happen on them; only a line that claims today is another day is refused. The script history shows such a refusal as "called today a different day of the week".
@@ -2212,7 +2217,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.110.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.111.0...HEAD
+[0.111.0]: https://github.com/robert-dean/deadair/compare/v0.110.1...v0.111.0
 [0.110.1]: https://github.com/robert-dean/deadair/compare/v0.110.0...v0.110.1
 [0.110.0]: https://github.com/robert-dean/deadair/compare/v0.109.3...v0.110.0
 [0.109.3]: https://github.com/robert-dean/deadair/compare/v0.109.2...v0.109.3

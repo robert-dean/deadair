@@ -287,24 +287,27 @@ export class ReadLog {
      * `rarity` is the window the caller is judging in, which is what makes a token evidence. The
      * latest of several matches is the one answered, so a story read twice rests from the second.
      * A match under another headline answers with that headline's KEY (as {@link key} folds it) and
-     * what it was about, which is what `updateOn` compares against. Valid when {@link has} is.
+     * `known`, every token of EVERY read it matches, which is what `updateOn` compares against. Valid when {@link has} is.
      */
     coveredBy(
         headline: string,
         signature: StorySignature | undefined,
         rarity: StoryRarity,
-    ): { at: number; headline?: string; evidence?: SameStoryEvidence; signature?: StorySignature } | undefined {
+    ): { at: number; headline?: string; evidence?: SameStoryEvidence; known?: string[] } | undefined {
         const exact = this.readAt.get(key(headline));
         if (exact !== undefined || signature === undefined) return exact === undefined ? undefined : { at: exact };
 
-        let found: { at: number; headline: string; evidence: SameStoryEvidence; signature: StorySignature } | undefined;
+        let found: { at: number; headline: string; evidence: SameStoryEvidence } | undefined;
+        const known = new Set<string>();
         for (const [heard, theirs] of this.about) {
             const at = this.readAt.get(heard);
-            if (at === undefined || (found !== undefined && at <= found.at)) continue;
+            if (at === undefined) continue;
             const evidence = sameStory(signature, theirs, rarity);
-            if (evidence !== undefined) found = { at, headline: heard, evidence, signature: theirs };
+            if (evidence === undefined) continue;
+            for (const token of theirs.tokens) known.add(token);
+            if (found === undefined || at > found.at) found = { at, headline: heard, evidence };
         }
-        return found;
+        return found === undefined ? undefined : { ...found, known: [...known] };
     }
 
     /** What every story read inside the window was about, for a caller with no window of its own to measure rarity in. */
@@ -715,8 +718,8 @@ export class BulletinSource {
                 const covered = this.read.coveredBy(story.headline, signatures.get(story), rarity);
                 if (covered === undefined) continue;
                 const update =
-                    readUpdates && covered.headline !== undefined && covered.signature !== undefined
-                        ? updateOn(story, { signature: covered.signature, readAt: covered.at })
+                    readUpdates && covered.headline !== undefined && covered.known !== undefined
+                        ? updateOn(story, { known: covered.known, readAt: covered.at }, now)
                         : undefined;
                 if (update !== undefined && covered.headline !== undefined) {
                     // The earlier story's own words where it is still on offer, and the folded key

@@ -117,6 +117,17 @@ const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’.-]*[\p{L}\p{N}]|[\p{L}\p{N}]/gu;
 
 const CVE = /^cve-\d{4}-\d{4,}$/;
 
+/** A figure as {@link updateOn} counts one: a plain number, with a decimal part or not. */
+const FIGURE = /^\d+(?:\.\d+)?$/u;
+
+/**
+ * "1,600" as one number rather than two words, so "1,600" and "1,100" are different figures. A comma
+ * the WORD pattern does not cross would otherwise leave each as its last three digits.
+ */
+function joinThousands(text: string): string {
+    return text.replace(/(?<=\d),(?=\d{3}(?!\d))/gu, '');
+}
+
 /**
  * The signature of one story, from its headline, teaser and the opening of its text.
  *
@@ -130,7 +141,7 @@ export function signatureOf(
     // post <headline> appeared first on <site>", and a Title Case headline inside it made every one
     // of its words a name.
     const text = withoutHeadline([story.summary ?? '', (story.body ?? '').slice(0, OPENING_CHARS)].join(' '), story.headline);
-    const all = `${story.headline} ${text}`;
+    const all = joinThousands(`${story.headline} ${text}`);
 
     const tokens = new Set<string>();
     const ids = new Set<string>();
@@ -211,9 +222,15 @@ export interface UpdateEvidence {
  * - its publisher dated it AFTER the station read the earlier story. A wording that was already
  *   published when the station read the first one is another newsroom's copy of the same news,
  *   whatever its figures say, and is the repeat this file exists to stop. No date means no update.
- * - its HEADLINE carries a figure (a token with a digit in it, not a vulnerability id) that the
- *   earlier story's signature never had. A headline is where a newsroom puts what moved; a figure
- *   further down is as often background ("the 2019 fire that killed 12").
+ * - its HEADLINE carries a figure that NOTHING the station read about this story had. A figure is a
+ *   plain number of two digits or more ("104", "1,600", "6.1"); not "5pm", "Covid-19", "F-35", a
+ *   clock time or a year. A headline is where a newsroom puts what moved; a figure further down is
+ *   as often background ("the 2019 fire that killed 12"). `known` is every token of every read this
+ *   story joins, not only the latest, or a late copy bringing back the FIRST report's figure would
+ *   pass as news after an update had been read.
+ *
+ * Dated in the future (`now`) is no date: a feed whose clock runs ahead would otherwise make every
+ * numbered copy of a running story an update.
  *
  * Deliberately not a question of verbs ("rises", "climbs"), which would make it English-only, and
  * deliberately blind to one-digit figures, which {@link signatureOf} drops so the earlier story has
@@ -221,16 +238,23 @@ export interface UpdateEvidence {
  */
 export function updateOn(
     story: { readonly headline: string; readonly publishedAt?: string },
-    earlier: { readonly signature: StorySignature; readonly readAt: number },
+    earlier: { readonly known: readonly string[]; readonly readAt: number },
+    now: number = Number.POSITIVE_INFINITY,
 ): UpdateEvidence | undefined {
     const published = story.publishedAt === undefined ? Number.NaN : Date.parse(story.publishedAt);
-    if (!Number.isFinite(published) || published <= earlier.readAt) return undefined;
+    if (!Number.isFinite(published) || published <= earlier.readAt || published > now) return undefined;
 
-    const known = new Set(earlier.signature.tokens);
+    const known = new Set(earlier.known);
+    const headline = joinThousands(story.headline);
     const figures = new Set<string>();
-    for (const [word] of story.headline.matchAll(WORD)) {
-        const token = tokenOf(word);
-        if (token !== undefined && /\p{N}/u.test(token) && !CVE.test(token) && !known.has(token)) figures.add(token);
+    for (const match of headline.matchAll(WORD)) {
+        const token = tokenOf(match[0]);
+        if (token === undefined || !FIGURE.test(token) || known.has(token)) continue;
+        // A clock time ("14:00") is when, never how many.
+        const before = headline[match.index - 1];
+        const after = headline[match.index + match[0].length];
+        if (before === ':' || after === ':') continue;
+        figures.add(token);
     }
     return figures.size === 0 ? undefined : { figures: [...figures] };
 }

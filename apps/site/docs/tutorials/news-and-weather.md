@@ -214,7 +214,7 @@ read but not change, so it tells you what to set and where.
   For `weather`, the Weather plugin is off. For either, the station may have no voice to speak it.
   The slot is claimed and passed over, so the station plays on.
 - **The top of the hour passed with no news.** Every fresh story had already been read, so the
-  bulletin was skipped. A bulletin never repeats a story within **How old a story may be (hours)**.
+  bulletin was skipped. A bulletin does not repeat a story within **How old a story may be (hours)**, unless it has moved on since (see **Read a story again when it has moved on**).
   More feeds, or busier ones, give it more to say.
 - **A news band with an About category is always silent.** No story belongs to that category. Give a
   feed that category on the RSS plugin, or fill in the publisher's words for it under **Voice →

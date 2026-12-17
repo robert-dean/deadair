@@ -807,6 +807,29 @@ describe('what the station has already read', () => {
             expect(bulletin?.stories.map(story => story.headline)).toEqual(['Gallery opens a new wing.']);
         });
 
+        // Judged against everything read about the story, not only the latest read: a late copy that
+        // brings back the FIRST report's figure is old news after the update.
+        it('passes over a later copy that brings back a figure from an earlier read, after the update', async () => {
+            const later = update('2026-08-15T14:00:00.000Z');
+            const { read } = await twice(later);
+            const echo = item('Texas floods: 24 dead in first hours, Kerr County says', {
+                id: 'echo-24',
+                feedId: 'deadair.rss:local',
+                publishedAt: '2026-08-15T15:30:00.000Z',
+                summary: 'Searchers in Kerr County are still looking for girls missing from Camp Mystic along the Guadalupe River.',
+            });
+
+            const next = await build({ items: [first, later, echo, gallery], read }).source.storiesFor(NEWS_KIND, undefined, LATER + 1_800_000);
+
+            expect(next).toEqual({ stories: [] });
+        });
+
+        it('passes over one dated later than the bulletin being written', async () => {
+            const { bulletin } = await twice(update('2026-08-15T18:00:00.000Z'));
+
+            expect(bulletin?.stories.map(story => story.headline)).toEqual(['Gallery opens a new wing.']);
+        });
+
         it('spends the update, so the bulletin after it does not read it again', async () => {
             const later = update('2026-08-15T14:00:00.000Z');
             const { read } = await twice(later);

@@ -191,11 +191,11 @@ describe('updateOn', () => {
     const REBOUND = { headline: 'Dow rebounds 1,100 points as Wall Street steadies after the rout' };
 
     const READ_AT = Date.parse('2026-12-16T09:00:00Z');
-    const earlier = (story: Story): { signature: StorySignature; readAt: number } => ({ signature: signatureOf(story), readAt: READ_AT });
+    const earlier = (story: Story): { known: readonly string[]; readAt: number } => ({ known: signatureOf(story).tokens, readAt: READ_AT });
 
     it('calls a story published after the read, whose headline brings a new figure, an update', () => {
         expect(updateOn({ ...FLOODS_LATER, publishedAt: '2026-12-16T21:00:00Z' }, earlier(FLOODS_FIRST))).toEqual({ figures: ['104'] });
-        expect(updateOn({ ...REBOUND, publishedAt: '2026-12-17T15:00:00Z' }, earlier(SELLOFF))).toEqual({ figures: ['100'] });
+        expect(updateOn({ ...REBOUND, publishedAt: '2026-12-17T15:00:00Z' }, earlier(SELLOFF))).toEqual({ figures: ['1100'] });
     });
 
     it('calls a wording already published when the station read the first one the same news, whatever its figures', () => {
@@ -218,6 +218,25 @@ describe('updateOn', () => {
         expect(
             updateOn({ headline: 'News Wrap: floods in Texas, tariffs on Wall Street', publishedAt: later }, earlier(FLOODS_FIRST)),
         ).toBeUndefined();
+    });
+
+    it('takes no clock time, no named thing with a number in it and no single digit as a figure that moved', () => {
+        const later = '2026-12-16T21:00:00Z';
+        const first = earlier(FLOODS_FIRST);
+        expect(updateOn({ headline: 'Kerr County officials to brief reporters at 14:00 on the floods', publishedAt: later }, first)).toBeUndefined();
+        expect(updateOn({ headline: 'Kerr County officials to brief reporters at 5pm', publishedAt: later }, first)).toBeUndefined();
+        expect(updateOn({ headline: 'Texas floods: Covid-19 era shelters reopen for 3 families', publishedAt: later }, first)).toBeUndefined();
+    });
+
+    it('reads "1,600" as one figure, so it is neither "1,100" nor a new "600"', () => {
+        expect(signatureOf(SELLOFF).tokens).toContain('1600');
+        expect(updateOn({ headline: 'Dow tumbles 1,600 points in a day', publishedAt: '2026-12-17T15:00:00Z' }, earlier(SELLOFF))).toBeUndefined();
+    });
+
+    it('calls nothing dated after the bulletin being written an update, for a feed whose clock runs ahead', () => {
+        const now = Date.parse('2026-12-16T12:00:00Z');
+        expect(updateOn({ ...FLOODS_LATER, publishedAt: '2026-12-16T18:00:00Z' }, earlier(FLOODS_FIRST), now)).toBeUndefined();
+        expect(updateOn({ ...FLOODS_LATER, publishedAt: '2026-12-16T11:00:00Z' }, earlier(FLOODS_FIRST), now)).toEqual({ figures: ['104'] });
     });
 
     it('takes no year and no vulnerability identifier as a figure that moved', () => {

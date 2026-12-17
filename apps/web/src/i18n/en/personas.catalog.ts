@@ -762,6 +762,14 @@ export const personas = {
         failure: 'The show kept the host it had.',
         note: "Handing it back re-writes the breaks already written for this show and not yet aired, in whoever's character it lands in.",
     },
+    noteDecay: {
+        eyebrow: 'Notes that are not landing',
+        readError: 'Whether characters stop using notes could not be read',
+        saveFallback: 'The change could not be saved.',
+        label: 'Let characters stop using notes that are not landing',
+        description:
+            "Once a night, a note the station wrote in a character's notebook stops being used in breaks when you have disliked at least two breaks it was in, and more than you liked. It stays in the notebook under Resting, and using it again puts it back. Notes you wrote yourself are never rested, and nothing happens until you rate breaks.",
+    },
     storyWait: {
         eyebrow: 'Returning to a story',
         readError: 'The story wait could not be read',

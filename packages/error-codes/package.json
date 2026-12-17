@@ -1,6 +1,6 @@
 {
     "name": "@deadair/error-codes",
-    "version": "0.110.1",
+    "version": "0.111.0",
     "type": "module",
     "private": true,
     "main": "./dist/index.js",

@@ -91,6 +91,13 @@ export interface ScriptWrite {
     factUsed?: boolean;
     /** The provider's own token counts, when it reported any. */
     usage?: Record<string, number>;
+    /**
+     * The notebook notes this attempt's prompt carried, by id, when it carried any.
+     *
+     * Written for the decay pass and read by nothing else: a rating of this attempt counts for or
+     * against exactly these. Only on an attempt whose writer showed the notebook, never on the floor's.
+     */
+    notebookNoteIds?: readonly string[];
     durationMs?: number;
     /** Only while `llm.captureWrites` is on. See the migration. */
     prompt?: unknown;
@@ -305,6 +312,7 @@ export class ScriptHistoryRepository extends DataRepository {
                 reason: write.reason ?? null,
                 factUsed: write.factUsed ?? null,
                 usage: toJsonb(write.usage),
+                notebookNoteIds: write.notebookNoteIds === undefined || write.notebookNoteIds.length === 0 ? null : [...write.notebookNoteIds],
                 durationMs: write.durationMs ?? null,
                 prompt: toJsonb(write.prompt),
                 raw: write.raw ?? null,

@@ -10,6 +10,7 @@ import { Eyebrow } from '../shared/eyebrow';
 import { presents } from './persona.kind';
 import { PresenterNamePanel } from './presenter.name.panel';
 import { StoryWaitPanel } from './story.wait.panel';
+import { NoteDecayPanel } from './note.decay.panel';
 
 /**
  * Who is presenting right now, as one strip above the roster, and the settings that reach every host.
@@ -126,6 +127,8 @@ function PresenterSettings({ hosts }: { hosts: readonly Persona[] }) {
                     <PresenterNamePanel hosts={hosts} />
                     <Divider />
                     <StoryWaitPanel />
+                    <Divider />
+                    <NoteDecayPanel />
                 </Stack>
             </Popover.Dropdown>
         </Popover>

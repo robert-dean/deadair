@@ -79,6 +79,13 @@ export interface PersonaNote extends PersonaNoteDraft {
     origin: PersonaNoteOrigin;
     /** When it was last carried into a break, for the rotation. Absent means never. */
     lastUsedAt?: string;
+    /**
+     * When the decay pass stopped carrying it, because the breaks it was in were disliked.
+     *
+     * Absent for a note in use. A rested note stays in its state and in the notebook; an operator
+     * setting its state or editing it clears this. See `PersonaNoteDecayService`.
+     */
+    restedAt?: string;
     createdAt: string;
 }
 

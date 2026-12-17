@@ -73,9 +73,11 @@ public struct PersonaNote: Codable, Equatable, Sendable {
     public var sourceQuote: String?
     /// When it was last carried into a break. Absent means never, which is what puts it at the front of the rotation
     public var lastUsedAt: String?
+    /// When the station stopped carrying it because the breaks it was in were disliked. Still in the notebook; setting its state or editing it puts it back in use
+    public var restedAt: String?
     public var createdAt: String
 
-    public init(id: String, kind: PersonaNoteKind, note: String, state: PersonaNoteState2, origin: PersonaNoteOrigin, sourceScriptId: String? = nil, sourceQuote: String? = nil, lastUsedAt: String? = nil, createdAt: String) {
+    public init(id: String, kind: PersonaNoteKind, note: String, state: PersonaNoteState2, origin: PersonaNoteOrigin, sourceScriptId: String? = nil, sourceQuote: String? = nil, lastUsedAt: String? = nil, restedAt: String? = nil, createdAt: String) {
         self.id = id
         self.kind = kind
         self.note = note
@@ -84,6 +86,7 @@ public struct PersonaNote: Codable, Equatable, Sendable {
         self.sourceScriptId = sourceScriptId
         self.sourceQuote = sourceQuote
         self.lastUsedAt = lastUsedAt
+        self.restedAt = restedAt
         self.createdAt = createdAt
     }
 
@@ -96,6 +99,7 @@ public struct PersonaNote: Codable, Equatable, Sendable {
         case sourceScriptId = "sourceScriptId"
         case sourceQuote = "sourceQuote"
         case lastUsedAt = "lastUsedAt"
+        case restedAt = "restedAt"
         case createdAt = "createdAt"
     }
 
@@ -109,6 +113,7 @@ public struct PersonaNote: Codable, Equatable, Sendable {
         self.sourceScriptId = try container.decodeIfPresent(String.self, forKey: .sourceScriptId)
         self.sourceQuote = try container.decodeIfPresent(String.self, forKey: .sourceQuote)
         self.lastUsedAt = try container.decodeIfPresent(String.self, forKey: .lastUsedAt)
+        self.restedAt = try container.decodeIfPresent(String.self, forKey: .restedAt)
         self.createdAt = try container.decode(String.self, forKey: .createdAt)
     }
 
@@ -122,6 +127,7 @@ public struct PersonaNote: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.sourceScriptId, forKey: .sourceScriptId)
         try container.encodeIfPresent(self.sourceQuote, forKey: .sourceQuote)
         try container.encodeIfPresent(self.lastUsedAt, forKey: .lastUsedAt)
+        try container.encodeIfPresent(self.restedAt, forKey: .restedAt)
         try container.encode(self.createdAt, forKey: .createdAt)
     }
 }

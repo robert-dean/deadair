@@ -12,6 +12,15 @@ import {
 } from './persona.note.js';
 import type { PersonaNotesForPrompt } from './persona.note.js';
 
+/** A note the decay pass just rested, with the counts that rested it. */
+export interface RestedNote {
+    id: string;
+    personaKey: string;
+    kind: PersonaNoteKind;
+    disliked: number;
+    liked: number;
+}
+
 /** A note on its way in, with the two things only the writer of it knows. */
 export interface PersonaNoteWrite extends PersonaNoteDraft {
     personaKey: string;
@@ -74,6 +83,7 @@ export class PersonaNotesRepository extends DataRepository {
             ...(row.sourceScriptId == null ? {} : { sourceScriptId: row.sourceScriptId }),
             ...(row.sourceQuote == null ? {} : { sourceQuote: row.sourceQuote }),
             ...(row.lastUsedAt == null ? {} : { lastUsedAt: row.lastUsedAt.toISO() ?? '' }),
+            ...(row.restedAt == null ? {} : { restedAt: row.restedAt.toISO() ?? '' }),
             createdAt: row.createdAt.toISO() ?? '',
         }));
     }
@@ -149,7 +159,9 @@ export class PersonaNotesRepository extends DataRepository {
     async update(id: string, note: string): Promise<boolean> {
         const result = await this.db
             .updateTable('deadair.personaNotes')
-            .set({ note: note.trim(), updatedAt: sql`now()` })
+            // An edit wakes a rested note, and moving `updated_at` starts its count again: the
+            // dislikes were of the old words. See `restDisliked`.
+            .set({ note: note.trim(), restedAt: null, updatedAt: sql`now()` })
             .where('id', '=', id)
             .where('stationKey', '=', this.station.stationKey)
             .executeTakeFirst();
@@ -161,7 +173,9 @@ export class PersonaNotesRepository extends DataRepository {
     async setState(id: string, state: PersonaNoteState): Promise<boolean> {
         const result = await this.db
             .updateTable('deadair.personaNotes')
-            .set({ state, updatedAt: sql`now()` })
+            // Any state an operator sets wakes a rested note, for `update`'s reason: they have looked
+            // at it again, and `updated_at` moving means only breaks after this count against it.
+            .set({ state, restedAt: null, updatedAt: sql`now()` })
             .where('id', '=', id)
             .where('stationKey', '=', this.station.stationKey)
             .executeTakeFirst();
@@ -302,6 +316,15 @@ export class PersonaNotesRepository extends DataRepository {
             .where(sql<boolean>`last_used_at > ${to}::timestamptz`)
             .execute();
 
+        // And the same for a rest: a note the decay pass took out after `to` was in use at `to`.
+        await this.db
+            .updateTable('deadair.personaNotes')
+            .set({ restedAt: null })
+            .where('stationKey', '=', this.station.stationKey)
+            .where('personaKey', '=', personaKey)
+            .where(sql<boolean>`rested_at > ${to}::timestamptz`)
+            .execute();
+
         return Number(removed.numDeletedRows);
     }
 
@@ -326,6 +349,64 @@ export class PersonaNotesRepository extends DataRepository {
             .execute();
     }
 
+    /**
+     * Rest every note the operator's ratings say is not landing, and answer with what was rested.
+     *
+     * The rule, whole: a MODEL-written note in use, carried into at least `minDislikes` breaks the
+     * operator thumbed down, and into more disliked breaks than liked ones. Counted only over
+     * attempts written after the note was last touched (`updated_at`), so an operator who woke a
+     * note or reworded it has wiped its slate, and over attempts still on record, since a rating is
+     * swept with its attempt after `render.scriptHistoryDays`. That is the right horizon rather than a
+     * limitation: the decision, once made, is kept on the note.
+     *
+     * Never an operator's own note, which is their judgement and not the station's to undo. Never a
+     * neutral rating either way, on `writtenBy`'s argument: neutral says nothing about a note.
+     *
+     * A station that has never rated anything rests nothing, whatever the setting says, which is the
+     * property #25 asked of any decay rule: a character does not quietly forget on a fresh install.
+     */
+    async restDisliked(minDislikes: number): Promise<RestedNote[]> {
+        const stationKey = this.station.stationKey;
+        const rows = await sql<{ id: string; personaKey: string; kind: PersonaNoteKind; disliked: string; liked: string }>`
+            with carried as (
+                select note.id, rated.rating
+                from deadair.script_history said
+                cross join lateral unnest(said.notebook_note_ids) as carried_id
+                join deadair.script_ratings rated on rated.script_id = said.id and rated.station_key = ${stationKey}
+                join deadair.persona_notes note on note.id = carried_id and note.station_key = ${stationKey}
+                where said.station_key = ${stationKey}
+                  and said.notebook_note_ids is not null
+                  and said.created_at > note.updated_at
+            ),
+            judged as (
+                select id,
+                       count(*) filter (where rating = -1) as disliked,
+                       count(*) filter (where rating = 1) as liked
+                from carried
+                group by id
+            )
+            update deadair.persona_notes note
+            set rested_at = now()
+            from judged
+            where note.id = judged.id
+              and note.station_key = ${stationKey}
+              and note.origin = 'model'
+              and note.state = 'active'
+              and note.rested_at is null
+              and judged.disliked >= ${minDislikes}
+              and judged.disliked > judged.liked
+            returning note.id, note.persona_key as "personaKey", note.kind, judged.disliked::text as disliked, judged.liked::text as liked
+        `.execute(this.db);
+
+        return rows.rows.map(row => ({
+            id: row.id,
+            personaKey: row.personaKey,
+            kind: row.kind,
+            disliked: Number(row.disliked),
+            liked: Number(row.liked),
+        }));
+    }
+
     private async chooseKind(personaKey: string, kind: PersonaNoteKind): Promise<{ id: string; note: string }[]> {
         return await this.db
             .selectFrom('deadair.personaNotes')
@@ -333,6 +414,9 @@ export class PersonaNotesRepository extends DataRepository {
             .where('stationKey', '=', this.station.stationKey)
             .where('personaKey', '=', personaKey)
             .where('state', '=', 'active')
+            // A note the decay pass rested is not read. It is not deleted and nothing tells the model
+            // to avoid it, which is what keeps resting from becoming an "already said" list.
+            .where('restedAt', 'is', null)
             .where('kind', '=', kind)
             // Least recently used first, and `nulls first` so a note that has never been carried is
             // ahead of every note that has. Then oldest, so the order is stable between two reads a

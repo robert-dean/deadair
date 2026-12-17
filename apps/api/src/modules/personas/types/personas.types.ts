@@ -58,6 +58,13 @@ export const PersonaNote = z.strictObject({
         .max(40)
         .optional()
         .describe('When it was last carried into a break. Absent means never, which is what puts it at the front of the rotation'),
+    restedAt: z
+        .string()
+        .max(40)
+        .optional()
+        .describe(
+            'When the station stopped carrying it because the breaks it was in were disliked. Still in the notebook; setting its state or editing it puts it back in use',
+        ),
     createdAt: z.string().min(1).max(40),
 });
 export type PersonaNote = z.infer<typeof PersonaNote>;

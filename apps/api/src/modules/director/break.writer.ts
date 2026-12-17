@@ -399,6 +399,14 @@ export interface BreakWriteRequest {
      */
     notebook?: PersonaNotesForPrompt;
     /**
+     * Which notes {@link notebook} holds, by id, for the record of what this break carried.
+     *
+     * Never read by a writer: the words are what a prompt needs, and these are what the attempt's
+     * history row needs so a rating of it can be counted against the notes it showed. Present exactly
+     * when {@link notebook} is.
+     */
+    notebookIds?: readonly string[];
+    /**
      * The one story of this character's that this break may draw on, already chosen and rested.
      *
      * Read by the caller for {@link BreakWriteRequest.notebook}'s reason and rested by it for the
@@ -937,6 +945,15 @@ export interface WriteDetail {
     fault?: WriteFault;
     /** The provider's own token counts, when it reported any. */
     usage?: Record<string, number>;
+    /**
+     * Set when the prompt this writer sent carried the presenter's notebook.
+     *
+     * The caller knows which notes it handed over ({@link BreakWriteRequest.notebookIds}) and only the
+     * writer knows whether its shape let them reach the model, so this is the half the caller cannot
+     * work out. Absent on every deterministic writer and on a shape that withholds the notebook, so
+     * the rating of a template break or a bulletin is never counted against a note it did not use.
+     */
+    notebook?: true;
     /** The messages as sent. Only when the operator asked for them to be kept. */
     prompt?: unknown;
     /** The answer before the station tidied it. Only when the operator asked for it to be kept. */

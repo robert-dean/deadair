@@ -613,6 +613,10 @@ export const personas = {
         inUse: 'In use',
         empty: 'This character has accumulated nothing yet, which is an ordinary state: its breaks are written from its sheet alone, exactly as they were before there was a notebook. Write a note, or let the station propose one from what it has already said.',
         useAnyway: 'Use anyway',
+        resting: 'Resting',
+        useAgain: 'Use again',
+        restingHint:
+            'The station stopped using these because you disliked more of the breaks they were in than you liked. Using one again, or editing it, puts it back and starts its count afresh.',
         kind: {
             trait: 'settled into',
             said: 'said before',
@@ -757,6 +761,14 @@ export const personas = {
         handBack: 'Hand it back',
         failure: 'The show kept the host it had.',
         note: "Handing it back re-writes the breaks already written for this show and not yet aired, in whoever's character it lands in.",
+    },
+    noteDecay: {
+        eyebrow: 'Notes that are not landing',
+        readError: 'Whether characters stop using notes could not be read',
+        saveFallback: 'The change could not be saved.',
+        label: 'Let characters stop using notes that are not landing',
+        description:
+            "Once a night, a note the station wrote in a character's notebook stops being used in breaks when you have disliked at least two breaks it was in, and more than you liked. It stays in the notebook under Resting, and using it again puts it back. Notes you wrote yourself are never rested, and nothing happens until you rate breaks.",
     },
     storyWait: {
         eyebrow: 'Returning to a story',

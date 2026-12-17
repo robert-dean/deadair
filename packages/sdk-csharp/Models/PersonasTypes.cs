@@ -72,6 +72,11 @@ public sealed record PersonaNote
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LastUsedAt { get; init; }
 
+    /// <summary>When the station stopped carrying it because the breaks it was in were disliked. Still in the notebook; setting its state or editing it puts it back in use</summary>
+    [JsonPropertyName("restedAt")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RestedAt { get; init; }
+
     [JsonPropertyName("createdAt")]
     public required string CreatedAt { get; init; }
 }

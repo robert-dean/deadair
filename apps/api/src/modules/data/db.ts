@@ -806,6 +806,7 @@ export interface DeadairPersonaNotes {
   note: string;
   origin: "operator" | "model";
   personaKey: string;
+  restedAt: DateTime | null;
   sourceQuote: string | null;
   sourceScriptId: string | null;
   state: "active" | "suggested" | "rejected";
@@ -1144,6 +1145,7 @@ export interface DeadairScriptHistory {
   label: string | null;
   model: string | null;
   next: Json | null;
+  notebookNoteIds: string[] | null;
   outcome: "written" | "declined" | "failed";
   personaKey: string | null;
   previous: Json | null;

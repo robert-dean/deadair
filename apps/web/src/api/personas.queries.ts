@@ -123,7 +123,7 @@ export const useDeletePersonaNote = () =>
     useNoteWrite(({ id, noteId }: { id: string; noteId: string }) => sdk.personas.deletePersonaNote(id, noteId));
 
 /**
- * Accept a proposal, turn one down, or rest an active note.
+ * Accept a proposal, turn one down, or wake a note the decay pass rested.
  *
  * Turning one down is deliberately NOT a delete: `rejected` outlives the pass that proposed it, and a
  * deleted proposal comes back on the next run, forever.

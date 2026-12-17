@@ -188,6 +188,53 @@ export function joins(overlap: SameStoryEvidence): boolean {
     return overlap.ids.length > 0 || overlap.names.length >= NAMES_ALONE || (overlap.names.length >= 1 && overlap.words.length >= WORDS_WITH_A_NAME);
 }
 
+/** Why {@link updateOn} called a story an update: the figures its headline brings that the earlier story never had. */
+export interface UpdateEvidence {
+    readonly figures: readonly string[];
+}
+
+/**
+ * Whether a story already covered by an earlier read is an UPDATE on it, and on what evidence, or
+ * `undefined` when it is the same news again.
+ *
+ * ## Why this exists
+ *
+ * {@link sameStory} is what keeps one event from being read twice, and it cannot tell a second
+ * newsroom's wording of the news from the news having MOVED: "At least 24 dead in Texas floods" and,
+ * a day later, "Death toll from Texas floods climbs to 104" are one story to it, so the second, which
+ * is that day's most important news, was skipped. So were a selloff and the next day's rebound.
+ *
+ * ## The rule, applied by code rather than judged
+ *
+ * An update when both hold:
+ *
+ * - its publisher dated it AFTER the station read the earlier story. A wording that was already
+ *   published when the station read the first one is another newsroom's copy of the same news,
+ *   whatever its figures say, and is the repeat this file exists to stop. No date means no update.
+ * - its HEADLINE carries a figure (a token with a digit in it, not a vulnerability id) that the
+ *   earlier story's signature never had. A headline is where a newsroom puts what moved; a figure
+ *   further down is as often background ("the 2019 fire that killed 12").
+ *
+ * Deliberately not a question of verbs ("rises", "climbs"), which would make it English-only, and
+ * deliberately blind to one-digit figures, which {@link signatureOf} drops so the earlier story has
+ * none to compare against. A roundup headlined "News Wrap" brings no figure and stays covered.
+ */
+export function updateOn(
+    story: { readonly headline: string; readonly publishedAt?: string },
+    earlier: { readonly signature: StorySignature; readonly readAt: number },
+): UpdateEvidence | undefined {
+    const published = story.publishedAt === undefined ? Number.NaN : Date.parse(story.publishedAt);
+    if (!Number.isFinite(published) || published <= earlier.readAt) return undefined;
+
+    const known = new Set(earlier.signature.tokens);
+    const figures = new Set<string>();
+    for (const [word] of story.headline.matchAll(WORD)) {
+        const token = tokenOf(word);
+        if (token !== undefined && /\p{N}/u.test(token) && !CVE.test(token) && !known.has(token)) figures.add(token);
+    }
+    return figures.size === 0 ? undefined : { figures: [...figures] };
+}
+
 /** The rare evidence two stories share, whether or not it is enough. See {@link sameStory}. */
 export function storyOverlap(a: StorySignature, b: StorySignature, rarity: StoryRarity): SameStoryEvidence {
     const inB = new Set(b.tokens);

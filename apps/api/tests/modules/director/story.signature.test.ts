@@ -12,6 +12,7 @@ import {
     storyOverlap,
     StoryRarity,
     type StorySignature,
+    updateOn,
 } from '../../../src/modules/director/story.signature.js';
 
 type Story = { headline: string; summary?: string; body?: string };
@@ -175,5 +176,54 @@ describe('readsNames', () => {
     it('reads none in German, where a capital marks every noun', () => {
         expect(readsNames('de')).toBe(false);
         expect(readsNames('de-at')).toBe(false);
+    });
+});
+
+// Modelled on the Texas Hill Country floods of July 2025 and a market selloff and its rebound: one
+// story to `sameStory` each time, and the second of each the news that had moved.
+describe('updateOn', () => {
+    const FLOODS_FIRST: Story = {
+        headline: 'At least 24 dead and girls missing from summer camp after Texas floods',
+        summary: 'The Guadalupe River rose 26 feet in 45 minutes before dawn in Kerr County, officials said.',
+    };
+    const FLOODS_LATER = { headline: 'Death toll from Texas floods climbs to 104 as search for missing campers goes on' };
+    const SELLOFF: Story = { headline: 'Dow tumbles 1,600 points as tariff fears grip Wall Street', summary: 'Stocks had their worst day in years.' };
+    const REBOUND = { headline: 'Dow rebounds 1,100 points as Wall Street steadies after the rout' };
+
+    const READ_AT = Date.parse('2026-12-16T09:00:00Z');
+    const earlier = (story: Story): { signature: StorySignature; readAt: number } => ({ signature: signatureOf(story), readAt: READ_AT });
+
+    it('calls a story published after the read, whose headline brings a new figure, an update', () => {
+        expect(updateOn({ ...FLOODS_LATER, publishedAt: '2026-12-16T21:00:00Z' }, earlier(FLOODS_FIRST))).toEqual({ figures: ['104'] });
+        expect(updateOn({ ...REBOUND, publishedAt: '2026-12-17T15:00:00Z' }, earlier(SELLOFF))).toEqual({ figures: ['100'] });
+    });
+
+    it('calls a wording already published when the station read the first one the same news, whatever its figures', () => {
+        expect(updateOn({ ...FLOODS_LATER, publishedAt: '2026-12-16T08:30:00Z' }, earlier(FLOODS_FIRST))).toBeUndefined();
+        expect(updateOn({ ...FLOODS_LATER, publishedAt: '2026-12-16T09:00:00Z' }, earlier(FLOODS_FIRST))).toBeUndefined();
+    });
+
+    it('calls nothing an update when the publisher gave no date it can be judged by', () => {
+        expect(updateOn(FLOODS_LATER, earlier(FLOODS_FIRST))).toBeUndefined();
+        expect(updateOn({ ...FLOODS_LATER, publishedAt: 'yesterday' }, earlier(FLOODS_FIRST))).toBeUndefined();
+    });
+
+    it('calls a later headline with no figure, or only figures already heard, the same news', () => {
+        const later = '2026-12-16T21:00:00Z';
+        expect(
+            updateOn({ headline: 'Texas floods: what we know about the camp girls still missing', publishedAt: later }, earlier(FLOODS_FIRST)),
+        ).toBeUndefined();
+        // 26 feet was in the first story's teaser, so the listener has heard it.
+        expect(updateOn({ headline: 'How the Guadalupe rose 26 feet before dawn', publishedAt: later }, earlier(FLOODS_FIRST))).toBeUndefined();
+        expect(
+            updateOn({ headline: 'News Wrap: floods in Texas, tariffs on Wall Street', publishedAt: later }, earlier(FLOODS_FIRST)),
+        ).toBeUndefined();
+    });
+
+    it('takes no year and no vulnerability identifier as a figure that moved', () => {
+        const first = earlier({ headline: 'Exchange servers under attack through a new flaw', summary: 'Microsoft has not yet shipped a patch.' });
+        expect(
+            updateOn({ headline: 'Microsoft patches CVE-2026-21345 in its 2026 Exchange update', publishedAt: '2026-12-17T10:00:00Z' }, first),
+        ).toBeUndefined();
     });
 });

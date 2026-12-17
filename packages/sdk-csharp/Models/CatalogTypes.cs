@@ -1090,6 +1090,42 @@ public sealed record TrackInput
     public Rating Rating { get; init; } = global::MaroonedSoftware.Deadair.Sdk.Models.Rating.Neutral;
 }
 
+/// <summary>An opinion of an artist</summary>
+public sealed record RatedArtist
+{
+    [JsonPropertyName("artist")]
+    public required string Artist { get; init; }
+
+    [JsonPropertyName("rating")]
+    public required Rating Rating { get; init; }
+}
+
+/// <summary>An opinion of an album, named by its artist and its title</summary>
+public sealed record RatedAlbum
+{
+    [JsonPropertyName("artist")]
+    public required string Artist { get; init; }
+
+    [JsonPropertyName("album")]
+    public required string Album { get; init; }
+
+    [JsonPropertyName("rating")]
+    public required Rating Rating { get; init; }
+}
+
+/// <summary>An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist</summary>
+public sealed record RatedTrack
+{
+    [JsonPropertyName("artist")]
+    public required string Artist { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("rating")]
+    public required Rating Rating { get; init; }
+}
+
 /// <summary>
 /// What the measurement sidecar made of a record.
 ///
@@ -1650,6 +1686,31 @@ public sealed record TrackRowInput
 
     [JsonPropertyName("rating")]
     public Rating Rating { get; init; } = global::MaroonedSoftware.Deadair.Sdk.Models.Rating.Neutral;
+}
+
+/// <summary>
+/// What the operator has said about the records, as a file to keep or to take to another station. Each
+/// opinion names its record by artist and title rather than by any id, because the receiving station
+/// reads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion
+/// </summary>
+public sealed record RatingsFile
+{
+    /// <summary>Says the file is a ratings file</summary>
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = "deadair.ratings";
+
+    /// <summary>The version of the document's shape. This station reads version 1</summary>
+    [JsonPropertyName("version")]
+    public required long Version { get; init; }
+
+    [JsonPropertyName("artists")]
+    public required List<RatedArtist> Artists { get; init; }
+
+    [JsonPropertyName("albums")]
+    public required List<RatedAlbum> Albums { get; init; }
+
+    [JsonPropertyName("tracks")]
+    public required List<RatedTrack> Tracks { get; init; }
 }
 
 /// <summary>

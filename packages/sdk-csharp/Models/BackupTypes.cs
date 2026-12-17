@@ -24,6 +24,9 @@ public enum BackupSection
     [JsonStringEnumMemberName("settings")]
     Settings,
 
+    [JsonStringEnumMemberName("ratings")]
+    Ratings,
+
     [JsonStringEnumMemberName("personas")]
     Personas,
 
@@ -74,6 +77,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
     private static BackupSection FromWire(string? text) => text switch
     {
         "settings" => BackupSection.Settings,
+        "ratings" => BackupSection.Ratings,
         "personas" => BackupSection.Personas,
         "playlists" => BackupSection.Playlists,
         "breakKinds" => BackupSection.BreakKinds,
@@ -87,6 +91,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
     private static string ToWire(BackupSection value) => value switch
     {
         BackupSection.Settings => "settings",
+        BackupSection.Ratings => "ratings",
         BackupSection.Personas => "personas",
         BackupSection.Playlists => "playlists",
         BackupSection.BreakKinds => "breakKinds",
@@ -122,6 +127,11 @@ public sealed record StationBackup
     [JsonPropertyName("settings")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SettingsFile? Settings { get; init; }
+
+    /// <summary>What the operator has said about artists, albums and songs, by name</summary>
+    [JsonPropertyName("ratings")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RatingsFile? Ratings { get; init; }
 
     /// <summary>The characters, with their stories</summary>
     [JsonPropertyName("personas")]

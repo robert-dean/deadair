@@ -9616,7 +9616,16 @@ components:
                     fido: '#/components/schemas/FidoFactorRegistrationVerification'
         BackupSection:
             type: string
-            enum: [settings, personas, playlists, breakKinds, topics, clock, schedule, occasions]
+            enum:
+                - settings
+                - ratings
+                - personas
+                - playlists
+                - breakKinds
+                - topics
+                - clock
+                - schedule
+                - occasions
             description: 'A part of the station a backup can carry. Each one is a file that part of the console already exports on its own'
         StationBackup:
             type: object
@@ -9640,6 +9649,9 @@ components:
                 settings:
                     '$ref': '#/components/schemas/SettingsFile'
                     description: "The station's settings, with its credentials named and never carried"
+                ratings:
+                    '$ref': '#/components/schemas/RatingsFile'
+                    description: 'What the operator has said about artists, albums and songs, by name'
                 personas:
                     '$ref': '#/components/schemas/PersonaFile'
                     description: 'The characters, with their stories'
@@ -10963,6 +10975,74 @@ components:
                     readOnly: true
                     description: 'More edges matched than `limit` allowed'
             required: [nodes, edges, truncated]
+        RatingsFile:
+            type: object
+            properties:
+                format:
+                    const: deadair.ratings
+                    description: 'Says the file is a ratings file'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                artists:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/RatedArtist'
+                    maxItems: 200000
+                albums:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/RatedAlbum'
+                    maxItems: 200000
+                tracks:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/RatedTrack'
+                    maxItems: 200000
+            required: [format, version, artists, albums, tracks]
+            description: "What the operator has said about the records, as a file to keep or to take to another station. Each\nopinion names its record by artist and title rather than by any id, because the receiving station\nreads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion"
+        RatedArtist:
+            type: object
+            properties:
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                rating:
+                    '$ref': '#/components/schemas/Rating'
+            required: [artist, rating]
+            description: 'An opinion of an artist'
+        RatedAlbum:
+            type: object
+            properties:
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                album:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                rating:
+                    '$ref': '#/components/schemas/Rating'
+            required: [artist, album, rating]
+            description: 'An opinion of an album, named by its artist and its title'
+        RatedTrack:
+            type: object
+            properties:
+                artist:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 1000
+                rating:
+                    '$ref': '#/components/schemas/Rating'
+            required: [artist, title, rating]
+            description: 'An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist'
         StationChart:
             type: object
             properties:

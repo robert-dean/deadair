@@ -1,5 +1,6 @@
 import { Injectable } from 'injectkit';
 import { httpError } from '@maroonedsoftware/errors';
+import { RatingsFileService } from '#modules/catalog/ratings.file.service.js';
 import { BreakKindFileService } from '#modules/director/break.kind.file.service.js';
 import { ClockService } from '#modules/director/clock.service.js';
 import { PersonaExportService } from '#modules/personas/persona.export.service.js';
@@ -13,7 +14,16 @@ import { StationIdentity } from '#modules/shared/station.identity.js';
 import { TopicsService } from '#modules/topics/topics.service.js';
 import { BackupDryRun } from './backup.dry.run.js';
 import { BACKUP_FORMAT, BACKUP_VERSION, backupFileName, sectionsAskedFor } from './backup.file.js';
-import { addPlaylist, breakKindsReport, emptyReport, occasionsReport, packReport, personasReport, settingsReport } from './backup.reports.js';
+import {
+    addPlaylist,
+    breakKindsReport,
+    emptyReport,
+    occasionsReport,
+    packReport,
+    personasReport,
+    ratingsReport,
+    settingsReport,
+} from './backup.reports.js';
 import type { BackupImportReport, BackupSection, BackupSectionReport, StationBackup } from './types/backup.types.js';
 
 /** Which parts of a file to take, as the route hands it over. */
@@ -37,6 +47,7 @@ export interface BackupQuery {
 export class BackupService {
     constructor(
         private readonly settingsFile: SettingsFileService,
+        private readonly ratingsFile: RatingsFileService,
         private readonly personaExport: PersonaExportService,
         private readonly personaImport: PersonaImportService,
         private readonly playlists: StationPlaylistsService,
@@ -64,6 +75,9 @@ export class BackupService {
             switch (section) {
                 case 'settings':
                     body.settings = this.settingsFile.exportFile();
+                    break;
+                case 'ratings':
+                    body.ratings = await this.ratingsFile.exportFile();
                     break;
                 case 'topics':
                     body.topics = await this.topics.exportPack();
@@ -123,6 +137,9 @@ export class BackupService {
             switch (section) {
                 case 'settings':
                     if (file.settings !== undefined) reports.push(settingsReport(await this.settingsFile.importFile(file.settings)));
+                    break;
+                case 'ratings':
+                    if (file.ratings !== undefined) reports.push(ratingsReport(await this.ratingsFile.importFile(file.ratings)));
                     break;
                 case 'topics':
                     if (file.topics !== undefined) reports.push(packReport('topics', (await this.topics.importPack(file.topics)).plan));

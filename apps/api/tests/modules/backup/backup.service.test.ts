@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BackupService } from '../../../src/modules/backup/backup.service.js';
+import type { RatingsFileService } from '../../../src/modules/catalog/ratings.file.service.js';
 import type { SettingsFileService } from '../../../src/modules/settings/settings.file.service.js';
 import type { BackupDryRun } from '../../../src/modules/backup/backup.dry.run.js';
 import type { StationBackup } from '../../../src/modules/backup/types/backup.types.js';
@@ -80,8 +81,13 @@ function harness(heldPlaylists: string[] = []) {
         exportFile: () => ({ format: 'deadair.settings', version: 1, values: {}, secrets: [] }),
         importFile: record('settings', { adding: [], changing: [], skipped: [], dropped: [], notices: [], credentials: ['SMTP password'] }),
     };
+    const ratingsFile = {
+        exportFile: async () => ({ format: 'deadair.ratings', version: 1, artists: [], albums: [], tracks: [] }),
+        importFile: record('ratings', { adding: [], changing: [], skipped: [], dropped: [], notices: [] }),
+    };
     const service = new BackupService(
         settingsFile as unknown as SettingsFileService,
+        ratingsFile as unknown as RatingsFileService,
         personaExport as unknown as PersonaExportService,
         personaImport as unknown as PersonaImportService,
         playlists as unknown as StationPlaylistsService,
@@ -116,7 +122,7 @@ describe('BackupService export', () => {
         const all = await service.exportBackup();
         expect(all.body).toMatchObject({ format: 'deadair.backup', version: 1, station: 'main' });
         expect(Object.keys(all.body)).toEqual(
-            expect.arrayContaining(['settings', 'topics', 'personas', 'playlists', 'breakKinds', 'clock', 'occasions', 'schedule']),
+            expect.arrayContaining(['settings', 'ratings', 'topics', 'personas', 'playlists', 'breakKinds', 'clock', 'occasions', 'schedule']),
         );
         expect(all.body.playlists?.map(playlist => playlist.name)).toEqual(['Sunday']);
         expect(all.headers.contentDisposition).toMatch(/^attachment; filename="deadair-backup-\d{4}-\d{2}-\d{2}\.json"$/);

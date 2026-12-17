@@ -1584,6 +1584,100 @@ public struct TrackInput: Codable, Equatable, Sendable {
     }
 }
 
+/// An opinion of an artist
+public struct RatedArtist: Codable, Equatable, Sendable {
+    public var artist: String
+    public var rating: Rating
+
+    public init(artist: String, rating: Rating) {
+        self.artist = artist
+        self.rating = rating
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case artist = "artist"
+        case rating = "rating"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.artist = try container.decode(String.self, forKey: .artist)
+        self.rating = try container.decode(Rating.self, forKey: .rating)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.artist, forKey: .artist)
+        try container.encode(self.rating, forKey: .rating)
+    }
+}
+
+/// An opinion of an album, named by its artist and its title
+public struct RatedAlbum: Codable, Equatable, Sendable {
+    public var artist: String
+    public var album: String
+    public var rating: Rating
+
+    public init(artist: String, album: String, rating: Rating) {
+        self.artist = artist
+        self.album = album
+        self.rating = rating
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case artist = "artist"
+        case album = "album"
+        case rating = "rating"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.artist = try container.decode(String.self, forKey: .artist)
+        self.album = try container.decode(String.self, forKey: .album)
+        self.rating = try container.decode(Rating.self, forKey: .rating)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.artist, forKey: .artist)
+        try container.encode(self.album, forKey: .album)
+        try container.encode(self.rating, forKey: .rating)
+    }
+}
+
+/// An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist
+public struct RatedTrack: Codable, Equatable, Sendable {
+    public var artist: String
+    public var title: String
+    public var rating: Rating
+
+    public init(artist: String, title: String, rating: Rating) {
+        self.artist = artist
+        self.title = title
+        self.rating = rating
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case artist = "artist"
+        case title = "title"
+        case rating = "rating"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.artist = try container.decode(String.self, forKey: .artist)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.rating = try container.decode(Rating.self, forKey: .rating)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.artist, forKey: .artist)
+        try container.encode(self.title, forKey: .title)
+        try container.encode(self.rating, forKey: .rating)
+    }
+}
+
 /// What the measurement sidecar made of a record.
 ///
 /// `complete` is NOT `analyzedAt`, and the two are separate fields for a reason `0005_music.sql`
@@ -2533,6 +2627,56 @@ public struct TrackRowInput: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.year, forKey: .year)
         try container.encodeIfPresent(self.durationMs, forKey: .durationMs)
         try container.encode(self.rating, forKey: .rating)
+    }
+}
+
+/// What the operator has said about the records, as a file to keep or to take to another station. Each
+/// opinion names its record by artist and title rather than by any id, because the receiving station
+/// reads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion
+public struct RatingsFile: Codable, Equatable, Sendable {
+    /// Says the file is a ratings file
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    public var artists: [RatedArtist]
+    public var albums: [RatedAlbum]
+    public var tracks: [RatedTrack]
+
+    public init(format: String = "deadair.ratings", version: Int, artists: [RatedArtist], albums: [RatedAlbum], tracks: [RatedTrack]) {
+        self.format = format
+        self.version = version
+        self.artists = artists
+        self.albums = albums
+        self.tracks = tracks
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case artists = "artists"
+        case albums = "albums"
+        case tracks = "tracks"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.ratings" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.ratings\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.artists = try container.decode([RatedArtist].self, forKey: .artists)
+        self.albums = try container.decode([RatedAlbum].self, forKey: .albums)
+        self.tracks = try container.decode([RatedTrack].self, forKey: .tracks)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
+        try container.encode(self.artists, forKey: .artists)
+        try container.encode(self.albums, forKey: .albums)
+        try container.encode(self.tracks, forKey: .tracks)
     }
 }
 

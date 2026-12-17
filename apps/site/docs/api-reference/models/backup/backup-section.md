@@ -8,5 +8,5 @@ mdx:
 > A part of the station a backup can carry. Each one is a file that part of the console already exports on its own
 
 ```typescript
-type BackupSection = 'settings' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
+type BackupSection = 'settings' | 'ratings' | 'personas' | 'playlists' | 'breakKinds' | 'topics' | 'clock' | 'schedule' | 'occasions';
 ```

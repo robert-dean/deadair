@@ -23,7 +23,7 @@ sessions and the running order are never in it; onboarding is the restore path f
 
 `StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
 exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
-`ClockPack`, `SchedulePack` and `OccasionPack`, and the settings as a `SettingsFile`. The module owns no table and no rule. Export calls
+`ClockPack`, `SchedulePack` and `OccasionPack`, the settings as a `SettingsFile` and the operator's opinions of records as a `RatingsFile`. The module owns no table and no rule. Export calls
 each part's own export; import calls each part's own import, one after another, inside the request's
 one transaction, so it is all or nothing.
 
@@ -60,10 +60,31 @@ does not declare, or whose value it would refuse, is dropped with the reason rat
 file. The one refusal left is a list row that keeps its credential while its own address moved
 (`splitRowSecrets`), which only happens importing a station's own file after editing that row by hand.
 
+## Opinions travel by name
+
+`RatingsFile` (`format: deadair.ratings`, owned by the catalog module in `ratings.file.service.ts`) is
+the design's hardest entry: three columns on rows that are regenerable. A library synced on another
+install gives every record a new id, so a rating exported as `track_id` restores onto nothing and
+says nothing. So each opinion names its record by artist, and by album or song title, and the import
+finds it with `normalizeKey`, which is what the resolver's own keys (`artists.artist_key`,
+`albums.name_key`, `tracks.title_key`) are made of. The file carries the names rather than the keys,
+so it reads as a list a person can check, and a later build that changes `normalizeKey` still matches
+names it exported before. Using any other matcher would be a second one that can disagree with the one
+deciding what airs, which is the failure `rotation.keys.ts` opens by warning about.
+
+`neutral` is never exported, since it is no opinion. A song title matches every copy of that song the
+library holds under that artist, because they share the key. A name the library does not hold is
+reported by name in `dropped` and never refuses the file: a library that lacks some of another's
+records is the ordinary case, and that list is the honest miss count. Where the file and this station
+disagree the file wins, since it is the operator saying it. A dislike written here goes through
+`RatingAnnouncer` exactly as one made on the library page does, so the running order loses what the
+file says not to play (deferred through `AfterCommit`, so a preview announces nothing).
+`suspendedUntil` does not travel: it is a scheduling decision with an end date, not an opinion.
+
 ## The order is the references
 
 `BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
-same order so a file reads the way it lands: settings first, since nothing in them names a row; subjects before the clock, whose bands name one;
+same order so a file reads the way it lands: settings first, since nothing in them names a row; then opinions, which name only records; subjects before the clock, whose bands name one;
 characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
 the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
 

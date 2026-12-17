@@ -533,3 +533,34 @@ contract SimilarityGraph: {
     edges: readonly array(SimilarityEdge)
     truncated: readonly boolean # More edges matched than `limit` allowed
 }
+
+# What the operator has said about the records, as a file to keep or to take to another station. Each
+# opinion names its record by artist and title rather than by any id, because the receiving station
+# reads its own library and gives every record its own ids. `neutral` is never in one: it is no opinion
+contract RatingsFile: {
+    format: literal("deadair.ratings") # Says the file is a ratings file
+    version: int(min=1) # The version of the document's shape. This station reads version 1
+    artists: array(RatedArtist, max=200000)
+    albums: array(RatedAlbum, max=200000)
+    tracks: array(RatedTrack, max=200000)
+}
+
+# An opinion of an artist
+contract RatedArtist: {
+    artist: string(min=1, max=1000)
+    rating: Rating
+}
+
+# An opinion of an album, named by its artist and its title
+contract RatedAlbum: {
+    artist: string(min=1, max=1000)
+    album: string(min=1, max=1000)
+    rating: Rating
+}
+
+# An opinion of a song, named by its artist and its title. It holds for every copy of that song the library has under that artist
+contract RatedTrack: {
+    artist: string(min=1, max=1000)
+    title: string(min=1, max=1000)
+    rating: Rating
+}

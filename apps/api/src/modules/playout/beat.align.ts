@@ -229,7 +229,7 @@ export function downbeatAtOrBefore({ barMs, phaseMs }: BarGrid, ms: number): num
 }
 
 /** The record's tempo when it may be acted on, and nothing otherwise. */
-function trustedBpm({ bpm, beatConfidence }: MeasuredBeats): number | undefined {
+export function trustedBpm({ bpm, beatConfidence }: MeasuredBeats): number | undefined {
     if (bpm === undefined || beatConfidence === undefined || !Number.isFinite(bpm) || !Number.isFinite(beatConfidence)) return undefined;
     if (beatConfidence < ALIGN_MIN_CONFIDENCE) return undefined;
     if (bpm < ALIGN_MIN_BPM || bpm > ALIGN_MAX_BPM) return undefined;

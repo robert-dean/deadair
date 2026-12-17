@@ -17,6 +17,7 @@ import type { BlockRule } from '../../../src/modules/director/block.rules.js';
 import { NeverPlay } from '../../../src/modules/director/never.play.js';
 import { ADVISORY_KEY } from '../../../src/modules/director/advisory.policy.js';
 import { discoveryCap, DISCOVER_KEY, MAX_DISCOVERIES, MIN_DISCOVERIES, PickResolver } from '../../../src/modules/director/pick.resolver.js';
+import { TEMPO_FLOW_KEY } from '../../../src/modules/director/tempo.flow.js';
 import type { ProviderTrackLookup } from '../../../src/modules/director/provider.track.lookup.js';
 import type { CatalogResolverService } from '../../../src/modules/catalog/ingest/catalog.resolver.service.js';
 import type { CandidatesRepository, TrackBinding } from '../../../src/modules/director/candidates.repository.js';
@@ -116,6 +117,8 @@ interface Options {
     dislikedArtists?: string[];
     /** The model's stored answers per track id, by question key. */
     answers?: Record<string, Record<string, boolean>>;
+    /** The schema version every stored analysis carries; 2 is the first with a pulse. */
+    analysisVersion?: number;
 }
 
 const binding = (trackId: string, pluginId = 'deadair.spotify', durationMs?: number): TrackBinding => ({
@@ -206,7 +209,7 @@ function build(options: Options = {}) {
             const found = new Map<string, StoredAnalysis>();
             for (const id of ids) {
                 const measured = options.analysis?.[id];
-                if (measured) found.set(id, { trackId: id, schemaVersion: 1, data: measured } as StoredAnalysis);
+                if (measured) found.set(id, { trackId: id, schemaVersion: options.analysisVersion ?? 1, data: measured } as StoredAnalysis);
             }
             return found;
         }),
@@ -1095,6 +1098,44 @@ describe('PickResolver track length', () => {
         const resolved = await resolve(resolver, [{ title: 'A', artist: 'One', trackId: 'track-1' }]);
 
         expect(resolved).toHaveLength(1);
+    });
+});
+
+describe('PickResolver tempo flow', () => {
+    const steady = (bpm: number) => ({
+        cueIn: 0,
+        introEnd: 8_000,
+        outroStart: 190_000,
+        cueOut: 200_000,
+        bpm,
+        beatConfidence: 0.9,
+        downbeats: [0, 2_000, 4_000],
+    });
+    const ids = ['t1', 't2', 't3'];
+    const options = (stored: string) => ({
+        analysisVersion: 2,
+        settings: { [TEMPO_FLOW_KEY]: stored },
+        bindings: Object.fromEntries(ids.map(id => [id, binding(id)])),
+        metadata: Object.fromEntries(ids.map(id => [id, { title: id, credit: `artist-${id}` }])),
+        analysis: { t1: steady(120), t2: steady(90), t3: steady(121) },
+    });
+    const picks = ids.map(id => ({ title: id, artist: `artist-${id}`, trackId: id }));
+
+    it('walks the batch between close tempos when the setting is on', async () => {
+        const { resolver } = build(options('true'));
+        expect((await resolve(resolver, picks)).map(track => track.trackId)).toEqual(['t1', 't3', 't2']);
+    });
+
+    it('walks only the records the caller keeps, so the walk never chooses which air', async () => {
+        // Walked over all three, t3 (121) would be pulled up beside t1 (120) and t2 pushed past a cut at two.
+        const { resolver } = build(options('true'));
+        const resolved = await resolver.resolve(picks, OPEN_RULES, { want: 2 });
+        expect(resolved.map(track => track.trackId)).toEqual(['t1', 't2', 't3']);
+    });
+
+    it.each([['false'], ['']])('leaves the order the rules made when the setting reads %j', async stored => {
+        const { resolver } = build(options(stored));
+        expect((await resolve(resolver, picks)).map(track => track.trackId)).toEqual(['t1', 't2', 't3']);
     });
 });
 

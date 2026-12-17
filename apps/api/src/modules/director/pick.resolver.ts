@@ -35,6 +35,7 @@ import { measurementOf } from './track.measurement.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { settingIsOn } from '#modules/shared/setting.flags.js';
+import { DEFAULT_TEMPO_FLOW, flowByTempo, TEMPO_FLOW_KEY } from './tempo.flow.js';
 import { NeverPlay, type PickBroadcast } from './never.play.js';
 import { RepeatWatch } from './repeat.watch.js';
 
@@ -409,7 +410,16 @@ export class PickResolver {
         // keeps one artist off their own heels, and this keeps their second record a cooldown after
         // the first rather than two records after it. Not for `keepOrder` either: a countdown, a
         // request and a mixed-in record are placed rather than programmed, and keep the order given.
-        const spaced = holdArtistCooldown(spaceArtists(resolved, seedArtistKey), rules.artistCooldownMinutes, recordSpacingLength, want);
+        // Between the two, and only when the operator asked, a walk between close tempos inside the order
+        // spacing made: it never puts an act beside itself, and the cooldown still judges what it hands back.
+        // Only over the first `want`, the records the caller keeps: walked over the oversample, it would pull
+        // whatever tail record sits nearest the head's tempo past the caller's cut, and so choose records.
+        const artistsApart = spaceArtists(resolved, seedArtistKey);
+        const kept = want > 0 && want < artistsApart.length ? want : artistsApart.length;
+        const ordered = settingIsOn(this.config, TEMPO_FLOW_KEY, DEFAULT_TEMPO_FLOW)
+            ? [...flowByTempo(artistsApart.slice(0, kept)), ...artistsApart.slice(kept)]
+            : artistsApart;
+        const spaced = holdArtistCooldown(ordered, rules.artistCooldownMinutes, recordSpacingLength, want);
         if (options.mix === undefined || spaced.length === 0) return spaced.map(toRundownTrack);
         // Last of all, on the order the batch will air in, because a limit counts as it goes: the
         // third black metal record is held because of the two in front of it.

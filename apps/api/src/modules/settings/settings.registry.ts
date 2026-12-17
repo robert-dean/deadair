@@ -34,6 +34,7 @@ import {
 import { DEFAULT_RESTART_STUCK_CHAIN, RESTART_STUCK_CHAIN_KEY } from '#modules/playout/audio.chain.watchdog.js';
 import { LISTENING_PROFILE_DEFAULT, LISTENING_PROFILE_KEY } from '#modules/catalog/listening.profile.service.js';
 import { DEFAULT_AUTO_EXTEND, DEFAULT_RULES, MIX_IN_EVERY_RANGE, ROTATION_KEYS } from '#modules/director/rotation.rules.js';
+import { DEFAULT_TEMPO_FLOW, TEMPO_FLOW_KEY } from '#modules/director/tempo.flow.js';
 import { DEFAULT_HARD_MARKERS, HARD_MARKER_CUT_RANGE, HARD_MARKER_KEYS, HARD_MARKER_WAIT_RANGE } from '#modules/director/hard.marker.js';
 import { DEFAULT_MAX_TRACK_SECONDS, DEFAULT_MIN_TRACK_SECONDS, TRACK_LENGTH_KEYS } from '#modules/director/track.length.js';
 import { TEMPLATE_KEYS } from '#modules/director/break.templates.js';
@@ -1591,6 +1592,14 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
         type: 'boolean',
         default: DEFAULT_BEAT_ALIGN,
         help: "When two records with a steady, measured beat are close enough in tempo, the blend starts on a bar line of both and lasts whole bars, so the two beats land together instead of flamming. The record that is ending stops up to a bar earlier and the next one starts up to a bar later, never outside the blend the station would have made anyway. It needs the beat tracker's measurement on both records, so most pairs blend as before, and more will as the library is measured.",
+    },
+    {
+        group: 'rotation',
+        key: TEMPO_FLOW_KEY,
+        label: 'Keep neighbouring records close in tempo',
+        type: 'boolean',
+        default: DEFAULT_TEMPO_FLOW,
+        help: 'Each batch of records the station chooses is put in an order that steps between close tempos, so more blends meet two records that sit together, and more can start on the beat. Half and double time count as the same tempo. Records without a confident tempo measurement keep their places, and an artist is never put next to themselves. Only the records the station was going to play are reordered.',
     },
 
     // ── playout ────────────────────────────────────────────────────────────────

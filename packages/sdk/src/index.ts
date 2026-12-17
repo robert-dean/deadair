@@ -8,6 +8,8 @@ export * from './authentication/authentication.client.js';
 export * from './authentication/authentication.factor.client.js';
 export * from './authentication/authentication.sessions.client.js';
 export * from './authentication/types/index.js';
+export * from './backup/backup.client.js';
+export * from './backup/types/index.js';
 export * from './catalog/catalog.client.js';
 export * from './catalog/types/index.js';
 export * from './charts/charts.client.js';

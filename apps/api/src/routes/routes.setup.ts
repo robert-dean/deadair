@@ -54,6 +54,7 @@ import { RequestsPartyRouter } from './requests.party.router.js';
 import { UsersRouter } from './users.router.js';
 import { InvitationsRouter } from './invitations.router.js';
 import { OutputsRouter } from './outputs.router.js';
+import { BackupRouter } from './backup.router.js';
 
 export const routers = [
     HealthRouter,
@@ -122,4 +123,5 @@ export const routers = [
     UsersRouter,
     InvitationsRouter,
     OutputsRouter,
+    BackupRouter,
 ];

@@ -47,6 +47,7 @@ argues it; they replace none of it.
 | the station on chat platforms (Telegram, Discord, Slack and the like), chat commands, the poller, listener requests | [`docs/internals/messaging.md`](docs/internals/messaging.md) |
 | event destinations: the station POSTing signed events to an operator's own servers (Home Assistant and the like), their secrets, the delivery log | [`docs/internals/events.md`](docs/internals/events.md) |
 | the station's numbers over time: the metrics recorder, the minute flush, rollups and retention | [`docs/internals/metrics.md`](docs/internals/metrics.md) |
+| the station as one file: the backup export, its preview and the merge import | [`docs/internals/backup.md`](docs/internals/backup.md) |
 | the Dockerfile, the image variants, CI | [`docs/internals/deployment.md`](docs/internals/deployment.md) |
 
 Each of those is sectioned, so the answer to one question is a heading rather than a file. Several
@@ -176,7 +177,7 @@ deploy/, unraid/                  how somebody else installs it
 `plugins`, `jobs`, `playlists`, `charts`, `similarity`, `news`, `search`, `weather`, `almanac`,
 `concerts`, `podcasts`, `narrations`, `topics`, `scrobble`, `llm`, `personas`, `schedule`, `render`, `playout`,
 `nowplaying`, `analysis`, `lyrics`, `director`, `storage`, `activity`, `history`, `enrichment`, `productions`,
-`station`, `requests`, `messaging`, `events`, `outputs`, `mcp`. **`src/modules/modules.ts` is the source of
+`station`, `requests`, `messaging`, `events`, `outputs`, `backup`, `mcp`. **`src/modules/modules.ts` is the source of
 truth and the order is load-bearing** — see [`apps/api/CLAUDE.md`](apps/api/CLAUDE.md). Check it
 before assuming a subsystem exists.
 

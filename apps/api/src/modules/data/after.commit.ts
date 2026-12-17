@@ -43,6 +43,23 @@ export class AfterCommit {
     }
 
     /**
+     * Where the list stands now, to hand back to {@link discardSince}.
+     *
+     * For work that is run and then rolled back to a savepoint inside the request, which the backup
+     * preview does: the rows go with the savepoint, and the follow-ups they registered have to go
+     * with them, or a preview would reload the settings and reinitialize plugins over writes that
+     * were never kept.
+     */
+    checkpoint(): number {
+        return this.tasks.length;
+    }
+
+    /** Forgets everything registered since {@link checkpoint} answered `mark`. */
+    discardSince(mark: number): void {
+        this.tasks.splice(mark);
+    }
+
+    /**
      * Runs everything registered, in the order it was registered, and clears the
      * list as it goes so a second call is a no-op rather than a repeat.
      *

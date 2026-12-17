@@ -48,6 +48,7 @@ import { McpModule } from './mcp/mcp.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { EventsModule } from './events/events.module.js';
 import { OutputsModule } from './outputs/outputs.module.js';
+import { BackupModule } from './backup/backup.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -314,6 +315,9 @@ const ordered: ServerKitModule[] = [
     // After the plugins it calls and the now playing it reads, so its supervisor stops before either
     // tears down. Nothing resolves it.
     OutputsModule,
+    // After every part whose file it carries, the plugin host included, since importing a plugin's
+    // configuration reinitializes the plugin. It owns nothing and nothing resolves it.
+    BackupModule,
     // Last: nothing resolves it, and once it serves tools it composes everything above. See the module.
     McpModule,
 ];

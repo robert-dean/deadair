@@ -82,6 +82,12 @@ describe('the module list', () => {
         expect(tearsDownBefore('Outputs', 'NowPlaying')).toBe(true);
     });
 
+    it('registers the backup after every part it carries, the plugin host included', () => {
+        for (const part of ['Plugins', 'Settings', 'Personas', 'Playlists', 'Topics', 'Schedule', 'Director', 'Catalog', 'Render']) {
+            expect(tearsDownBefore('Backup', part)).toBe(true);
+        }
+    });
+
     it('registers users after the authentication and permissions it reads', () => {
         expect(tearsDownBefore('Users', 'Authentication')).toBe(true);
         expect(tearsDownBefore('Users', 'Permissions')).toBe(true);

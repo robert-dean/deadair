@@ -711,6 +711,82 @@ paths:
             responses:
                 '204':
                     description: 'No content'
+    '/backup/export':
+        get:
+            operationId: exportBackup
+            summary: 'Export station backup'
+            description: 'Everything an operator wrote on this station, as one file'
+            parameters:
+                - name: include
+                  in: query
+                  required: false
+                  schema:
+                      type: array
+                      items:
+                          '$ref': '#/components/schemas/BackupSection'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/StationBackup'
+                    headers:
+                        Content-Disposition:
+                            schema:
+                                type: string
+    '/backup/import/preview':
+        post:
+            operationId: previewImport
+            summary: 'Preview station backup import'
+            description: 'Reads a backup and reports what importing it would add, change, skip and leave out. Keeps nothing'
+            parameters:
+                - name: include
+                  in: query
+                  required: false
+                  schema:
+                      type: array
+                      items:
+                          '$ref': '#/components/schemas/BackupSection'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/StationBackup'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/BackupImportReport'
+    '/backup/import':
+        post:
+            operationId: importBackup
+            summary: 'Import station backup'
+            description: 'Merges a backup into this station: adds what is new, leaves what is here alone, and answers with what it did. All or nothing'
+            parameters:
+                - name: include
+                  in: query
+                  required: false
+                  schema:
+                      type: array
+                      items:
+                          '$ref': '#/components/schemas/BackupSection'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/StationBackup'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/BackupImportReport'
     '/catalog/artists':
         get:
             operationId: listArtists
@@ -1894,7 +1970,7 @@ paths:
                                 '$ref': '#/components/schemas/ClockPack'
     '/clock/import/preview':
         post:
-            operationId: previewImport
+            operationId: previewClockImport
             summary: 'Preview clock import'
             description: 'Reads a file and reports what importing it would add, skip and leave out. Writes nothing'
             requestBody:
@@ -9538,6 +9614,116 @@ components:
                     email: '#/components/schemas/EmailFactorRegistrationVerification'
                     authenticator: '#/components/schemas/AuthenticatorFactorRegistrationVerification'
                     fido: '#/components/schemas/FidoFactorRegistrationVerification'
+        BackupSection:
+            type: string
+            enum: [personas, playlists, breakKinds, topics, clock, schedule, occasions]
+            description: 'A part of the station a backup can carry. Each one is a file that part of the console already exports on its own'
+        StationBackup:
+            type: object
+            properties:
+                format:
+                    const: deadair.backup
+                    description: 'Says the file is a station backup'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                takenAt:
+                    type: string
+                    minLength: 1
+                    maxLength: 40
+                    description: 'When it was exported, ISO-8601'
+                station:
+                    type: string
+                    maxLength: 100
+                    description: 'The station it was taken from. Provenance only: an import writes into whichever station it runs on'
+                personas:
+                    '$ref': '#/components/schemas/PersonaFile'
+                    description: 'The characters, with their stories'
+                playlists:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/PlaylistFile'
+                    maxItems: 1000
+                    description: "The station's own playlists, one file each"
+                breakKinds:
+                    '$ref': '#/components/schemas/BreakKindFile'
+                    description: 'The kinds of break the operator wrote'
+                topics:
+                    '$ref': '#/components/schemas/TopicPack'
+                    description: 'What breaks can be about: news categories, places, shows and series'
+                clock:
+                    '$ref': '#/components/schemas/ClockPack'
+                    description: 'The format clock'
+                schedule:
+                    '$ref': '#/components/schemas/SchedulePack'
+                    description: 'The shows on the schedule'
+                occasions:
+                    '$ref': '#/components/schemas/OccasionPack'
+                    description: 'The days the station marks'
+            required: [format, version, takenAt]
+            description: 'What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins and the running order are never in it'
+        BackupSectionReport:
+            type: object
+            properties:
+                section:
+                    '$ref': '#/components/schemas/BackupSection'
+                    readOnly: true
+                adding:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What it adds, by name. Everything an import adds that has an off switch arrives switched off'
+                changing:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What it changes that this station already has, by name'
+                skipped:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What this station already has, which it leaves alone'
+                dropped:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'What it cannot use, each with the reason'
+                notices:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: "Anything else to know before importing, in the station's own sentences"
+            required: [section, adding, changing, skipped, dropped, notices]
+            description: 'What importing one part of a backup does here, in the words the console shows'
+        BackupImportReport:
+            type: object
+            properties:
+                written:
+                    type: boolean
+                    readOnly: true
+                    description: 'Whether anything was kept. False on a preview'
+                station:
+                    type: string
+                    readOnly: true
+                    description: 'The station the file says it was taken from'
+                takenAt:
+                    type: string
+                    readOnly: true
+                    description: 'When the file says it was taken'
+                sections:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/BackupSectionReport'
+                    readOnly: true
+                    description: 'One per part the file carries and the import was asked to take, in the order they are written'
+            required: [written, takenAt, sections]
+            description: 'What a backup does to this station. The preview runs the import itself and then undoes it, so what the preview says is what the import does'
         Rating:
             type: string
             enum: [liked, neutral, disliked]

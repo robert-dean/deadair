@@ -275,3 +275,30 @@ export const speedDialOf = (variant: EffectiveVariant | undefined): Dial | undef
  * which would cost the break.
  */
 export const speedWithin = (dial: Dial, speed: number): number => Math.min(dial.max, Math.max(dial.min, speed));
+
+/**
+ * What a new voice can be made from on this engine: the file types a `reference` may be, and whether a
+ * `blend` is taken.
+ *
+ * The UNION over every build, for `listCues`' reason one step further: the voice store belongs to the
+ * engine rather than to a build, and creating a voice loads no model, so a build that is not resident
+ * can still take a clip. A build that says it clones and names no formats contributes nothing, since a
+ * file type is the one thing the console has to know before it offers an upload.
+ */
+export function makingOf(document: Capabilities | undefined): { formats: string[]; blends: boolean } {
+    const builds: (Variant | CurrentVariant)[] = [
+        ...Object.values(document?.variants ?? {}),
+        ...(document?.current === undefined ? [] : [document.current]),
+    ];
+    const formats = new Set<string>();
+    let blends = false;
+
+    for (const build of builds) {
+        if (build.cloning?.supported === true) {
+            for (const format of build.cloning.formats ?? []) formats.add(format.replace(/^\./, '').toLowerCase());
+        }
+        if (build.blending?.supported === true) blends = true;
+    }
+
+    return { formats: [...formats].sort(), blends };
+}

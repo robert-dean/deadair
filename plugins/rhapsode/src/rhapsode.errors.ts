@@ -111,6 +111,28 @@ export async function speakFailure(response: Response, attempt: SpeakAttempt): P
 }
 
 /**
+ * The error for a voice create that came back refused.
+ *
+ * {@link speakFailure}'s reading of the envelope, with one thing it never needs: a 403 here is the
+ * management guard, which the speech routes never meet, so the message says what lets the station
+ * through it.
+ */
+export async function makeFailure(response: Response, engine: string, voice: string): Promise<PluginError> {
+    const body = await tryJsonBody<ErrorBody>(response);
+    const detail = detailOf(body);
+
+    const said = detail === undefined ? '' : `: ${detail.message}`;
+    const guard =
+        response.status === 403
+            ? '. Making a voice is a management route on this server: set its management token in this plugin, or allow this station through its management.origins'
+            : '';
+
+    return new PluginError(`rhapsode answered HTTP ${response.status} making voice "${voice}" on engine "${engine}"${said}${guard}`)
+        .withCode(detail === undefined ? codeForStatus(response.status) : (codeFor(detail.code) ?? codeForStatus(response.status)))
+        .withUpstreamStatus(response.status);
+}
+
+/**
  * One of the server's reasons, as this station's word for it.
  *
  * Takes a plain string rather than the contract's union, because this reads a body off the network:

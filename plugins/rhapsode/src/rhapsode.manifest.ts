@@ -98,6 +98,7 @@ export const MIN_KEEP_ALIVE_SECONDS = -1;
  */
 export const configSchema = z.object({
     baseUrl: z.string().min(1),
+    managementToken: z.string().optional(),
     defaultEngine: z.string().optional(),
     defaultVoice: z.string().optional(),
     defaultVariant: z.string().optional(),
@@ -135,6 +136,14 @@ export const rhapsodeManifest: PluginManifest = {
             required: true,
             default: DEFAULT_BASE_URL,
             help: 'Where the Rhapsode server answers. Its container publishes on http://localhost:8080; inside compose it is the service name, like http://rhapsode:8080.',
+        },
+        {
+            key: 'managementToken',
+            label: 'Management token',
+            type: 'secret',
+            // Sent to that server, so moving the address means typing this again. See the SDK's `sentTo`.
+            sentTo: 'baseUrl',
+            help: "The server's management.token. Only needed to make a voice from the console (a clip, a voicepack or a blend), since the server answers its management routes from its own machine and nobody else without it. Speaking never sends it.",
         },
         {
             key: 'defaultEngine',

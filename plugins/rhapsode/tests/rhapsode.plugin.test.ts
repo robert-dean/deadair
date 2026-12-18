@@ -44,6 +44,10 @@ interface FakeHostOptions {
     enginesStatus?: number;
     /** What each engine lists as its voices. */
     voices?: Record<string, Voice[]>;
+    /** What a voice create answers, and with what status. Absent answers the voice it was asked for. */
+    create?: { status?: number; body?: unknown };
+    /** The management token seeded as the plugin's secret. */
+    managementToken?: string;
 }
 
 /** A licence pair, since every engine summary carries one and none of these tests is about it. */
@@ -74,7 +78,12 @@ function fakeHost(options: FakeHostOptions = {}) {
 
     const host: FakePluginHost = createFakePluginHost();
 
-    host.setFetchImpl(async (url: string): Promise<Response> => {
+    host.setFetchImpl(async (url: string, init?: { method?: string }): Promise<Response> => {
+        if (init?.method === 'POST' && /\/engines\/[^/]+\/voices$/.test(url)) {
+            const id = /name="id"\r\n\r\n([^\r]*)/.exec(host.calls.at(-1)?.body ?? '')?.[1];
+            return answering(options.create?.body ?? { id, label: id, spec: 'fresh' }, options.create?.status ?? 201);
+        }
+
         if (url.endsWith('/health')) {
             if (options.healthThrows === true) throw new Error('connect ECONNREFUSED');
 
@@ -124,6 +133,7 @@ function fakeHost(options: FakeHostOptions = {}) {
     });
 
     host.seedConfig({ baseUrl: BASE_URL, ...options.config });
+    if (options.managementToken !== undefined) host.seedSecret('managementToken', options.managementToken);
 
     return { host, calls: host.calls, cancelled };
 }
@@ -871,5 +881,119 @@ describe('the format it asks for', () => {
         await plugin.speak(say());
 
         expect(sentBody(calls).format).toBe('mp3');
+    });
+});
+
+describe('RhapsodePlugin making a voice', () => {
+    const engines: EngineSummary[] = [
+        { id: 'chatterbox', displayName: 'Chatterbox', license: MIT, process: 'up', model: 'loaded', restarts: 0 },
+        { id: 'kokoro', displayName: 'Kokoro', license: MIT, process: 'down', model: 'unloaded', restarts: 0 },
+        { id: 'tone', displayName: 'Tone', license: MIT, process: 'up', model: 'loaded', restarts: 0 },
+    ];
+    const voice = (id: string): Voice => ({ id, label: id, spec: `${id}-spec` });
+    const making = {
+        engines,
+        capabilities: {
+            chatterbox: capabilities({
+                variants: {
+                    turbo: variant({ cloning: { supported: true, formats: ['wav', 'mp3'] } }),
+                    original: variant({ cloning: { supported: true, formats: ['.FLAC', 'wav'] } }),
+                },
+            }),
+            kokoro: capabilities({
+                variants: { v1: variant({ cloning: { supported: true, formats: ['pt', 'npy'] }, blending: { supported: true } }) },
+            }),
+            tone: capabilities(),
+        },
+        voices: { kokoro: [voice('af_bella'), voice('af_sky')] },
+    };
+
+    it("reads what each engine can make from its document, over every build, and offers the engine's voices to blend", async () => {
+        const { plugin } = await started(making);
+
+        await expect(plugin.listVoiceMaking()).resolves.toEqual([
+            { engine: 'chatterbox', label: 'Chatterbox', clips: { formats: ['flac', 'mp3', 'wav'] } },
+            { engine: 'kokoro', label: 'Kokoro', clips: { formats: ['npy', 'pt'] }, blends: { voices: ['af_bella', 'af_sky'], named: true } },
+        ]);
+    });
+
+    it('creates a voice from a clip, with the management token and the transcript, the file intact', async () => {
+        const { plugin, calls } = await started({ ...making, managementToken: 'sekrit' });
+        const bytes = new Uint8Array([82, 73, 70, 70, 0, 13, 10]);
+
+        const made = await plugin.makeVoice({
+            engine: 'chatterbox',
+            name: 'narrator_03',
+            label: 'Narrator',
+            transcript: 'Hello.',
+            clip: { filename: 'n.wav', mime: 'audio/wav', bytes },
+        });
+
+        expect(made).toEqual({ voice: { engine: 'chatterbox', voice: 'narrator_03' } });
+        const create = calls.find(call => call.method === 'POST')!;
+        expect(create.url).toBe(`${BASE_URL}/engines/chatterbox/voices`);
+        expect(create.headers?.authorization).toBe('Bearer sekrit');
+        const form = await new Request('http://x/', {
+            method: 'POST',
+            headers: { 'content-type': create.headers!['content-type']! },
+            body: create.bytes!,
+        }).formData();
+        expect(form.get('id')).toBe('narrator_03');
+        expect(form.get('label')).toBe('Narrator');
+        expect(form.get('transcript')).toBe('Hello.');
+        expect(form.get('blend')).toBeNull();
+        expect(new Uint8Array(await (form.get('reference') as File).arrayBuffer())).toEqual(bytes);
+    });
+
+    it('creates a blend as the recipe, and sends no token it was not given', async () => {
+        const { plugin, calls } = await started(making);
+
+        await plugin.makeVoice({
+            engine: 'kokoro',
+            name: 'host_blend',
+            blend: [
+                { voice: 'af_bella', weight: 2 },
+                { voice: 'af_sky', weight: 1 },
+            ],
+        });
+
+        const create = calls.find(call => call.method === 'POST')!;
+        expect(create.headers?.authorization).toBeUndefined();
+        const form = await new Request('http://x/', {
+            method: 'POST',
+            headers: { 'content-type': create.headers!['content-type']! },
+            body: create.bytes!,
+        }).formData();
+        expect(form.get('blend')).toBe('af_bella(2)+af_sky(1)');
+        expect(form.get('reference')).toBeNull();
+    });
+
+    it('says what lets the station through the management guard when the server refuses it', async () => {
+        const { plugin } = await started({
+            ...making,
+            create: { status: 403, body: { error: { code: 'forbidden', message: 'management routes answer this machine only' } } },
+        });
+
+        const failure = await plugin
+            .makeVoice({ engine: 'kokoro', name: 'x', blend: [{ voice: 'af_sky', weight: 1 }] })
+            .catch((error: unknown) => error);
+
+        expect(isPluginError(failure)).toBe(true);
+        expect((failure as PluginError).code).toBe('auth');
+        expect((failure as PluginError).message).toMatch(/answer this machine only.*management token/);
+    });
+
+    it('speaks an audition at the engine voice it names, with no build or speed from any row', async () => {
+        const { plugin, calls } = await started({
+            config: { voices: voiceRows({ name: 'host', engine: 'kokoro', voice: 'af_heart', speed: '1.2', variant: 'v1' }) },
+        });
+
+        const handle = await plugin.speak({ text: 'Testing.', voice: 'host', engineVoice: { engine: 'chatterbox', voice: 'narrator_03' } });
+        await handle.audio.cancel();
+
+        const body = sentBody(calls);
+        expect(body).toMatchObject({ engine: 'chatterbox', voice: 'narrator_03' });
+        expect(body.variant).toBeUndefined();
+        expect(body.params).toBeUndefined();
     });
 });

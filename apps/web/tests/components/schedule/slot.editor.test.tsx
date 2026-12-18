@@ -197,6 +197,60 @@ describe('SlotEditorForm', () => {
         expect(onSubmit.mock.calls[1]?.[0]).toMatchObject({ enabled: false });
     });
 
+    it('opens a guest slot on its hosts taking turns, and sends the list with no host of its own', async () => {
+        listImportablePlaylists.mockResolvedValue(PLAYLISTS);
+        listPersonas.mockResolvedValue(PERSONAS);
+        const onSubmit = vi.fn();
+        const user = setupUser();
+
+        render(
+            <SlotEditorForm
+                target={{ kind: 'edit', slot: slot({ rotatingHosts: ['wayne', 'peter'] }) }}
+                onCancel={noop}
+                onSubmit={onSubmit}
+                onDelete={noop}
+                saving={false}
+                deleting={false}
+            />,
+        );
+
+        expect(await screen.findByText('Hosts taking turns')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+        expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ rotatingHosts: ['wayne', 'peter'] });
+        expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('personaId');
+        expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('guestHosts');
+
+        // Back to one host: the list goes out empty, since leaving it out would keep it.
+        await user.click(screen.getByText('One host'));
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+        expect(onSubmit.mock.calls[1]?.[0]).toMatchObject({ rotatingHosts: [] });
+    });
+
+    it('will not save hosts taking turns with nobody chosen', async () => {
+        listImportablePlaylists.mockResolvedValue(PLAYLISTS);
+        listPersonas.mockResolvedValue(PERSONAS);
+        const onSubmit = vi.fn();
+        const user = setupUser();
+
+        render(
+            <SlotEditorForm
+                target={{ kind: 'edit', slot: slot({}) }}
+                onCancel={noop}
+                onSubmit={onSubmit}
+                onDelete={noop}
+                saving={false}
+                deleting={false}
+            />,
+        );
+
+        await user.click(await screen.findByText('Hosts take turns'));
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Choose at least one host to take turns')).toBeInTheDocument();
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
     it('opens a slot that is off with the switch off, and sends it on when it is turned on', async () => {
         listImportablePlaylists.mockResolvedValue(PLAYLISTS);
         listPersonas.mockResolvedValue(PERSONAS);

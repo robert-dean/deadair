@@ -266,8 +266,8 @@ public sealed record SlotPlaylistPosition
 
 /// <summary>
 /// A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with
-/// `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, and `personaKey` on each
-/// co-host and guest host, since an id means nothing elsewhere. Each is read when it is imported, so one a
+/// `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, `personaKey` on each
+/// co-host and guest host, and keys in place of ids in `rotatingHosts`, since an id means nothing elsewhere. Each is read when it is imported, so one a
 /// station cannot use is reported rather than refusing the file
 /// </summary>
 public sealed record SchedulePack
@@ -474,6 +474,11 @@ public sealed record ScheduleSlot
     [JsonPropertyName("guestHosts")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<SlotGuestHost>? GuestHosts { get; init; }
+
+    /// <summary>Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again</summary>
+    [JsonPropertyName("rotatingHosts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? RotatingHosts { get; init; }
 
     /// <summary>Whether the special repeats every year on the same month and day, such as Halloween. Absent is a one-off. A yearly range may run past New Year and must be shorter than a year</summary>
     [JsonPropertyName("yearly")]
@@ -685,6 +690,11 @@ public sealed record ScheduleSlotInput
     [JsonPropertyName("guestHosts")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<SlotGuestHost>? GuestHosts { get; init; }
+
+    /// <summary>Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again</summary>
+    [JsonPropertyName("rotatingHosts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? RotatingHosts { get; init; }
 
     /// <summary>Whether the special repeats every year on the same month and day, such as Halloween. Absent is a one-off. A yearly range may run past New Year and must be shorter than a year</summary>
     [JsonPropertyName("yearly")]

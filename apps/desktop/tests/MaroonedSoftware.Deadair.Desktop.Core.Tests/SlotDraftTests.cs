@@ -186,6 +186,16 @@ public class SlotDraftTests
     }
 
     [Fact]
+    public void AGuestSlotsHostsTakingTurnsSurviveASave_ThoughTheEditorDrawsNone()
+    {
+        var guestSlot = Slot() with { RotatingHosts = ["wayne", "peter", "dolly"] };
+
+        var input = SlotDraft.From(guestSlot).ToInput()!;
+
+        Assert.Equal(["wayne", "peter", "dolly"], input.RotatingHosts);
+    }
+
+    [Fact]
     public void ASlotThatResumesItsPlaylistStillResumesAfterASave_ThoughTheEditorDoesNotDrawIt()
     {
         var input = SlotDraft.From(Slot() with { ResumePlaylist = true }).ToInput()!;

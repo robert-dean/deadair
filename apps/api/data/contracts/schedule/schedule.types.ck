@@ -44,6 +44,7 @@ contract ScheduleSlot: {
     nextDate?: readonly string(min=10, max=10) # When a slot with a `recurrence` next runs, as `YYYY-MM-DD` on the station's calendar, counting today. Absent on any other slot, and when a list of dates has run out
     coHosts?: array(SlotCoHost, max=8) # Who presents beside the slot's host, in order: every night, on fixed nights, or as a visitor who turns up at random. At most three are on any one night; a visitor who wins a night that is already full sits it out
     guestHosts?: array(SlotGuestHost, max=8) # Hosts who sit in for this slot's own host on some nights, in precedence order: the first whose night it is takes it. A guest on fixed nights wins over one at random. Absent or empty is a slot its own host presents every time
+    rotatingHosts?: array(string(min=1, max=100), max=12) # Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again
     yearly?: boolean # Whether the special repeats every year on the same month and day, such as Halloween. Absent is a one-off. A yearly range may run past New Year and must be shorter than a year
     live?: boolean # Whether this special is a LIVE SHOW: a presenter booked to take the air through the live input. At its start the station arms the input with the special's name, exactly as Go live on the Desk does, and its own programme carries on until the encoder is heard; at its end an input still waiting for anybody is disarmed, and a presenter on the air is never cut. Only a special can be one, and it names no source. Absent is no
     resumePlaylist?: boolean # Whether a playlist slot picks its playlist up where it left off: each time it opens, it starts with the record after the last one from the playlist that aired, rather than from the top. Absent is no. A record no longer on the playlist starts it from the top again, and so does changing the slot's source. Ignored for a chart or a slot with no playlist
@@ -138,8 +139,8 @@ contract ScheduleNow: {
 }
 
 # A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with
-# `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, and `personaKey` on each
-# co-host and guest host, since an id means nothing elsewhere. Each is read when it is imported, so one a
+# `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, `personaKey` on each
+# co-host and guest host, and keys in place of ids in `rotatingHosts`, since an id means nothing elsewhere. Each is read when it is imported, so one a
 # station cannot use is reported rather than refusing the file
 contract SchedulePack: {
     format: literal("deadair.schedule") # Says the file is a schedule file

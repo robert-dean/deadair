@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays, type ScheduleSlot, type SlotPerson, type StationDate } from '../../../src/modules/director/schedule.js';
-import { appears, coHostsFor, defaultCooldown, hostFor, roll } from '../../../src/modules/director/slot.visits.js';
+import { appears, coHostsFor, defaultCooldown, hostFor, roll, rotaHostFor } from '../../../src/modules/director/slot.visits.js';
 
 const boneyard = (guestHosts: SlotPerson[] = []): ScheduleSlot => ({
     id: 'fa835126-8b56-4a03-b811-916a97c8c54b',
@@ -159,5 +159,82 @@ describe('coHostsFor', () => {
         const slot = withCoHosts([{ personaId: 'a' }, { personaId: 'b' }, { personaId: 'c' }, { personaId: 'visitor', everyN: 2, cooldownDays: 0 }]);
 
         for (const date of days(20)) expect(coHostsFor(slot, date, 'ozzy')).toEqual(['a', 'b', 'c']);
+    });
+});
+
+describe('rotaHostFor', () => {
+    const rota = ['wayne', 'peter', 'dolly', 'ozzy', 'cher'];
+    const slot = boneyard();
+
+    it('answers the same for the same night however often it is asked', () => {
+        for (const date of days(40)) expect(rotaHostFor(slot, date, rota)).toBe(rotaHostFor(slot, date, rota));
+    });
+
+    it('gives everybody exactly one night in every round of the list', () => {
+        // The rounds are counted from the epoch, so a window starting at START may straddle two of
+        // them; checking every aligned window means finding the alignment first.
+        const nights = days(400).map(date => rotaHostFor(slot, date, rota)!);
+        const offset = [0, 1, 2, 3, 4].find(start =>
+            Array.from({ length: 60 }, (_, round) => new Set(nights.slice(start + round * 5, start + round * 5 + 5)).size).every(size => size === 5),
+        );
+
+        expect(offset).toBeDefined();
+    });
+
+    it('never puts the same host on two nights running', () => {
+        for (const list of [rota, rota.slice(0, 3), rota.slice(0, 2)]) {
+            const nights = days(500).map(date => rotaHostFor(slot, date, list));
+            for (let index = 1; index < nights.length; index++) expect(nights[index]).not.toBe(nights[index - 1]);
+        }
+    });
+
+    it('does not depend on the order the list was written in', () => {
+        const reversed = [...rota].reverse();
+        for (const date of days(30)) expect(rotaHostFor(slot, date, reversed)).toBe(rotaHostFor(slot, date, rota));
+    });
+
+    it('counts only the nights the slot runs on', () => {
+        const fridays = { ...slot, days: [5] };
+        const nights = days(140)
+            .filter(date => date.weekday === 5)
+            .map(date => rotaHostFor(fridays, date, rota));
+
+        for (let index = 1; index < nights.length; index++) expect(nights[index]).not.toBe(nights[index - 1]);
+        expect(new Set(nights).size).toBe(5);
+    });
+
+    it('answers the one host of a list of one, and nobody for an empty list', () => {
+        expect(rotaHostFor(slot, START, ['wayne'])).toBe('wayne');
+        expect(rotaHostFor(slot, START, [])).toBeUndefined();
+    });
+
+    it('deals a different order on a different slot', () => {
+        const other = { ...slot, id: '6d1f6a3e-0c55-4b5c-9a3c-3a1e0d7b9f21' };
+        const here = days(20)
+            .map(date => rotaHostFor(slot, date, rota))
+            .join();
+        const there = days(20)
+            .map(date => rotaHostFor(other, date, rota))
+            .join();
+
+        expect(there).not.toBe(here);
+    });
+});
+
+describe('hostFor on a guest slot', () => {
+    const rota = ['wayne', 'peter', 'dolly'];
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a guest slot has no host of its own
+    const { personaId, ...hostless } = boneyard();
+    const guestHour: ScheduleSlot = { ...hostless, rotatingHosts: rota };
+
+    it("puts whoever's turn it is on as the night's own host, never as sitting in", () => {
+        for (const date of days(30)) {
+            expect(hostFor(guestHour, date)).toEqual({ personaId: rotaHostFor(guestHour, date, rota), guest: false });
+        }
+    });
+
+    it('keeps a co-host off the night they present', () => {
+        const withCoHost: ScheduleSlot = { ...guestHour, coHosts: [{ personaId: 'cher' }] };
+        for (const date of days(10)) expect(coHostsFor(withCoHost, date, hostFor(withCoHost, date).personaId)).toEqual(['cher']);
     });
 });

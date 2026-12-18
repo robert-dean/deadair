@@ -158,8 +158,8 @@ export type SlotPlaylistPosition = z.infer<typeof SlotPlaylistPosition>;
 
 /**
  * A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with
- * `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, and `personaKey` on each
- * co-host and guest host, since an id means nothing elsewhere. Each is read when it is imported, so one a
+ * `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, `personaKey` on each
+ * co-host and guest host, and keys in place of ids in `rotatingHosts`, since an id means nothing elsewhere. Each is read when it is imported, so one a
  * station cannot use is reported rather than refusing the file
  * generated from [SchedulePack](../../../../data/contracts/schedule/schedule.types.ck)
  */
@@ -376,6 +376,13 @@ export const ScheduleSlot = z.strictObject({
         .optional()
         .describe(
             "Hosts who sit in for this slot's own host on some nights, in precedence order: the first whose night it is takes it. A guest on fixed nights wins over one at random. Absent or empty is a slot its own host presents every time",
+        ),
+    rotatingHosts: z
+        .array(z.string().min(1).max(100))
+        .max(12)
+        .optional()
+        .describe(
+            'Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again',
         ),
     yearly: z
         .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
@@ -602,6 +609,13 @@ export const ScheduleSlotInput = z.strictObject({
         .optional()
         .describe(
             "Hosts who sit in for this slot's own host on some nights, in precedence order: the first whose night it is takes it. A guest on fixed nights wins over one at random. Absent or empty is a slot its own host presents every time",
+        ),
+    rotatingHosts: z
+        .array(z.string().min(1).max(100))
+        .max(12)
+        .optional()
+        .describe(
+            'Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again',
         ),
     yearly: z
         .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())

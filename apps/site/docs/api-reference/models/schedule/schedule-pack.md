@@ -6,8 +6,8 @@ mdx:
 ---
 
 > A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with
-> `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, and `personaKey` on each
-> co-host and guest host, since an id means nothing elsewhere. Each is read when it is imported, so one a
+> `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, `personaKey` on each
+> co-host and guest host, and keys in place of ids in `rotatingHosts`, since an id means nothing elsewhere. Each is read when it is imported, so one a
 > station cannot use is reported rather than refusing the file
 
 <details>

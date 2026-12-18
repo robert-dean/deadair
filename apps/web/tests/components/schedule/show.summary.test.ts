@@ -19,6 +19,7 @@ const breakfast: ShowSummaryValues = {
     live: false,
     personaId: '',
     guestCount: 0,
+    rotaCount: 0,
     coHostCount: 0,
     sourceKind: undefined,
     mode: 'rotation',
@@ -47,6 +48,13 @@ describe('linesOf', () => {
             'The station’s own host',
             'Records the station chooses · Rotation',
         ]);
+    });
+
+    it('says how many hosts take turns on a guest slot, in place of a host', () => {
+        const lines = linesOf(t, { ...breakfast, rotaCount: 5, coHostCount: 1 }, undefined);
+
+        expect(lines).toContain('5 hosts taking turns, one a night');
+        expect(lines).not.toContain('The station’s own host');
     });
 
     it('names the host, the brief, the period and the moods as the form has them', () => {

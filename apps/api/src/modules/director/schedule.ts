@@ -309,6 +309,13 @@ export interface ScheduleSlot {
      */
     coHosts?: readonly SlotPerson[];
     /**
+     * Makes this a GUEST SLOT: the hosts who take turns presenting it, one a night, dealt by
+     * `rotaHostFor`. A guest slot has no {@link personaId} and no {@link guestHosts}; each night's
+     * pick presents it as their own show. Absent or empty is an ordinary slot. The order is the one the
+     * operator wrote, which the deal ignores.
+     */
+    rotatingHosts?: readonly string[];
+    /**
      * Whether a playlist slot picks its playlist up where it left off, rather than from the top.
      *
      * Absent is no, and only `true` is ever stored on a slot read back. Where the playlist got to is

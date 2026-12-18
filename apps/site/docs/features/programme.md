@@ -39,6 +39,10 @@ At each changeover the station says so between the two shows, with the new host 
 
 A block can have **guest hosts** who sit in for its own host on some nights. A guest comes on fixed nights (Wednesdays, say), or at random: about one night in however many you choose, with a gap between visits (half of that by default, so an about-weekly guest never lands two nights running). Random nights are worked out from the date, so nobody can predict them, but the station and the console always agree on who is on tonight. On a guest's night the station puts them on, and they know whose show they are sitting in on, so they can say so. Only a host can sit in. **Today** shows "sitting in for" on the block that is on; nights still to come are not given away.
 
+## Guest slots
+
+A block can instead be a **guest slot**, an hour a day shared among hosts who rarely get the air. Under **Who presents it**, choose **Hosts take turns** and pick the hosts. Each night one of them presents it as their own show: everybody on the list gets one night in every run of that many, in an order nobody can predict and never the same host two nights running. A guest slot has no host of its own and no guest hosts sitting in, but co-hosts still sit beside whoever presents. As with a random guest, the station and the console always agree on who is on tonight, and **Today** names the host only once their night is on. A host deleted from the station drops off the list, and the others carry on taking turns.
+
 ## Co-hosts
 
 A block can have **co-hosts** who present beside its host: every night, on fixed nights, or as a **visitor** who turns up at random (about one night in however many you choose, with a gap between visits). Up to three are on any one night. On a show with co-hosts the talk breaks go round them, each said by whoever was heard from least recently, and every presenter knows who else is on. Every half hour or so the presenters trade lines for a few minutes in a [banter](./phone-ins.md#banter-between-co-hosts), with no format clock rule needed. **Today** names tonight's co-hosts beside the host once their night is on.

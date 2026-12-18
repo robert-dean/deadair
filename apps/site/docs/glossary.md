@@ -140,6 +140,11 @@ See [guests in the studio](./features/phone-ins.md#guests-in-the-studio).
 A host who sits in for a block's usual host on some nights, and says whose show it is. See
 [guest hosts](./features/programme.md#guest-hosts).
 
+### Guest slot
+
+A block with no host of its own, whose hosts take turns presenting it, one a night and each once in
+every run of that many. See [guest slots](./features/programme.md#guest-slots).
+
 ## H
 
 ### Hard marker

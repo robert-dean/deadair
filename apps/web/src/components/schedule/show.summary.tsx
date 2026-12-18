@@ -22,6 +22,8 @@ export interface ShowSummaryValues {
     live: boolean;
     personaId: string;
     guestCount: number;
+    /** How many hosts take turns on a guest slot; `0` on a slot with one host. */
+    rotaCount: number;
     coHostCount: number;
     sourceKind: 'playlist' | 'station' | 'chart' | undefined;
     mode: string;
@@ -86,7 +88,7 @@ export function linesOf(t: TFunction<['schedule', 'programme']>, values: ShowSum
         return lines;
     }
 
-    lines.push(host ?? t('slot.summary.ownHost'));
+    lines.push(values.rotaCount > 0 ? t('slot.summary.takingTurns', { count: values.rotaCount }) : (host ?? t('slot.summary.ownHost')));
     if (values.coHostCount > 0) lines.push(t('slot.summary.coHosts', { count: values.coHostCount }));
     if (values.guestCount > 0) lines.push(t('slot.summary.sittingIn', { count: values.guestCount }));
 

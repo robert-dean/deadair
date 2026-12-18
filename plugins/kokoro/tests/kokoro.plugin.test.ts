@@ -558,3 +558,55 @@ describe('KokoroPlugin.suggestConfigOptions', () => {
         await expect(plugin.suggestConfigOptions()).resolves.toEqual({});
     });
 });
+
+describe('KokoroPlugin making a voice', () => {
+    it("offers blends of the server's own voices, kept as an expression", async () => {
+        const { plugin } = await started({ fetchResponse: { body: JSON.stringify({ voices: [{ id: 'af_bella' }, { id: 'af_sky' }] }) } });
+
+        await expect(plugin.listVoiceMaking()).resolves.toEqual([{ label: 'Kokoro', blends: { voices: ['af_bella', 'af_sky'], named: false } }]);
+    });
+
+    it('offers nothing on a server with no voice list of its own, since the blend syntax is Kokoro’s', async () => {
+        const { plugin } = await started({
+            config: { baseUrl: 'http://ollama.test:11434/v1', model: 'phonon' },
+            routes: { '/audio/voices': { status: 404 }, '/api/show': { body: JSON.stringify({ voices: ['Greta', 'Lukas'] }) } },
+        });
+
+        await expect(plugin.listVoiceMaking()).resolves.toEqual([]);
+    });
+
+    it('answers a blend as its expression and calls nothing', async () => {
+        const { plugin, calls } = await started();
+        const before = calls.length;
+
+        const made = await plugin.makeVoice({
+            name: 'ignored',
+            blend: [
+                { voice: 'af_bella', weight: 2 },
+                { voice: 'af_sky', weight: 1 },
+            ],
+        });
+
+        expect(made.voice).toEqual({ voice: 'af_bella(2)+af_sky(1)' });
+        expect(calls.length).toBe(before);
+    });
+
+    it('refuses a file, which this server has no way to take', async () => {
+        const { plugin } = await started();
+
+        expect(await rejectionCode(plugin.makeVoice({ name: 'x', clip: { filename: 'x.pt', mime: '', bytes: new Uint8Array(1) } }))).toBe(
+            'unsupported',
+        );
+    });
+
+    it('speaks an audition in the engine voice it names, ignoring the station voice and its speed', async () => {
+        const { plugin, calls } = await started({ config: { voices: voiceRows({ name: 'host', engine: 'af_heart', speed: '1.2' }) } });
+
+        const handle = await plugin.speak({ text: 'Testing.', voice: 'host', engineVoice: { voice: 'af_bella(2)+af_sky(1)' } });
+        await drain(handle.audio);
+
+        const sent = speechRequest(calls);
+        expect(sent.voice).toBe('af_bella(2)+af_sky(1)');
+        expect(sent.speed).toBeUndefined();
+    });
+});

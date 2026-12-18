@@ -444,6 +444,71 @@ export interface SoundboardFilePad {
 }
 
 /**
+ * Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of
+ * voices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever
+ * the server takes. See `docs/internals/render.md` under "Making a voice".
+ * generated from [EngineVoice](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface EngineVoice {
+    /**
+     * A voice in the engine's own terms, as a speech plugin's voices table would hold it
+     * Which engine, on a plugin that holds several. Absent on one that holds one
+     */
+    engine?: string;
+    /** The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)` */
+    voice: string;
+}
+
+/**
+ * Whether an engine makes a voice from an uploaded file
+ * generated from [VoiceMakingClips](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceMakingClips {
+    /** The file types it takes, as bare extensions */
+    formats: string[];
+}
+
+/**
+ * Whether an engine blends voices it already has
+ * generated from [VoiceMakingBlends](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceMakingBlends {
+    /** The voices a blend may draw on */
+    voices: string[];
+    /** True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written */
+    named: boolean;
+}
+
+/**
+ * A file to make a voice from
+ * generated from [VoiceClipUpload](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceClipUpload {
+    /** The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB */
+    file: Blob;
+    /** Which speech plugin's server to make it on */
+    pluginId: string;
+    /** Which engine, on a plugin that holds several */
+    engine?: string;
+    /** What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does */
+    name: string;
+    /** A friendlier name, where the server keeps one */
+    label?: string;
+    /** The words spoken in the clip, for an engine that clones by continuing from them */
+    transcript?: string;
+}
+
+/**
+ * One voice in a blend, and how much of it
+ * generated from [VoiceBlendPart](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceBlendPart {
+    voice: string;
+    /** Relative to the other parts. The engine normalises them */
+    weight: number;
+}
+
+/**
  * Everything the station can play that is not a record
  * generated from [SegmentList](../../../../../apps/api/data/contracts/render/render.types.ck)
  */
@@ -727,6 +792,57 @@ export interface SoundboardFileSet {
 }
 
 /**
+ * A voice the server now has
+ * generated from [VoiceMade](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceMade {
+    pluginId: string;
+    /** What to put in a row of the plugin's voices table, and what to audition */
+    voice: EngineVoice;
+    /** Anything the operator should know about how it went */
+    note?: string;
+}
+
+/**
+ * An engine voice to hear before any station voice is mapped onto it
+ * generated from [VoiceAuditionRequest](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceAuditionRequest {
+    pluginId: string;
+    voice: EngineVoice;
+    /** What to say. Absent says the station's own sample line */
+    text?: string;
+}
+
+/**
+ * What one engine can make a voice from right now
+ * generated from [VoiceMakingEngine](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceMakingEngine {
+    /** Which engine, on a plugin that holds several */
+    engine?: string;
+    /** What the console calls it */
+    label: string;
+    /** Absent when it takes no uploads */
+    clips?: VoiceMakingClips;
+    /** Absent when it cannot blend */
+    blends?: VoiceMakingBlends;
+}
+
+/**
+ * A blend to make
+ * generated from [VoiceBlendRequest](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceBlendRequest {
+    pluginId: string;
+    engine?: string;
+    /** What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression */
+    name: string;
+    label?: string;
+    parts: VoiceBlendPart[];
+}
+
+/**
  * generated from [ScriptHistoryPage](../../../../../apps/api/data/contracts/render/render.types.ck)
  */
 export interface ScriptHistoryPage {
@@ -814,4 +930,27 @@ export interface SoundboardFile {
     /** The version of the document's shape. This station reads version 1 */
     version: number;
     sets: SoundboardFileSet[];
+}
+
+/**
+ * One speech plugin, and what it can make
+ * generated from [VoiceMakingPlugin](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceMakingPlugin {
+    pluginId: string;
+    /** The plugin's own name, for the console */
+    name: string;
+    /** Whether it is the plugin the station speaks with */
+    speaking: boolean;
+    /** Empty when its server can make nothing right now */
+    engines: VoiceMakingEngine[];
+}
+
+/**
+ * Every speech plugin that can make a voice, and what from
+ * generated from [VoiceMaking](../../../../../apps/api/data/contracts/render/render.types.ck)
+ */
+export interface VoiceMaking {
+    /** Only plugins that implement making a voice at all. Empty is the ordinary answer */
+    plugins: VoiceMakingPlugin[];
 }

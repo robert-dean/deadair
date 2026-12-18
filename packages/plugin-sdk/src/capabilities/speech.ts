@@ -207,6 +207,16 @@ export interface SpeechRequest {
      * dropping it would not make the text any less German.
      */
     language?: string;
+
+    /**
+     * Speak in this engine voice and ignore {@link voice}, or absent for the ordinary mapping.
+     *
+     * Sent only when an operator is auditioning a voice that no station voice names yet: one they just
+     * made, or a blend they are building. Nothing that airs carries it. Read it as the cell of your
+     * voices table it would become, with your default speed and dials, and fail as you would for that
+     * row rather than falling back: an audition in some other voice answers the wrong question.
+     */
+    engineVoice?: SpeechEngineVoice;
 }
 
 /** The audio for one {@link SpeechPluginInstance.speak}, and what it is. */
@@ -382,4 +392,160 @@ export interface SpeechPluginInstance extends PluginLifecycle {
      * cannot be reached.
      */
     listLimits?(): Promise<SpeechLimits>;
+
+    /**
+     * What a new voice can be made from on your server RIGHT NOW, one entry per engine that can make
+     * one. See {@link SpeechVoiceMaking}.
+     *
+     * Optional, and absent or empty means the console offers no way to make one, which is the
+     * ordinary answer: most engines read voices out of a directory and take no uploads. Answer from
+     * what the server reports rather than from what it was built to do, and answer empty rather than
+     * throwing when it cannot be reached.
+     */
+    listVoiceMaking?(): Promise<SpeechVoiceMaking[]>;
+
+    /**
+     * Make a voice on your server, from a clip or a blend, and say what to call it in your voices table.
+     *
+     * Only ever called for an engine and a kind of voice {@link listVoiceMaking} offered, with a name
+     * that passed {@link isSpeechVoiceName}. Mapping a station voice onto the result stays the
+     * operator's, in your settings: the host never writes your voice map.
+     *
+     * @throws {PluginError} with a code that says whose the trouble is. `config`, `auth`, `forbidden`,
+     *   `not_found` or `unsupported` when the request cannot be made as asked (no server address, no
+     *   credential for its management routes, a file or a blend the server refused, a name it will not
+     *   replace): the console shows the operator your sentence as theirs to fix. `upstream` or
+     *   `unavailable` only when the server itself failed or is busy.
+     */
+    makeVoice?(draft: SpeechVoiceDraft): Promise<SpeechVoiceMade>;
+}
+
+/**
+ * A voice in a plugin's own terms, for hearing one before anybody maps a station voice onto it.
+ *
+ * The one place an engine's voice crosses the boundary from the host's side, and it crosses as the
+ * operator typed it or as {@link SpeechPluginInstance.makeVoice} answered it: the host carries it and
+ * never reads it, exactly as it carries a station voice id. See {@link SpeechRequest.engineVoice}.
+ */
+export interface SpeechEngineVoice {
+    /** Which of your engines, for a plugin that holds several. Absent for one that holds one. */
+    engine?: string;
+
+    /** The engine's own name for the voice, or anything your voices table would take in that cell. */
+    voice: string;
+}
+
+/** One voice in a blend, and how much of it. */
+export interface SpeechBlendPart {
+    /** A voice the engine already has, by its own name. */
+    voice: string;
+
+    /** A positive weight. Relative to the other parts: the engine normalises them. */
+    weight: number;
+}
+
+/** What one engine of yours can make a new voice from, as the console offers it. */
+export interface SpeechVoiceMaking {
+    /** Which engine, for a plugin that holds several. Absent for one that holds one. */
+    engine?: string;
+
+    /** What the console calls it. */
+    label: string;
+
+    /**
+     * Whether a voice can be made from a file the operator uploads, and which file types, as bare
+     * extensions (`wav`). Absent when it cannot. A clip of somebody speaking on one engine, a
+     * voicepack on another: what the file IS is the engine's business.
+     */
+    clips?: { formats: string[] };
+
+    /**
+     * Whether a voice can be blended from voices the engine already has, and from which. Absent when
+     * it cannot.
+     *
+     * `named` says what a blend BECOMES. True when the server stores it under the name it was given,
+     * so it is a voice like any other from then on; false when it is an expression the engine reads
+     * at every line, which is the name a voices table holds.
+     */
+    blends?: { voices: string[]; named: boolean };
+}
+
+/** A file to make a voice from, held whole: it is small, and the engine wants it in one request. */
+export interface SpeechVoiceClip {
+    /** The name it arrived under, which carries its type. */
+    filename: string;
+
+    /** What the browser said it was. A hint: the filename is the better witness. */
+    mime: string;
+
+    /** The file. */
+    bytes: Uint8Array;
+}
+
+/** A voice to make. Exactly one of {@link clip} and {@link blend}. */
+export interface SpeechVoiceDraft {
+    /** Which engine, for a plugin that holds several. */
+    engine?: string;
+
+    /**
+     * What to call it on the server, already checked against {@link isSpeechVoiceName}. An engine
+     * that keeps no names (a blend that is an expression) may ignore it.
+     */
+    name: string;
+
+    /** A friendlier name, where the server keeps one. */
+    label?: string;
+
+    /** The file to make it from. */
+    clip?: SpeechVoiceClip;
+
+    /** The words spoken in {@link clip}, for an engine that clones by continuing from them. */
+    transcript?: string;
+
+    /** The voices to blend, at least one, every weight positive. */
+    blend?: SpeechBlendPart[];
+}
+
+/** What {@link SpeechPluginInstance.makeVoice} made. */
+export interface SpeechVoiceMade {
+    /**
+     * The voice as it now stands, in the terms your voices table takes, so an operator can put it in
+     * a row and the console can audition it through {@link SpeechRequest.engineVoice}.
+     */
+    voice: SpeechEngineVoice;
+
+    /** Anything the operator should know about how it went: a file the server already had, say. */
+    note?: string;
+}
+
+/**
+ * Whether a name is one any engine can keep a voice under: letters, digits, `-` and `_`, starting
+ * with a letter or digit, at most 64 characters.
+ *
+ * The strictest rule among the servers this was written against, so a name that passes is a file name
+ * and an id on every one of them, and never a path or a pattern.
+ */
+export function isSpeechVoiceName(value: string): boolean {
+    return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value);
+}
+
+/**
+ * A blend as the recipe the engines this was written against read: `af_bella(2)+af_sky(1)`.
+ *
+ * Parts naming the same voice are added together, a part with no positive weight is left out, and a
+ * weight is written with at most three decimals. One voice at any weight is just its name, since a
+ * blend of one is that voice. `undefined` when nothing is left to blend.
+ */
+export function blendRecipe(parts: readonly SpeechBlendPart[]): string | undefined {
+    const weights = new Map<string, number>();
+    for (const { voice, weight } of parts) {
+        const name = voice.trim();
+        if (name.length === 0 || !Number.isFinite(weight) || weight <= 0) continue;
+        weights.set(name, (weights.get(name) ?? 0) + weight);
+    }
+
+    if (weights.size === 0) return undefined;
+    if (weights.size === 1) return [...weights.keys()][0];
+
+    return [...weights].map(([name, weight]) => `${name}(${Number(weight.toFixed(3))})`).join('+');
 }

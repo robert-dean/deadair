@@ -5892,6 +5892,113 @@ paths:
                             schema:
                                 type: string
                                 format: binary
+    '/voices/making':
+        get:
+            operationId: listVoiceMaking
+            summary: 'List voice making'
+            description: 'What each speech plugin can make a voice from right now'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/VoiceMaking'
+    '/voices/clips':
+        post:
+            operationId: uploadVoiceClip
+            summary: 'Upload voice clip'
+            description: 'Makes a voice on the speech server from a clip or voicepack uploaded from the browser'
+            requestBody:
+                required: true
+                content:
+                    'multipart/form-data':
+                        schema:
+                            '$ref': '#/components/schemas/VoiceClipUpload'
+            responses:
+                '201':
+                    description: Created
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/VoiceMade'
+                '400':
+                    description: 'Bad request'
+                '404':
+                    description: 'Not found'
+                '413':
+                    description: 'Response 413'
+                '415':
+                    description: 'Response 415'
+                '502':
+                    description: 'Response 502'
+    '/voices/blends':
+        post:
+            operationId: blendVoices
+            summary: 'Blend voices'
+            description: 'Makes a voice on the speech server from a blend of voices it already has'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/VoiceBlendRequest'
+            responses:
+                '201':
+                    description: Created
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/VoiceMade'
+                '400':
+                    description: 'Bad request'
+                '404':
+                    description: 'Not found'
+                '502':
+                    description: 'Response 502'
+    '/voices/audition':
+        post:
+            operationId: auditionVoice
+            summary: 'Audition engine voice'
+            description: 'Speaks a line in an engine voice, before any station voice is mapped onto it'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/VoiceAuditionRequest'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'audio/mpeg':
+                            schema:
+                                type: string
+                                format: binary
+                        'audio/wav':
+                            schema:
+                                type: string
+                                format: binary
+                        'audio/ogg':
+                            schema:
+                                type: string
+                                format: binary
+                        'audio/flac':
+                            schema:
+                                type: string
+                                format: binary
+                        'audio/mp4':
+                            schema:
+                                type: string
+                                format: binary
+                '400':
+                    description: 'Bad request'
+                '404':
+                    description: 'Not found'
+                '502':
+                    description: 'Response 502'
+                '503':
+                    description: 'Response 503'
     '/segments/{id}':
         delete:
             operationId: deleteSegment
@@ -17884,6 +17991,207 @@ components:
                     maxLength: 200
             required: [board, name]
             description: 'A sound on a rack, by the directory it came from and the name a script writes to hit it'
+        EngineVoice:
+            type: object
+            properties:
+                engine:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: "A voice in the engine's own terms, as a speech plugin's voices table would hold it\nWhich engine, on a plugin that holds several. Absent on one that holds one"
+                voice:
+                    type: string
+                    minLength: 1
+                    maxLength: 500
+                    description: "The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)`"
+            required: [voice]
+            description: "Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of\nvoices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever\nthe server takes. See `docs/internals/render.md` under \"Making a voice\"."
+        VoiceMakingClips:
+            type: object
+            properties:
+                formats:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 20
+                    description: 'The file types it takes, as bare extensions'
+            required: [formats]
+            description: 'Whether an engine makes a voice from an uploaded file'
+        VoiceMakingBlends:
+            type: object
+            properties:
+                voices:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                    description: 'The voices a blend may draw on'
+                named:
+                    type: boolean
+                    description: 'True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written'
+            required: [voices, named]
+            description: 'Whether an engine blends voices it already has'
+        VoiceMakingEngine:
+            type: object
+            properties:
+                engine:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: 'Which engine, on a plugin that holds several'
+                label:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'What the console calls it'
+                clips:
+                    '$ref': '#/components/schemas/VoiceMakingClips'
+                    description: 'Absent when it takes no uploads'
+                blends:
+                    '$ref': '#/components/schemas/VoiceMakingBlends'
+                    description: 'Absent when it cannot blend'
+            required: [label]
+            description: 'What one engine can make a voice from right now'
+        VoiceMakingPlugin:
+            type: object
+            properties:
+                pluginId:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: "The plugin's own name, for the console"
+                speaking:
+                    type: boolean
+                    description: 'Whether it is the plugin the station speaks with'
+                engines:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/VoiceMakingEngine'
+                    description: 'Empty when its server can make nothing right now'
+            required: [pluginId, name, speaking, engines]
+            description: 'One speech plugin, and what it can make'
+        VoiceMaking:
+            type: object
+            properties:
+                plugins:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/VoiceMakingPlugin'
+                    description: 'Only plugins that implement making a voice at all. Empty is the ordinary answer'
+            required: [plugins]
+            description: 'Every speech plugin that can make a voice, and what from'
+        VoiceClipUpload:
+            type: object
+            properties:
+                file:
+                    type: string
+                    format: binary
+                    description: 'The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB'
+                pluginId:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: "Which speech plugin's server to make it on"
+                engine:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: 'Which engine, on a plugin that holds several'
+                name:
+                    type: string
+                    pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
+                    description: 'What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does'
+                label:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                    description: 'A friendlier name, where the server keeps one'
+                transcript:
+                    type: string
+                    minLength: 1
+                    maxLength: 2000
+                    description: 'The words spoken in the clip, for an engine that clones by continuing from them'
+            required: [file, pluginId, name]
+            description: 'A file to make a voice from'
+        VoiceBlendPart:
+            type: object
+            properties:
+                voice:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                weight:
+                    type: number
+                    minimum: 0.01
+                    maximum: 100
+                    description: 'Relative to the other parts. The engine normalises them'
+            required: [voice, weight]
+            description: 'One voice in a blend, and how much of it'
+        VoiceBlendRequest:
+            type: object
+            properties:
+                pluginId:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                engine:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                name:
+                    type: string
+                    pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
+                    description: 'What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression'
+                label:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                parts:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/VoiceBlendPart'
+                    minItems: 1
+                    maxItems: 8
+            required: [pluginId, name, parts]
+            description: 'A blend to make'
+        VoiceMade:
+            type: object
+            properties:
+                pluginId:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                voice:
+                    '$ref': '#/components/schemas/EngineVoice'
+                    description: "What to put in a row of the plugin's voices table, and what to audition"
+                note:
+                    type: string
+                    maxLength: 500
+                    description: 'Anything the operator should know about how it went'
+            required: [pluginId, voice]
+            description: 'A voice the server now has'
+        VoiceAuditionRequest:
+            type: object
+            properties:
+                pluginId:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                voice:
+                    '$ref': '#/components/schemas/EngineVoice'
+                text:
+                    type: string
+                    minLength: 1
+                    maxLength: 500
+                    description: "What to say. Absent says the station's own sample line"
+            required: [pluginId, voice]
+            description: 'An engine voice to hear before any station voice is mapped onto it'
         RequestableSource:
             type: object
             properties:

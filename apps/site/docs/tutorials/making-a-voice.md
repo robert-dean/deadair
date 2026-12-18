@@ -62,9 +62,16 @@ The preview you picked is already the right length for Chatterbox, which takes a
 5 to 20 seconds. Download its audio, and keep the line it speaks: that is the transcript.
 
 Creating a voice writes a file on the Rhapsode server, so Rhapsode treats it as a management route
-and answers it only from the server's own machine, or from anywhere with its management token. The
-simplest way is Rhapsode's own page: under **Try it**, choose Chatterbox and clone from the clip. From
-another machine, with `management.token` set in `rhapsode.config.json`:
+and answers it only from the server's own machine, or from anywhere with its management token. Unless
+Rhapsode runs on the same machine as the station, set `management.token` in `rhapsode.config.json`
+and paste the same token into **Management token** under **Settings → Plugins → Rhapsode**. Then make it from the console: **Voice → Voices**, the
+**Make a voice** card at the foot of the page. Choose the Chatterbox engine, name it `latenight`, give
+it a label and the transcript, drop the clip and press **Make it**. The card answers with the engine
+voice's name and a box to hear it say a line of your own, before anything on the station uses it.
+
+Without the token in the plugin, the card shows Rhapsode's 403 refusal and says what to set. Rhapsode's own page does the
+same job (under **Try it**, choose Chatterbox and clone from the clip), and so does a request from a
+shell:
 
 ```bash
 curl -X POST https://rhapsode.example.com/engines/chatterbox/voices \
@@ -75,8 +82,13 @@ curl -X POST https://rhapsode.example.com/engines/chatterbox/voices \
   -F reference=@latenight.mp3
 ```
 
-A `201` answers with the new voice, including a `spec`. Ask
-`GET /engines/chatterbox/voices/latenight/preview` for a short sample.
+A `201` answers with the new voice, including a `spec`.
+
+The Chatterbox plugin, talking to a Chatterbox server of its own rather than through Rhapsode, has the
+same card: it uploads the clip as one of the server's predefined voices (`.wav` or `.mp3`). That server
+keeps the first file it was given under a name, so the card refuses a name it already has rather than
+pretend to have replaced it. Kokoro takes no clips; its card makes a **blend** of voices it already
+has instead, which is a recipe such as `af_bella(2)+af_sky(1)` that the Voices table holds as written.
 
 **Keep the clip.** Rhapsode has no way to give a reference back, and its preview is a few seconds
 long, too short to clone from. If you ever want this voice again after replacing it, your copy is the
@@ -101,13 +113,16 @@ its reference. The next break the character writes is in the new voice.
 
 ## Changing it later
 
-Cloning to the same id again replaces the voice, and its `spec` changes to say so. Nothing on the
-station needs to change: the next thing it speaks in that voice is the new one.
+On Rhapsode, making a voice under the same id again (from the card or anywhere else) replaces it, and
+its `spec` changes to say so. Nothing on the station needs to change: the next thing it speaks in that
+voice is the new one. A plain Chatterbox server keeps the first clip it was given, so there, make it
+under a new name and point the row at that.
 
 ## If it goes wrong
 
 - **The clone answers `403 forbidden`.** It came from another machine without the management token,
-  or from a web page whose origin Rhapsode does not trust. Use the token, or Rhapsode's own page.
+  or from a web page whose origin Rhapsode does not trust. Put the token in the Rhapsode plugin's
+  settings, or use Rhapsode's own page.
 - **It sounds like a telephone.** The design was breathy or whispery. Design again and ask for a full,
   clear voice.
 - **The character speaks in the plugin's default voice.** Check the three names. A character whose

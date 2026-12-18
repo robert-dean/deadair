@@ -1,4 +1,5 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
+import type { EngineVoice, VoiceBlendRequest } from '@deadair/sdk';
 
 import { sdk } from './client';
 import { queryKeys } from './query.keys';
@@ -62,6 +63,41 @@ export async function fetchSpeechPreview(text: string, voice?: string, soundboar
         ...(voice === undefined ? {} : { voice }),
         ...(soundboard === undefined ? {} : { soundboard }),
     });
+
+    return URL.createObjectURL(result.data);
+}
+
+/** What each speech plugin can make a voice from: a clip it is given, or a blend of voices it holds. */
+export const voiceMakingOptions = queryOptions({
+    queryKey: queryKeys.voices.making(),
+    queryFn: () => sdk.render.listVoiceMaking(),
+});
+
+/**
+ * Makes a voice on the speech server from a clip or voicepack the operator dropped.
+ *
+ * Nothing on the station is invalidated: the voice is made on the ENGINE, and no station voice maps
+ * onto it until the operator adds a row to the plugin's own voice table. The station's voice list is
+ * exactly what it was.
+ */
+export function useUploadVoiceClip() {
+    return useMutation({ mutationFn: (body: FormData) => sdk.render.uploadVoiceClip(body) });
+}
+
+/** Makes a voice from a blend of voices the server already holds. Invalidates nothing, for the reason above. */
+export function useBlendVoices() {
+    return useMutation({ mutationFn: (body: VoiceBlendRequest) => sdk.render.blendVoices(body) });
+}
+
+/**
+ * Speak a line in an ENGINE voice and hand back an object URL to play it with.
+ *
+ * The station's own sample route takes a station voice, and a voice that has just been made is not one
+ * yet, so this asks the plugin directly. The blob rationale of {@link fetchVoiceSample} holds, and the
+ * caller owns the URL.
+ */
+export async function fetchEngineAudition(pluginId: string, voice: EngineVoice, text?: string): Promise<string> {
+    const result = await sdk.render.auditionEngineVoice({ pluginId, voice, ...(text === undefined || text.trim() === '' ? {} : { text }) });
 
     return URL.createObjectURL(result.data);
 }

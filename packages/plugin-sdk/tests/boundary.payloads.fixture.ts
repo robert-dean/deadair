@@ -17,7 +17,7 @@ import { unanswered } from '../src/capabilities/enrichment.js';
 import type { PluginConnectionResult } from '../src/plugin.lifecycle.js';
 import type { PluginManifest } from '../src/plugin.manifest.js';
 import type { ConfigField } from '../src/plugin.config.fields.js';
-import type { SpeechLimits, SpeechRequest, SpeechVoice } from '../src/capabilities/speech.js';
+import type { SpeechLimits, SpeechRequest, SpeechVoice, SpeechVoiceMade, SpeechVoiceMaking } from '../src/capabilities/speech.js';
 import type { LlmModelInfo, LlmRequest, LlmResult } from '../src/capabilities/llm.js';
 import type { AnalysisRef, TrackAnalysis, TrackCuePoints, TrackLoudness, TrackTaggedLoudness } from '../src/capabilities/analysis.js';
 import type { ChartDescriptor, ChartEntry, ChartQuery } from '../src/capabilities/charts.js';
@@ -186,6 +186,19 @@ export const speechRequestFixture: SpeechRequest = {
     format: 'mp3',
     delivery: 'hushed',
     language: 'de',
+    engineVoice: { engine: 'kokoro', voice: 'af_bella(2)+af_sky(1)' },
+};
+
+export const speechVoiceMakingFixture: SpeechVoiceMaking = {
+    engine: 'chatterbox',
+    label: 'Chatterbox',
+    clips: { formats: ['wav', 'mp3'] },
+    blends: { voices: ['af_bella', 'af_sky'], named: true },
+};
+
+export const speechVoiceMadeFixture: SpeechVoiceMade = {
+    voice: { engine: 'chatterbox', voice: 'narrator_03' },
+    note: 'The server already had a file by that name and kept it.',
 };
 
 export const speechVoiceFixture: SpeechVoice = {

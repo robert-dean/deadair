@@ -82,6 +82,17 @@ export interface PluginInvokeOptions {
      * after three breaks.
      */
     signal?: AbortSignal;
+
+    /**
+     * Keep this call out of the breaker's accounting altogether: a failure is thrown as a
+     * `PluginError` without moving the failure count, and a success does not forgive one.
+     *
+     * For an operator's one-off action through a capability's side door, such as making a voice on a
+     * speech server. Whether a server takes one uploaded file says nothing about whether it can speak,
+     * and counting it would let a refused clip (a `config` failure quarantines at once) take the
+     * station's voice off the air. The breaker is still CHECKED: a quarantined plugin is refused.
+     */
+    unaccounted?: boolean;
 }
 
 interface InvokeDeadline {
@@ -260,7 +271,7 @@ export class PluginInvoker {
         }
 
         const result = await this.run(pluginId, op, fn, opts);
-        this.recordSuccess(pluginId);
+        if (opts?.unaccounted !== true) this.recordSuccess(pluginId);
         return result;
     }
 
@@ -348,6 +359,12 @@ export class PluginInvoker {
             if (timeout.stoppedByCaller()) {
                 this.pluginLog.for(pluginId).debug('plugin call stopped by its caller', { op });
                 throw new PluginError(stoppedMessage, { cause: opts?.signal?.reason }).withCode('unavailable');
+            }
+            if (opts?.unaccounted === true) {
+                const pluginError = toPluginError(error);
+                const message = serverkitErrorText(error);
+                this.pluginLog.for(pluginId).info('plugin call failed, unaccounted', { op, code: pluginError.code, error: message });
+                throw this.asPluginError(pluginId, op, pluginError, message, error);
             }
             throw this.recordFailure(pluginId, op, error);
         } finally {

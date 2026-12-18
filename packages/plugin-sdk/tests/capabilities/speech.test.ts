@@ -6,7 +6,16 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { cuesIn, isSpeechDelivery, SPEECH_CUES, SPEECH_DELIVERIES, withoutCues, type SpeechCue } from '../../src/capabilities/speech.js';
+import {
+    blendRecipe,
+    cuesIn,
+    isSpeechDelivery,
+    isSpeechVoiceName,
+    SPEECH_CUES,
+    SPEECH_DELIVERIES,
+    withoutCues,
+    type SpeechCue,
+} from '../../src/capabilities/speech.js';
 
 describe('SPEECH_CUES', () => {
     // This asserted that every cue was a SINGLE word, and said in as many words that the day
@@ -128,5 +137,48 @@ describe('withoutCues and a delivery mark', () => {
     it('leaves a delivery mark where it is, because it is not a cue', () => {
         expect(withoutCues('[hushed] Something is out there. [sigh]')).toBe('[hushed] Something is out there.');
         expect(cuesIn('[frantic] Go, go, go.')).toEqual([]);
+    });
+});
+
+describe('blendRecipe', () => {
+    it('writes the recipe the engines read, weights relative', () => {
+        expect(
+            blendRecipe([
+                { voice: 'af_bella', weight: 2 },
+                { voice: 'af_sky', weight: 1 },
+            ]),
+        ).toBe('af_bella(2)+af_sky(1)');
+    });
+
+    it('adds parts naming the same voice and leaves out a weight that is not positive', () => {
+        expect(
+            blendRecipe([
+                { voice: 'af_bella', weight: 1 },
+                { voice: ' af_bella ', weight: 0.5 },
+                { voice: 'af_sky', weight: 0 },
+                { voice: 'am_adam', weight: Number.NaN },
+                { voice: 'bf_emma', weight: 1 / 3 },
+            ]),
+        ).toBe('af_bella(1.5)+bf_emma(0.333)');
+    });
+
+    it('answers one voice as its own name, and nothing as undefined', () => {
+        expect(blendRecipe([{ voice: 'af_bella', weight: 3 }])).toBe('af_bella');
+        expect(blendRecipe([{ voice: 'af_bella', weight: -1 }])).toBeUndefined();
+        expect(blendRecipe([])).toBeUndefined();
+    });
+});
+
+describe('isSpeechVoiceName', () => {
+    it('takes a name any engine can keep as a file or an id', () => {
+        expect(isSpeechVoiceName('narrator_03')).toBe(true);
+        expect(isSpeechVoiceName('Olivia-2')).toBe(true);
+        expect(isSpeechVoiceName('a'.repeat(64))).toBe(true);
+    });
+
+    it('refuses a path, a pattern, a leading separator and an overlong name', () => {
+        for (const name of ['../x', 'a/b', '*', '_lead', '-lead', 'has space', 'olivia.wav', '', 'a'.repeat(65)]) {
+            expect(isSpeechVoiceName(name), name).toBe(false);
+        }
     });
 });

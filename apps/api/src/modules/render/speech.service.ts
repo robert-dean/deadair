@@ -9,7 +9,11 @@ import {
     type SpeechHandle,
     type SpeechRequest,
     type SpeechVoice,
+    type SpeechVoiceDraft,
+    type SpeechVoiceMade,
+    type SpeechVoiceMaking,
 } from '@deadair/plugin-sdk';
+import { errorText } from '#modules/shared/error.text.js';
 import { asSpeechPlugin, type SpeechPlugin } from '#modules/plugins/plugin.capabilities.js';
 import { byPluginId, defaultPickIsNews, pluginsWith } from '#modules/plugins/plugin.selection.js';
 import { PluginInvoker } from '#modules/plugins/plugin.invoker.js';
@@ -50,6 +54,12 @@ export const SPEAK_TIMEOUT_MS = 120_000;
  * apply to a plugin that has never heard of `listLimits`.
  */
 export const DEFAULT_SPEECH_MAX_CHARACTERS = 3_000;
+
+/**
+ * How long making a voice may take. Longer than an ordinary call, because the file goes up in the
+ * same request and a 25 MB voicepack over a slow link is the case it is sized for.
+ */
+export const MAKE_VOICE_TIMEOUT_MS = 60_000;
 
 /**
  * Let go of audio nobody is going to read, swallowing the failure.
@@ -271,13 +281,17 @@ export class SpeechService {
      * `lexicon` is entries said AHEAD of the station's own, for a caller judging one the lexicon does
      * not hold yet (a pronunciation sample). Each one replaces any station entry for the same written
      * form, and is applied whatever the station's language, since somebody asked to hear it.
+     *
+     * `unaccounted` keeps the speak out of the plugin's breaker, for an operator's one-off audition
+     * of an engine voice nothing maps yet: a mistyped one is refused as `config`, which quarantines on
+     * the first failure, and the plugin refusing it is the one speaking every break.
      */
     async speakAs(
         plugin: SpeechPlugin,
         key: string,
         store: VoiceSampleStore,
         request: SpeechRequest,
-        options: SpeechGateOptions = {},
+        { unaccounted, ...options }: SpeechGateOptions & { unaccounted?: boolean } = {},
         lexicon: readonly Pronunciation[] = [],
     ): Promise<SegmentExtension> {
         // Read before the gate is taken, as `speakWith` does: the lexicon is a query, and a query
@@ -289,7 +303,7 @@ export class SpeechService {
                 this.timed(plugin.record.id, async () => {
                     // Transposed like anything else, so a preview is what the station would actually say
                     // rather than a reading of the sample line nothing else would ever produce.
-                    const handle = await this.startSpeaking(plugin, performed);
+                    const handle = await this.startSpeaking(plugin, performed, unaccounted);
                     const ext = this.extensionOf(plugin.record.id, handle);
 
                     try {
@@ -312,6 +326,64 @@ export class SpeechService {
     async voices(plugin: SpeechPlugin): Promise<SpeechVoice[]> {
         if (!plugin.listsVoices) return [];
         return await this.pluginInvoker.invoke(plugin.record.id, 'speech.listVoices', async () => (await plugin.instance.listVoices?.()) ?? []);
+    }
+
+    /**
+     * Every speech plugin that can make a voice on its server at all, in id order.
+     *
+     * Not only the one the station speaks with: an operator may well make a voice on an engine before
+     * switching the station to it. Both methods have to be there, since a plugin that can make a voice
+     * and cannot say from what would leave the console guessing.
+     */
+    voiceMakers(): SpeechPlugin[] {
+        return this.speakers().filter(
+            plugin => typeof plugin.instance.listVoiceMaking === 'function' && typeof plugin.instance.makeVoice === 'function',
+        );
+    }
+
+    /**
+     * What one plugin can make a voice from right now, or nothing when it cannot say.
+     *
+     * Unaccounted, like {@link makeVoice}: a server that cannot be asked about uploads says nothing
+     * about whether it can speak. Swallowed to empty, because the console asks this on page load and a
+     * failure here should cost the form, not the page.
+     */
+    async voiceMaking(plugin: SpeechPlugin): Promise<SpeechVoiceMaking[]> {
+        try {
+            return await this.pluginInvoker.invoke(
+                plugin.record.id,
+                'speech.listVoiceMaking',
+                async () => (await plugin.instance.listVoiceMaking?.()) ?? [],
+                {
+                    unaccounted: true,
+                },
+            );
+        } catch (error) {
+            this.logger.debug('render: could not ask what voices a plugin can make', { plugin: plugin.record.id, error: errorText(error) });
+            return [];
+        }
+    }
+
+    /**
+     * Make a voice on one plugin's server.
+     *
+     * UNACCOUNTED, and that is the point of this method being here rather than a bare invoke: a
+     * server refusing one uploaded file is a correct answer from a healthy plugin, and several of
+     * the refusals a plugin can give (`config` for a missing management credential) are ones the
+     * breaker would quarantine on the first. Counted, an operator trying a clip three times could take
+     * the station's voice off the air. Not gated either: making a voice loads no model on any server
+     * this was written against, so it has no business queueing behind a break.
+     *
+     * @throws {PluginError} whatever the plugin threw, wrapped by the invoker.
+     */
+    async makeVoice(plugin: SpeechPlugin, draft: SpeechVoiceDraft): Promise<SpeechVoiceMade> {
+        const make = plugin.instance.makeVoice;
+        if (make === undefined) throw new PluginError(`${plugin.record.id} cannot make a voice`).withCode('unsupported');
+
+        return await this.pluginInvoker.invoke(plugin.record.id, 'speech.makeVoice', async () => await make.call(plugin.instance, draft), {
+            unaccounted: true,
+            timeoutMs: MAKE_VOICE_TIMEOUT_MS,
+        });
     }
 
     /**
@@ -531,9 +603,10 @@ export class SpeechService {
 
     /** One `speak`, through the invoker on the long budget an engine actually needs. */
 
-    private async startSpeaking(plugin: SpeechPlugin, request: SpeechRequest): Promise<SpeechHandle> {
+    private async startSpeaking(plugin: SpeechPlugin, request: SpeechRequest, unaccounted?: boolean): Promise<SpeechHandle> {
         const handle = await this.pluginInvoker.invoke(plugin.record.id, 'speech.speak', async () => plugin.instance.speak(request), {
             timeoutMs: SPEAK_TIMEOUT_MS,
+            ...(unaccounted ? { unaccounted } : {}),
         });
         this.countSpoken(plugin.record.id, request.text);
         return handle;

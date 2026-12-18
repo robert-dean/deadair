@@ -115,7 +115,15 @@ import type {
     SearchTracksOptions,
 } from './capabilities/music.provider.js';
 import type { LlmMessage, LlmModelInfo, LlmRequest, LlmResult, LlmToolCall, LlmToolDeclaration, LlmUsage } from './capabilities/llm.js';
-import type { SpeechLimits, SpeechRequest, SpeechVoice } from './capabilities/speech.js';
+import type {
+    SpeechBlendPart,
+    SpeechEngineVoice,
+    SpeechLimits,
+    SpeechRequest,
+    SpeechVoice,
+    SpeechVoiceMade,
+    SpeechVoiceMaking,
+} from './capabilities/speech.js';
 import type { ConfigField, ConfigFieldColumn, ConfigFieldOption, ConfigFieldPreset } from './plugin.config.fields.js';
 import type {
     DiscoveredService,
@@ -321,6 +329,10 @@ export type AssertAllBoundaryPayloadsAreJsonSafe = AssertAllTrue<{
     LyricWord: IsJsonSafe<LyricWord>;
     TrackLyrics: IsJsonSafe<TrackLyrics>;
     SpeechLimits: IsJsonSafe<SpeechLimits>;
+    SpeechEngineVoice: IsJsonSafe<SpeechEngineVoice>;
+    SpeechBlendPart: IsJsonSafe<SpeechBlendPart>;
+    SpeechVoiceMaking: IsJsonSafe<SpeechVoiceMaking>;
+    SpeechVoiceMade: IsJsonSafe<SpeechVoiceMade>;
 }>;
 
 /**
@@ -450,6 +462,10 @@ export const JSON_SAFE_PAYLOAD_TYPES = [
     'LyricWord',
     'TrackLyrics',
     'SpeechLimits',
+    'SpeechEngineVoice',
+    'SpeechBlendPart',
+    'SpeechVoiceMaking',
+    'SpeechVoiceMade',
 ] as const;
 
 /**
@@ -518,6 +534,12 @@ export const BOUNDARY_LIVE_OBJECT_TYPES = [
     // `audio`: the engine's response body, usually forwarded straight through,
     // so the bytes are never held whole on either side of the call.
     'SpeechHandle',
+    // `bytes`: an uploaded file, handed over whole because the engine takes it in one request and the
+    // host has already bounded it. Never stored and never sent as JSON: it goes to the engine as a
+    // multipart part.
+    'SpeechVoiceClip',
+    // `clip`: the same file, inside the draft that carries it.
+    'SpeechVoiceDraft',
     // `audio`: the same thing one capability over, on the `mixer` side. A joined production is the
     // longest single piece of audio the station ever makes, so holding it whole
     // is the one thing this must not do.

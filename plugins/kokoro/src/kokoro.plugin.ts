@@ -1,4 +1,5 @@
 import {
+    blendRecipe,
     configBaseUrl,
     configString,
     errorText,
@@ -15,6 +16,9 @@ import {
     type SpeechPluginInstance,
     type SpeechRequest,
     type SpeechVoice,
+    type SpeechVoiceDraft,
+    type SpeechVoiceMade,
+    type SpeechVoiceMaking,
 } from '@deadair/plugin-sdk';
 import {
     DEFAULT_FORMAT,
@@ -220,6 +224,51 @@ export class KokoroPlugin extends Plugin implements SpeechPluginInstance {
     }
 
     /**
+     * Blends, when this is Kokoro's own server: an expression of the voices it lists.
+     *
+     * Asked of `/audio/voices` alone, never of the Ollama fallback beside it, because the blend syntax
+     * (`af_bella(2)+af_sky(1)`) is Kokoro-FastAPI's and an OpenAI or Ollama server reads it as a voice
+     * it does not have. No clips: Kokoro-FastAPI takes no upload, and a voicepack it would load is a
+     * pickle, so a route that dropped one into its directory would run whatever the uploader wrote.
+     *
+     * `named: false`, because nothing is stored: a blend here IS the expression, read at every line,
+     * and the voices table holds it as written.
+     */
+    async listVoiceMaking(): Promise<SpeechVoiceMaking[]> {
+        const host = this.host;
+
+        if (this.baseUrl.length === 0) return [];
+
+        try {
+            const response = await host.fetch(`${this.baseUrl}/audio/voices`, { headers: this.authHeaders(), timeoutMs: PROBE_TIMEOUT_MS });
+            if (!response.ok) {
+                await response.body?.cancel().catch(() => {});
+                return [];
+            }
+            const body = await tryJsonBody<{ voices?: unknown }>(response);
+            const voices = Array.isArray(body?.voices) ? entryIds(body.voices) : [];
+            return voices.length < 2 ? [] : [{ label: 'Kokoro', blends: { voices, named: false } }];
+        } catch (error) {
+            host.logger.debug('kokoro could not say what it can blend', { error: errorText(error) });
+            return [];
+        }
+    }
+
+    /**
+     * A blend, as the expression the voices table holds. Nothing is sent to the server: the engine
+     * reads the expression at every line, so there is nothing to store, and the audition is how an
+     * operator hears it before putting it in a row.
+     */
+    async makeVoice(draft: SpeechVoiceDraft): Promise<SpeechVoiceMade> {
+        if (draft.blend === undefined) throw new PluginError('kokoro makes no voice from a file').withCode('unsupported');
+
+        const recipe = blendRecipe(draft.blend);
+        if (recipe === undefined) throw new PluginError('kokoro was asked to blend no voices').withCode('config');
+
+        return { voice: { voice: recipe }, note: 'Kokoro keeps a blend as the expression itself: put it in a row of the voices table as written.' };
+    }
+
+    /**
      * Every voice this server holds, by name.
      *
      * The bundled engine answers `{ voices: [{ id, name }] }` and other builds
@@ -276,7 +325,9 @@ export class KokoroPlugin extends Plugin implements SpeechPluginInstance {
         if (text.length === 0) throw new PluginError('kokoro was asked to say nothing').withCode('config');
 
         const format = isResponseFormat(request.format) ? request.format : this.format;
-        const mapping = this.resolveVoice(request.voice);
+        // An audition names the engine voice itself (a blend being built), and is read as the row it
+        // would become: the engine's own pace, no fallback.
+        const mapping = request.engineVoice === undefined ? this.resolveVoice(request.voice) : { engine: request.engineVoice.voice };
         const voice = mapping.engine;
 
         const endpoint = `${this.baseUrl}/audio/speech`;

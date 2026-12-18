@@ -25,6 +25,7 @@ export * from './feed.parse.js';
 export * from './html.text.js';
 export * from './match.text.js';
 export * from './message.inbox.js';
+export * from './multipart.body.js';
 export * from './plausible.audio.js';
 export * from './plugin.api.version.js';
 export * from './plugin.base.js';

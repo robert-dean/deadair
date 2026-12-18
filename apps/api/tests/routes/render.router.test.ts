@@ -127,6 +127,8 @@ const serve = async (segment: Segment | undefined, options: { shares?: Partial<S
         unused,
         // Where a break's facts came from, which no case here reads.
         unused,
+        // Making a voice, which no case here reaches.
+        unused,
     );
     const app = new Koa();
 

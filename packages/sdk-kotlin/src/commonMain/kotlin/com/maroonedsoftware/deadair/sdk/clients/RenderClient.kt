@@ -31,7 +31,11 @@ import com.maroonedsoftware.deadair.sdk.models.SegmentScanResult
 import com.maroonedsoftware.deadair.sdk.models.SegmentScope
 import com.maroonedsoftware.deadair.sdk.models.SegmentSourceList
 import com.maroonedsoftware.deadair.sdk.models.SpeechPreviewRequest
+import com.maroonedsoftware.deadair.sdk.models.VoiceAuditionRequest
+import com.maroonedsoftware.deadair.sdk.models.VoiceBlendRequest
 import com.maroonedsoftware.deadair.sdk.models.VoiceList
+import com.maroonedsoftware.deadair.sdk.models.VoiceMade
+import com.maroonedsoftware.deadair.sdk.models.VoiceMaking
 import com.maroonedsoftware.deadair.sdk.runtime.SdkHttp
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.PartData
@@ -217,6 +221,62 @@ class RenderClient(private val http: SdkHttp) {
             "audio/flac" -> PreviewSpeechResponse.AudioFlac(response.bytes)
             "audio/mp4" -> PreviewSpeechResponse.AudioMp4(response.bytes)
             else -> PreviewSpeechResponse.AudioMpeg(response.bytes)
+        }
+    }
+
+    /**
+     * List voice making
+     * What each speech plugin can make a voice from right now
+     */
+    suspend fun listVoiceMaking(): VoiceMaking {
+        val response = http.execute(HttpMethod.Get) {
+            path("voices", "making")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Upload voice clip
+     * Makes a voice on the speech server from a clip or voicepack uploaded from the browser
+     * @throws SdkError on 400, 404, 413, 415, 502
+     */
+    suspend fun uploadVoiceClip(body: List<PartData>): VoiceMade {
+        val response = http.execute(HttpMethod.Post) {
+            path("voices", "clips")
+            multipartBody(body)
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Blend voices
+     * Makes a voice on the speech server from a blend of voices it already has
+     * @throws SdkError on 400, 404, 502
+     */
+    suspend fun blendVoices(body: VoiceBlendRequest): VoiceMade {
+        val response = http.execute(HttpMethod.Post) {
+            path("voices", "blends")
+            jsonBody(body, "application/json")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Audition engine voice
+     * Speaks a line in an engine voice, before any station voice is mapped onto it
+     * @throws SdkError on 400, 404, 502, 503
+     */
+    suspend fun auditionEngineVoice(body: VoiceAuditionRequest): AuditionEngineVoiceResponse {
+        val response = http.execute(HttpMethod.Post) {
+            path("voices", "audition")
+            jsonBody(body, "application/json")
+        }
+        return when (response.contentType) {
+            "audio/wav" -> AuditionEngineVoiceResponse.AudioWav(response.bytes)
+            "audio/ogg" -> AuditionEngineVoiceResponse.AudioOgg(response.bytes)
+            "audio/flac" -> AuditionEngineVoiceResponse.AudioFlac(response.bytes)
+            "audio/mp4" -> AuditionEngineVoiceResponse.AudioMp4(response.bytes)
+            else -> AuditionEngineVoiceResponse.AudioMpeg(response.bytes)
         }
     }
 
@@ -643,6 +703,29 @@ sealed interface PreviewSpeechResponse {
     data class AudioMp4(
         val data: ByteArray,
     ) : PreviewSpeechResponse
+}
+
+/**
+ * What POST /voices/audition returned.
+ *
+ * The status declares several content types, so which one arrived is part of the value.
+ */
+sealed interface AuditionEngineVoiceResponse {
+    data class AudioMpeg(
+        val data: ByteArray,
+    ) : AuditionEngineVoiceResponse
+    data class AudioWav(
+        val data: ByteArray,
+    ) : AuditionEngineVoiceResponse
+    data class AudioOgg(
+        val data: ByteArray,
+    ) : AuditionEngineVoiceResponse
+    data class AudioFlac(
+        val data: ByteArray,
+    ) : AuditionEngineVoiceResponse
+    data class AudioMp4(
+        val data: ByteArray,
+    ) : AuditionEngineVoiceResponse
 }
 
 /** Response headers declared on GET /segments/{id}/audio. */

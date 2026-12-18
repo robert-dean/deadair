@@ -471,6 +471,63 @@ data class SoundboardFilePad(
     val name: String,
 )
 
+/**
+ * Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of
+ * voices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever
+ * the server takes. See `docs/internals/render.md` under "Making a voice".
+ */
+@Serializable
+data class EngineVoice(
+    /**
+     * A voice in the engine's own terms, as a speech plugin's voices table would hold it
+     * Which engine, on a plugin that holds several. Absent on one that holds one
+     */
+    val engine: String? = null,
+    /** The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)` */
+    val voice: String,
+)
+
+/** Whether an engine makes a voice from an uploaded file */
+@Serializable
+data class VoiceMakingClips(
+    /** The file types it takes, as bare extensions */
+    val formats: List<String>,
+)
+
+/** Whether an engine blends voices it already has */
+@Serializable
+data class VoiceMakingBlends(
+    /** The voices a blend may draw on */
+    val voices: List<String>,
+    /** True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written */
+    val named: Boolean,
+)
+
+/** A file to make a voice from */
+@Serializable
+data class VoiceClipUpload(
+    /** The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB */
+    val file: ByteArray,
+    /** Which speech plugin's server to make it on */
+    val pluginId: String,
+    /** Which engine, on a plugin that holds several */
+    val engine: String? = null,
+    /** What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does */
+    val name: String,
+    /** A friendlier name, where the server keeps one */
+    val label: String? = null,
+    /** The words spoken in the clip, for an engine that clones by continuing from them */
+    val transcript: String? = null,
+)
+
+/** One voice in a blend, and how much of it */
+@Serializable
+data class VoiceBlendPart(
+    val voice: String,
+    /** Relative to the other parts. The engine normalises them */
+    val weight: Double,
+)
+
 /** Everything the station can play that is not a record */
 @Serializable
 data class SegmentList(
@@ -722,6 +779,49 @@ data class SoundboardFileSet(
     val pads: List<SoundboardFilePad>,
 )
 
+/** A voice the server now has */
+@Serializable
+data class VoiceMade(
+    val pluginId: String,
+    /** What to put in a row of the plugin's voices table, and what to audition */
+    val voice: EngineVoice,
+    /** Anything the operator should know about how it went */
+    val note: String? = null,
+)
+
+/** An engine voice to hear before any station voice is mapped onto it */
+@Serializable
+data class VoiceAuditionRequest(
+    val pluginId: String,
+    val voice: EngineVoice,
+    /** What to say. Absent says the station's own sample line */
+    val text: String? = null,
+)
+
+/** What one engine can make a voice from right now */
+@Serializable
+data class VoiceMakingEngine(
+    /** Which engine, on a plugin that holds several */
+    val engine: String? = null,
+    /** What the console calls it */
+    val label: String,
+    /** Absent when it takes no uploads */
+    val clips: VoiceMakingClips? = null,
+    /** Absent when it cannot blend */
+    val blends: VoiceMakingBlends? = null,
+)
+
+/** A blend to make */
+@Serializable
+data class VoiceBlendRequest(
+    val pluginId: String,
+    val engine: String? = null,
+    /** What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression */
+    val name: String,
+    val label: String? = null,
+    val parts: List<VoiceBlendPart>,
+)
+
 @Serializable
 data class ScriptHistoryPage(
     val attempts: List<ScriptAttempt>,
@@ -783,6 +883,25 @@ data class SoundboardFile(
     /** The version of the document's shape. This station reads version 1 */
     val version: Long,
     val sets: List<SoundboardFileSet>,
+)
+
+/** One speech plugin, and what it can make */
+@Serializable
+data class VoiceMakingPlugin(
+    val pluginId: String,
+    /** The plugin's own name, for the console */
+    val name: String,
+    /** Whether it is the plugin the station speaks with */
+    val speaking: Boolean,
+    /** Empty when its server can make nothing right now */
+    val engines: List<VoiceMakingEngine>,
+)
+
+/** Every speech plugin that can make a voice, and what from */
+@Serializable
+data class VoiceMaking(
+    /** Only plugins that implement making a voice at all. Empty is the ordinary answer */
+    val plugins: List<VoiceMakingPlugin>,
 )
 
 /** One state per stage of making it. Only `ready` can go on air; the station skips anything else rather than waiting for it */

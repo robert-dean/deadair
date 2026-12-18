@@ -251,6 +251,76 @@ public sealed class RenderClient(SdkHttp http)
     }
 
     /// <summary>
+    /// List voice making
+    /// What each speech plugin can make a voice from right now
+    /// </summary>
+    public async Task<VoiceMaking> ListVoiceMakingAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Get,
+            http.Path("voices", "making"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<VoiceMaking>(response);
+    }
+
+    /// <summary>
+    /// Upload voice clip
+    /// Makes a voice on the speech server from a clip or voicepack uploaded from the browser
+    /// </summary>
+    /// <exception cref="SdkException">On 400, 404, 413, 415, 502.</exception>
+    public async Task<VoiceMade> UploadVoiceClipAsync(IEnumerable<SdkPart> body, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Post,
+            http.Path("voices", "clips"),
+            content: http.MultipartContent(body),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<VoiceMade>(response);
+    }
+
+    /// <summary>
+    /// Blend voices
+    /// Makes a voice on the speech server from a blend of voices it already has
+    /// </summary>
+    /// <exception cref="SdkException">On 400, 404, 502.</exception>
+    public async Task<VoiceMade> BlendVoicesAsync(VoiceBlendRequest body, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Post,
+            http.Path("voices", "blends"),
+            content: http.JsonContent(body, "application/json"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<VoiceMade>(response);
+    }
+
+    /// <summary>
+    /// Audition engine voice
+    /// Speaks a line in an engine voice, before any station voice is mapped onto it
+    /// </summary>
+    /// <exception cref="SdkException">On 400, 404, 502, 503.</exception>
+    public async Task<AuditionEngineVoiceResponse> AuditionEngineVoiceAsync(VoiceAuditionRequest body, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Post,
+            http.Path("voices", "audition"),
+            content: http.JsonContent(body, "application/json"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        switch (response.ContentType)
+        {
+            case "audio/wav":
+                return new AuditionEngineVoiceResponse.AudioWav(response.Bytes);
+            case "audio/ogg":
+                return new AuditionEngineVoiceResponse.AudioOgg(response.Bytes);
+            case "audio/flac":
+                return new AuditionEngineVoiceResponse.AudioFlac(response.Bytes);
+            case "audio/mp4":
+                return new AuditionEngineVoiceResponse.AudioMp4(response.Bytes);
+            default:
+                return new AuditionEngineVoiceResponse.AudioMpeg(response.Bytes);
+        }
+    }
+
+    /// <summary>
     /// Delete segment
     /// Removes a recording and the inbox file behind it, so the next scan does not read it back in
     /// </summary>
@@ -732,6 +802,26 @@ public abstract record PreviewSpeechResponse
     public sealed record AudioFlac(byte[] Data) : PreviewSpeechResponse;
 
     public sealed record AudioMp4(byte[] Data) : PreviewSpeechResponse;
+}
+
+/// <summary>
+/// What POST /voices/audition returned.
+///
+/// The status declares several content types, so which one arrived is part of the value.
+/// </summary>
+public abstract record AuditionEngineVoiceResponse
+{
+    private AuditionEngineVoiceResponse() { }
+
+    public sealed record AudioMpeg(byte[] Data) : AuditionEngineVoiceResponse;
+
+    public sealed record AudioWav(byte[] Data) : AuditionEngineVoiceResponse;
+
+    public sealed record AudioOgg(byte[] Data) : AuditionEngineVoiceResponse;
+
+    public sealed record AudioFlac(byte[] Data) : AuditionEngineVoiceResponse;
+
+    public sealed record AudioMp4(byte[] Data) : AuditionEngineVoiceResponse;
 }
 
 /// <summary>Response headers declared on GET /segments/{id}/audio.</summary>

@@ -1370,6 +1370,176 @@ public struct SoundboardFilePad: Codable, Equatable, Sendable {
     }
 }
 
+/// Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of
+/// voices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever
+/// the server takes. See `docs/internals/render.md` under "Making a voice".
+public struct EngineVoice: Codable, Equatable, Sendable {
+    /// A voice in the engine's own terms, as a speech plugin's voices table would hold it
+    /// Which engine, on a plugin that holds several. Absent on one that holds one
+    public var engine: String?
+    /// The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)`
+    public var voice: String
+
+    public init(engine: String? = nil, voice: String) {
+        self.engine = engine
+        self.voice = voice
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case engine = "engine"
+        case voice = "voice"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.engine = try container.decodeIfPresent(String.self, forKey: .engine)
+        self.voice = try container.decode(String.self, forKey: .voice)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(self.engine, forKey: .engine)
+        try container.encode(self.voice, forKey: .voice)
+    }
+}
+
+/// Whether an engine makes a voice from an uploaded file
+public struct VoiceMakingClips: Codable, Equatable, Sendable {
+    /// The file types it takes, as bare extensions
+    public var formats: [String]
+
+    public init(formats: [String]) {
+        self.formats = formats
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case formats = "formats"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.formats = try container.decode([String].self, forKey: .formats)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.formats, forKey: .formats)
+    }
+}
+
+/// Whether an engine blends voices it already has
+public struct VoiceMakingBlends: Codable, Equatable, Sendable {
+    /// The voices a blend may draw on
+    public var voices: [String]
+    /// True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written
+    public var named: Bool
+
+    public init(voices: [String], named: Bool) {
+        self.voices = voices
+        self.named = named
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case voices = "voices"
+        case named = "named"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.voices = try container.decode([String].self, forKey: .voices)
+        self.named = try container.decode(Bool.self, forKey: .named)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.voices, forKey: .voices)
+        try container.encode(self.named, forKey: .named)
+    }
+}
+
+/// A file to make a voice from
+public struct VoiceClipUpload: Codable, Equatable, Sendable {
+    /// The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB
+    public var file: Data
+    /// Which speech plugin's server to make it on
+    public var pluginId: String
+    /// Which engine, on a plugin that holds several
+    public var engine: String?
+    /// What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does
+    public var name: String
+    /// A friendlier name, where the server keeps one
+    public var label: String?
+    /// The words spoken in the clip, for an engine that clones by continuing from them
+    public var transcript: String?
+
+    public init(file: Data, pluginId: String, engine: String? = nil, name: String, label: String? = nil, transcript: String? = nil) {
+        self.file = file
+        self.pluginId = pluginId
+        self.engine = engine
+        self.name = name
+        self.label = label
+        self.transcript = transcript
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case file = "file"
+        case pluginId = "pluginId"
+        case engine = "engine"
+        case name = "name"
+        case label = "label"
+        case transcript = "transcript"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.file = try container.decode(Data.self, forKey: .file)
+        self.pluginId = try container.decode(String.self, forKey: .pluginId)
+        self.engine = try container.decodeIfPresent(String.self, forKey: .engine)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.label = try container.decodeIfPresent(String.self, forKey: .label)
+        self.transcript = try container.decodeIfPresent(String.self, forKey: .transcript)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.file, forKey: .file)
+        try container.encode(self.pluginId, forKey: .pluginId)
+        try container.encodeIfPresent(self.engine, forKey: .engine)
+        try container.encode(self.name, forKey: .name)
+        try container.encodeIfPresent(self.label, forKey: .label)
+        try container.encodeIfPresent(self.transcript, forKey: .transcript)
+    }
+}
+
+/// One voice in a blend, and how much of it
+public struct VoiceBlendPart: Codable, Equatable, Sendable {
+    public var voice: String
+    /// Relative to the other parts. The engine normalises them
+    public var weight: Double
+
+    public init(voice: String, weight: Double) {
+        self.voice = voice
+        self.weight = weight
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case voice = "voice"
+        case weight = "weight"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.voice = try container.decode(String.self, forKey: .voice)
+        self.weight = try container.decode(Double.self, forKey: .weight)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.voice, forKey: .voice)
+        try container.encode(self.weight, forKey: .weight)
+    }
+}
+
 /// Everything the station can play that is not a record
 public struct SegmentList: Codable, Equatable, Sendable {
     public var segments: [Segment]
@@ -2229,6 +2399,161 @@ public struct SoundboardFileSet: Codable, Equatable, Sendable {
     }
 }
 
+/// A voice the server now has
+public struct VoiceMade: Codable, Equatable, Sendable {
+    public var pluginId: String
+    /// What to put in a row of the plugin's voices table, and what to audition
+    public var voice: EngineVoice
+    /// Anything the operator should know about how it went
+    public var note: String?
+
+    public init(pluginId: String, voice: EngineVoice, note: String? = nil) {
+        self.pluginId = pluginId
+        self.voice = voice
+        self.note = note
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pluginId = "pluginId"
+        case voice = "voice"
+        case note = "note"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pluginId = try container.decode(String.self, forKey: .pluginId)
+        self.voice = try container.decode(EngineVoice.self, forKey: .voice)
+        self.note = try container.decodeIfPresent(String.self, forKey: .note)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.pluginId, forKey: .pluginId)
+        try container.encode(self.voice, forKey: .voice)
+        try container.encodeIfPresent(self.note, forKey: .note)
+    }
+}
+
+/// An engine voice to hear before any station voice is mapped onto it
+public struct VoiceAuditionRequest: Codable, Equatable, Sendable {
+    public var pluginId: String
+    public var voice: EngineVoice
+    /// What to say. Absent says the station's own sample line
+    public var text: String?
+
+    public init(pluginId: String, voice: EngineVoice, text: String? = nil) {
+        self.pluginId = pluginId
+        self.voice = voice
+        self.text = text
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pluginId = "pluginId"
+        case voice = "voice"
+        case text = "text"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pluginId = try container.decode(String.self, forKey: .pluginId)
+        self.voice = try container.decode(EngineVoice.self, forKey: .voice)
+        self.text = try container.decodeIfPresent(String.self, forKey: .text)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.pluginId, forKey: .pluginId)
+        try container.encode(self.voice, forKey: .voice)
+        try container.encodeIfPresent(self.text, forKey: .text)
+    }
+}
+
+/// What one engine can make a voice from right now
+public struct VoiceMakingEngine: Codable, Equatable, Sendable {
+    /// Which engine, on a plugin that holds several
+    public var engine: String?
+    /// What the console calls it
+    public var label: String
+    /// Absent when it takes no uploads
+    public var clips: VoiceMakingClips?
+    /// Absent when it cannot blend
+    public var blends: VoiceMakingBlends?
+
+    public init(engine: String? = nil, label: String, clips: VoiceMakingClips? = nil, blends: VoiceMakingBlends? = nil) {
+        self.engine = engine
+        self.label = label
+        self.clips = clips
+        self.blends = blends
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case engine = "engine"
+        case label = "label"
+        case clips = "clips"
+        case blends = "blends"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.engine = try container.decodeIfPresent(String.self, forKey: .engine)
+        self.label = try container.decode(String.self, forKey: .label)
+        self.clips = try container.decodeIfPresent(VoiceMakingClips.self, forKey: .clips)
+        self.blends = try container.decodeIfPresent(VoiceMakingBlends.self, forKey: .blends)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(self.engine, forKey: .engine)
+        try container.encode(self.label, forKey: .label)
+        try container.encodeIfPresent(self.clips, forKey: .clips)
+        try container.encodeIfPresent(self.blends, forKey: .blends)
+    }
+}
+
+/// A blend to make
+public struct VoiceBlendRequest: Codable, Equatable, Sendable {
+    public var pluginId: String
+    public var engine: String?
+    /// What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression
+    public var name: String
+    public var label: String?
+    public var parts: [VoiceBlendPart]
+
+    public init(pluginId: String, engine: String? = nil, name: String, label: String? = nil, parts: [VoiceBlendPart]) {
+        self.pluginId = pluginId
+        self.engine = engine
+        self.name = name
+        self.label = label
+        self.parts = parts
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pluginId = "pluginId"
+        case engine = "engine"
+        case name = "name"
+        case label = "label"
+        case parts = "parts"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pluginId = try container.decode(String.self, forKey: .pluginId)
+        self.engine = try container.decodeIfPresent(String.self, forKey: .engine)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.label = try container.decodeIfPresent(String.self, forKey: .label)
+        self.parts = try container.decode([VoiceBlendPart].self, forKey: .parts)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.pluginId, forKey: .pluginId)
+        try container.encodeIfPresent(self.engine, forKey: .engine)
+        try container.encode(self.name, forKey: .name)
+        try container.encodeIfPresent(self.label, forKey: .label)
+        try container.encode(self.parts, forKey: .parts)
+    }
+}
+
 public struct ScriptHistoryPage: Codable, Equatable, Sendable {
     public var attempts: [ScriptAttempt]
     /// The cursor for the page after this one, absent once the history has been read to its end
@@ -2446,6 +2771,71 @@ public struct SoundboardFile: Codable, Equatable, Sendable {
         try container.encode(self.format, forKey: .format)
         try container.encode(self.version, forKey: .version)
         try container.encode(self.sets, forKey: .sets)
+    }
+}
+
+/// One speech plugin, and what it can make
+public struct VoiceMakingPlugin: Codable, Equatable, Sendable {
+    public var pluginId: String
+    /// The plugin's own name, for the console
+    public var name: String
+    /// Whether it is the plugin the station speaks with
+    public var speaking: Bool
+    /// Empty when its server can make nothing right now
+    public var engines: [VoiceMakingEngine]
+
+    public init(pluginId: String, name: String, speaking: Bool, engines: [VoiceMakingEngine]) {
+        self.pluginId = pluginId
+        self.name = name
+        self.speaking = speaking
+        self.engines = engines
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pluginId = "pluginId"
+        case name = "name"
+        case speaking = "speaking"
+        case engines = "engines"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pluginId = try container.decode(String.self, forKey: .pluginId)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.speaking = try container.decode(Bool.self, forKey: .speaking)
+        self.engines = try container.decode([VoiceMakingEngine].self, forKey: .engines)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.pluginId, forKey: .pluginId)
+        try container.encode(self.name, forKey: .name)
+        try container.encode(self.speaking, forKey: .speaking)
+        try container.encode(self.engines, forKey: .engines)
+    }
+}
+
+/// Every speech plugin that can make a voice, and what from
+public struct VoiceMaking: Codable, Equatable, Sendable {
+    /// Only plugins that implement making a voice at all. Empty is the ordinary answer
+    public var plugins: [VoiceMakingPlugin]
+
+    public init(plugins: [VoiceMakingPlugin]) {
+        self.plugins = plugins
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case plugins = "plugins"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.plugins = try container.decode([VoiceMakingPlugin].self, forKey: .plugins)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.plugins, forKey: .plugins)
     }
 }
 

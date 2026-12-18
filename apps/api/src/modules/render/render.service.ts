@@ -38,7 +38,11 @@ import type {
     SegmentScanResult,
     SegmentScope as SegmentScopeWrite,
     Segment as SegmentView,
+    VoiceAuditionRequest,
+    VoiceBlendRequest,
     VoiceList,
+    VoiceMade,
+    VoiceMaking,
 } from './types/render.types.js';
 import { DateTime } from 'luxon';
 import { DEFAULT_BOARD, labelFor as padLabelFor, MAX_PAD_BYTES, padName, padNameOf, PadLibrary } from './pad.library.js';
@@ -69,6 +73,7 @@ import {
 import { SegmentShareService, type SegmentShareResponse } from './segment.share.service.js';
 import { SpeechService } from './speech.service.js';
 import { SAMPLE_TEXT, VoiceSampleStore } from './voice.sample.store.js';
+import { VoiceMakingService } from './voice.making.service.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { readBounded } from '#modules/shared/bounded.body.js';
 
@@ -174,6 +179,8 @@ export class RenderService {
         private readonly config: AppConfig,
         // Where a break's facts came from. Last, for the rack's reason above.
         private readonly sources: SegmentFactsRepository,
+        // Making a voice on the speech server. Last, for the rack's reason above.
+        private readonly making: VoiceMakingService,
     ) {}
 
     /**
@@ -850,6 +857,26 @@ export class RenderService {
             // on the model it has loaded. Left off entirely when it is none, which is most engines.
             ...(deliveries.length === 0 ? {} : { deliveries: [...deliveries] }),
         };
+    }
+
+    /** What each speech plugin can make a voice from right now. See {@link VoiceMakingService}. */
+    async listVoiceMaking(): Promise<VoiceMaking> {
+        return await this.making.list();
+    }
+
+    /** Makes a voice on a speech server from an uploaded clip or voicepack. See {@link VoiceMakingService.uploadClip}. */
+    async uploadVoiceClip(multipart: MultipartBody): Promise<VoiceMade> {
+        return await this.making.uploadClip(multipart);
+    }
+
+    /** Makes a voice on a speech server from a blend. See {@link VoiceMakingService.blend}. */
+    async blendVoices(request: VoiceBlendRequest): Promise<VoiceMade> {
+        return await this.making.blend(request);
+    }
+
+    /** Speaks a line in an engine voice no station voice names yet. See {@link VoiceMakingService.audition}. */
+    async auditionVoice(request: VoiceAuditionRequest): Promise<SpeechPreviewResponse> {
+        return await this.making.audition(request);
     }
 
     /**

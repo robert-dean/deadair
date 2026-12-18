@@ -34,7 +34,10 @@ export interface RecordedFetchCall {
     url: string;
     method: HostFetchMethod | undefined;
     headers: Record<string, string> | undefined;
+    /** A text body as sent, or a binary one decoded as latin1 so a test can still search it. */
     body: string | undefined;
+    /** A binary body as sent, for a test that needs the exact bytes. */
+    bytes?: Uint8Array;
 }
 
 /**
@@ -338,7 +341,14 @@ export function createFakePluginHost(): FakePluginHost {
     const airListeners = new Set<(on: boolean) => void | Promise<void>>();
 
     const fetchImpl = vi.fn(async (url: string, init?: HostFetchInit): Promise<Response> => {
-        calls.push({ url, method: init?.method, headers: init?.headers, body: init?.body });
+        const sent = init?.body;
+        calls.push({
+            url,
+            method: init?.method,
+            headers: init?.headers,
+            body: sent instanceof Uint8Array ? Buffer.from(sent).toString('latin1') : sent,
+            ...(sent instanceof Uint8Array ? { bytes: sent } : {}),
+        });
         if (customImpl) return customImpl(url, init);
         const next = queue.shift();
         if (!next) throw new Error(`fake plugin host: no response queued for ${init?.method ?? 'GET'} ${url}`);

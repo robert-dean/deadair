@@ -388,3 +388,72 @@ contract SoundboardFilePad: {
     board: string(min=1, max=200)
     name: string(min=1, max=200)
 }
+
+# Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of
+# voices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever
+# the server takes. See `docs/internals/render.md` under "Making a voice".
+contract EngineVoice: { # A voice in the engine's own terms, as a speech plugin's voices table would hold it
+    engine?: string(min=1, max=100) # Which engine, on a plugin that holds several. Absent on one that holds one
+    voice: string(min=1, max=500) # The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)`
+}
+
+contract VoiceMakingClips: { # Whether an engine makes a voice from an uploaded file
+    formats: array(string(min=1, max=20)) # The file types it takes, as bare extensions
+}
+
+contract VoiceMakingBlends: { # Whether an engine blends voices it already has
+    voices: array(string(min=1, max=200)) # The voices a blend may draw on
+    named: boolean # True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written
+}
+
+contract VoiceMakingEngine: { # What one engine can make a voice from right now
+    engine?: string(min=1, max=100) # Which engine, on a plugin that holds several
+    label: string(min=1, max=200) # What the console calls it
+    clips?: VoiceMakingClips # Absent when it takes no uploads
+    blends?: VoiceMakingBlends # Absent when it cannot blend
+}
+
+contract VoiceMakingPlugin: { # One speech plugin, and what it can make
+    pluginId: string(min=1, max=200)
+    name: string(min=1, max=200) # The plugin's own name, for the console
+    speaking: boolean # Whether it is the plugin the station speaks with
+    engines: array(VoiceMakingEngine) # Empty when its server can make nothing right now
+}
+
+contract VoiceMaking: { # Every speech plugin that can make a voice, and what from
+    plugins: array(VoiceMakingPlugin) # Only plugins that implement making a voice at all. Empty is the ordinary answer
+}
+
+contract VoiceClipUpload: { # A file to make a voice from
+    file: binary # The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB
+    pluginId: string(min=1, max=200) # Which speech plugin's server to make it on
+    engine?: string(min=1, max=100) # Which engine, on a plugin that holds several
+    name: string(regex=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/) # What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does
+    label?: string(min=1, max=200) # A friendlier name, where the server keeps one
+    transcript?: string(min=1, max=2000) # The words spoken in the clip, for an engine that clones by continuing from them
+}
+
+contract VoiceBlendPart: { # One voice in a blend, and how much of it
+    voice: string(min=1, max=200)
+    weight: number(min=0.01, max=100) # Relative to the other parts. The engine normalises them
+}
+
+contract VoiceBlendRequest: { # A blend to make
+    pluginId: string(min=1, max=200)
+    engine?: string(min=1, max=100)
+    name: string(regex=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/) # What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression
+    label?: string(min=1, max=200)
+    parts: array(VoiceBlendPart, min=1, max=8)
+}
+
+contract VoiceMade: { # A voice the server now has
+    pluginId: string(min=1, max=200)
+    voice: EngineVoice # What to put in a row of the plugin's voices table, and what to audition
+    note?: string(max=500) # Anything the operator should know about how it went
+}
+
+contract VoiceAuditionRequest: { # An engine voice to hear before any station voice is mapped onto it
+    pluginId: string(min=1, max=200)
+    voice: EngineVoice
+    text?: string(min=1, max=500) # What to say. Absent says the station's own sample line
+}

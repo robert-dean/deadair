@@ -1,7 +1,7 @@
 ---
 title: 'Set pronunciation state'
 sidebar_label: 'Set pronunciation state'
-sidebar_position: 23
+sidebar_position: 27
 mdx:
     format: 'md'
 ---

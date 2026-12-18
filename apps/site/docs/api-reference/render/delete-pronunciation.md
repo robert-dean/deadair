@@ -1,7 +1,7 @@
 ---
 title: 'Delete pronunciation'
 sidebar_label: 'Delete pronunciation'
-sidebar_position: 22
+sidebar_position: 26
 mdx:
     format: 'md'
 ---

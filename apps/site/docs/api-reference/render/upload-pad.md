@@ -1,7 +1,7 @@
 ---
 title: 'Upload pad'
 sidebar_label: 'Upload pad'
-sidebar_position: 25
+sidebar_position: 29
 mdx:
     format: 'md'
 ---

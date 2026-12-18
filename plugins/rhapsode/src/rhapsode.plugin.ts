@@ -1,12 +1,15 @@
 import {
+    blendRecipe,
     configBaseUrl,
     configString,
     errorText,
+    multipartBody,
     plausibleAudio,
     Plugin,
     PluginError,
     SPEECH_CUES,
     SPEECH_DELIVERIES,
+    tryJsonBody,
     type ConfigFieldOption,
     type PluginConnectionResult,
     type PluginLogger,
@@ -17,6 +20,9 @@ import {
     type SpeechPluginInstance,
     type SpeechRequest,
     type SpeechVoice,
+    type SpeechVoiceDraft,
+    type SpeechVoiceMade,
+    type SpeechVoiceMaking,
 } from '@deadair/plugin-sdk';
 import type { Capabilities, CoreHealth, EngineSpeakRequest } from '@maroonedsoftware/rhapsode-sdk';
 import {
@@ -27,6 +33,7 @@ import {
     EngineCapabilities,
     languageFor,
     languagesOf,
+    makingOf,
     maxCharactersOf,
     speedDialOf,
     speedWithin,
@@ -44,7 +51,7 @@ import {
     SPEAK_TIMEOUT_MS,
     type ResponseFormat,
 } from './rhapsode.manifest.js';
-import { speakFailure } from './rhapsode.errors.js';
+import { makeFailure, speakFailure } from './rhapsode.errors.js';
 import {
     VOICE_ENGINE_COLUMN,
     VOICE_VARIANT_COLUMN,
@@ -90,12 +97,18 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
     private format: ResponseFormat = DEFAULT_FORMAT;
     private keepAliveSeconds?: number;
     private voices: VoiceMap = {};
+    // Only for making a voice: the speech routes are open, and a token sent with every line would be a
+    // credential in every request log between here and the server for nothing.
+    private managementToken?: string;
     // Absent until there is an address to ask, and rebuilt on every load, so a document read under
     // one server URL is never answered under another.
     private capabilities?: EngineCapabilities;
 
     protected async onLoad(): Promise<void> {
-        const config = await this.host.config.get();
+        // Captured before the first await: a config save mid-load reinitialises the plugin and the
+        // getter then throws. See the SDK's CLAUDE.md.
+        const host = this.host;
+        const config = await host.config.get();
         this.baseUrl = configBaseUrl(config.baseUrl);
         this.defaultEngine = configString(config.defaultEngine) ?? DEFAULT_ENGINE;
         // No default of its own, unlike the other two speech plugins: an absent `voice` on the
@@ -103,6 +116,7 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
         // one here would be this plugin guessing at a voice id per engine, which is exactly the
         // guess the engines already make correctly.
         this.defaultVoice = configString(config.defaultVoice);
+        this.managementToken = configString(await host.secrets.get('managementToken'));
         this.defaultVariant = configString(config.defaultVariant);
         this.format = isResponseFormat(config.format) ? config.format : DEFAULT_FORMAT;
         this.keepAliveSeconds = keepAliveOf(config.keepAliveSeconds);
@@ -115,7 +129,7 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
         const access = this.access();
         this.capabilities = access === undefined ? undefined : new EngineCapabilities(access);
 
-        this.host.logger.info('rhapsode ready', {
+        host.logger.info('rhapsode ready', {
             baseUrl: this.baseUrl,
             engine: this.defaultEngine,
             format: this.format,
@@ -284,7 +298,12 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
         const host = this.host;
         const capabilities = this.capabilities;
 
-        const asked = this.resolveVoice(request.voice);
+        // An audition names the engine voice itself (one just made), and is read as the row it would
+        // become with nothing else filled in: the engine's own build and pace, and no fallback.
+        const asked: SpeakAddress =
+            request.engineVoice === undefined
+                ? this.resolveVoice(request.voice)
+                : { engine: request.engineVoice.engine ?? this.defaultEngine, voice: request.engineVoice.voice };
 
         // Read once, for both of the things it decides. Cached per engine for minutes, so an
         // ordinary break pays for this on the first line after a restart and never again — and what
@@ -346,6 +365,97 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
             // place before the segment store where "was any of this plausibly audio" can be asked.
             audio: response.body.pipeThrough(plausibleAudio({ engine: 'rhapsode', asked: describe(asked) })),
         };
+    }
+
+    /**
+     * What each installed engine can make a voice from, out of its capability document.
+     *
+     * Offered whether or not a management token is set. The server admits its own machine without one,
+     * and an operator running both on one box needs none; one that does gets the refusal naming the
+     * token at the moment it matters, which a form hidden for want of it would never have told them.
+     */
+    async listVoiceMaking(): Promise<SpeechVoiceMaking[]> {
+        const access = this.access();
+        const capabilities = this.capabilities;
+        if (access === undefined || capabilities === undefined) return [];
+
+        const host = this.host;
+        const engines = await fetchEngines(access);
+        // Each engine on its own: one whose capabilities or voices cannot be read is left out, and
+        // the others are still offered, rather than one failure costing the whole card.
+        const offers = await Promise.all(
+            engines.map(async (engine): Promise<SpeechVoiceMaking | undefined> => {
+                try {
+                    const { formats, blends } = makingOf(await capabilities.of(engine.id));
+                    if (formats.length === 0 && !blends) return undefined;
+
+                    const voices = blends ? (await fetchVoices(access, engine.id)).map(voice => voice.id) : [];
+                    return {
+                        engine: engine.id,
+                        label: engine.displayName || engine.id,
+                        ...(formats.length === 0 ? {} : { clips: { formats } }),
+                        ...(voices.length === 0 ? {} : { blends: { voices, named: true } }),
+                    };
+                } catch (error) {
+                    host.logger.debug('rhapsode could not say what this engine makes', { engine: engine.id, error: errorText(error) });
+                    return undefined;
+                }
+            }),
+        );
+
+        return offers.filter(offer => offer !== undefined && (offer.clips !== undefined || offer.blends !== undefined)) as SpeechVoiceMaking[];
+    }
+
+    /**
+     * Create a voice on the server, from a reference or a blend, under the name it was given.
+     *
+     * A name the engine already holds is REPLACED, which is the server's own way of re-recording a
+     * voice, and its `spec` changes so every cached preview of it does too.
+     */
+    async makeVoice(draft: SpeechVoiceDraft): Promise<SpeechVoiceMade> {
+        if (this.baseUrl.length === 0) throw new PluginError('rhapsode has no server URL configured').withCode('config');
+
+        const host = this.host;
+        const engine = draft.engine ?? this.defaultEngine;
+        const recipe = draft.blend === undefined ? undefined : blendRecipe(draft.blend);
+        if (draft.clip === undefined && recipe === undefined)
+            throw new PluginError('rhapsode was given neither a file nor a blend').withCode('config');
+
+        const form = multipartBody([
+            { name: 'id', value: draft.name },
+            ...(draft.label === undefined ? [] : [{ name: 'label', value: draft.label }]),
+            ...(draft.transcript === undefined ? [] : [{ name: 'transcript', value: draft.transcript }]),
+            ...(draft.clip === undefined
+                ? [{ name: 'blend', value: recipe! }]
+                : [
+                      {
+                          name: 'reference',
+                          // The voice's own name and the file's extension, never the browser's
+                          // filename, which can carry a quote no multipart header may hold.
+                          filename: referenceName(draft.name, draft.clip.filename),
+                          bytes: draft.clip.bytes,
+                          contentType: draft.clip.mime || 'application/octet-stream',
+                      },
+                  ]),
+        ]);
+
+        const response = await host.fetch(`${this.baseUrl}/engines/${encodeURIComponent(engine)}/voices`, {
+            method: 'POST',
+            headers: {
+                'content-type': form.contentType,
+                ...(this.managementToken === undefined ? {} : { authorization: `Bearer ${this.managementToken}` }),
+            },
+            body: form.body,
+            timeoutMs: MAKE_VOICE_TIMEOUT_MS,
+        });
+
+        if (!response.ok) throw await makeFailure(response, engine, draft.name);
+
+        const made = await tryJsonBody<{ id?: unknown }>(response);
+        const voice = typeof made?.id === 'string' && made.id.length > 0 ? made.id : draft.name;
+        host.logger.info('rhapsode made a voice', { engine, voice, from: draft.clip === undefined ? 'blend' : 'reference' });
+
+        return { voice: { engine, voice } };
     }
 
     /**
@@ -494,6 +604,13 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
     }
 }
 
+/**
+ * How long a create may take. The server streams the file to its worker and answers once it is stored,
+ * which is quick, but the file itself can be 25 MB over whatever link this is. The invocation's own
+ * deadline caps it anyway.
+ */
+const MAKE_VOICE_TIMEOUT_MS = 55_000;
+
 /** Where one line is going: an engine, and as much of a voice and a build as anybody named. */
 interface SpeakAddress {
     engine: string;
@@ -623,4 +740,21 @@ function byValue(held: readonly { value: string; label: string; engine: string }
         else if (!entry.engines.includes(engine)) entry.engines.push(engine);
     }
     return [...merged].map(([value, { label, engines }]) => ({ value, label: `${label} (${engines.join(', ')})` }));
+}
+
+/**
+ * What the uploaded reference is called on its way to the server: the voice's name, which the host
+ * has already held to letters, digits, dashes and underscores, and the extension the server reads to
+ * tell a clip from a voicepack.
+ */
+function referenceName(name: string, filename: string): string {
+    const dot = filename.lastIndexOf('.');
+    const ext =
+        dot < 0
+            ? ''
+            : filename
+                  .slice(dot + 1)
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]/g, '');
+    return ext.length === 0 ? name : `${name}.${ext}`;
 }

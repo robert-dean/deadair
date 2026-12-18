@@ -1,7 +1,7 @@
 ---
 title: 'Sample pronunciation'
 sidebar_label: 'Sample pronunciation'
-sidebar_position: 20
+sidebar_position: 24
 mdx:
     format: 'md'
 ---

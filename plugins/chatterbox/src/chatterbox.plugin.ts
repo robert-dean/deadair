@@ -1,5 +1,6 @@
 import {
     configBaseUrl,
+    multipartBody,
     configFlag,
     configString,
     errorText,
@@ -8,6 +9,7 @@ import {
     PluginError,
     SPEECH_CUES,
     SPEECH_DELIVERIES,
+    truncateUpstreamMessage,
     tryJsonBody,
     type ConfigFieldOption,
     type PluginConnectionResult,
@@ -18,6 +20,9 @@ import {
     type SpeechPluginInstance,
     type SpeechRequest,
     type SpeechVoice,
+    type SpeechVoiceDraft,
+    type SpeechVoiceMade,
+    type SpeechVoiceMaking,
 } from '@deadair/plugin-sdk';
 import {
     DEFAULT_FORMAT,
@@ -100,7 +105,7 @@ const whenFinished = (source: ReadableStream<Uint8Array>, onDone: () => void): R
  *
  * **A voice is a reference clip, not a preset.** The engine reads from WAVs in a
  * directory, so its voice names are filenames and an operator can add one by
- * copying a file. That is why the engine column is free text with suggestions
+ * copying a file, or by uploading one from the console (`makeVoice`). That is why the engine column is free text with suggestions
  * rather than a closed list.
  *
  * **The model has to be put on the GPU and can be taken off it.** See
@@ -401,7 +406,9 @@ export class ChatterboxPlugin extends Plugin implements SpeechPluginInstance {
         this.holding = true;
 
         const format = isResponseFormat(request.format) ? request.format : this.format;
-        const mapping = this.resolveVoice(host, request.voice);
+        // An audition names the clip itself (one just uploaded), and is read as the row it would become:
+        // the server's own dials and pace, no fallback.
+        const mapping = request.engineVoice === undefined ? this.resolveVoice(host, request.voice) : { engine: request.engineVoice.voice };
         const voice = mapping.engine;
         const sendDials = honoursExpressionDials(model);
         // The server's own defaults are only worth a request when a delivery has to be worked out from
@@ -636,6 +643,68 @@ export class ChatterboxPlugin extends Plugin implements SpeechPluginInstance {
         }
     }
 
+    /**
+     * A clip, uploaded as a predefined voice: the kind every row of the voices table names.
+     *
+     * Offered whenever there is a server to send it to. Whether this build has the upload route is
+     * found out by trying, and a build without it answers 404 with the route's name in the message,
+     * which is the whole of what a second request asking first would have said.
+     */
+    async listVoiceMaking(): Promise<SpeechVoiceMaking[]> {
+        return this.baseUrl.length === 0 ? [] : [{ label: 'Chatterbox', clips: { formats: [...CLIP_FORMATS] } }];
+    }
+
+    /**
+     * Upload a clip as `<name>.<type>` in the server's predefined-voice directory.
+     *
+     * **The server keeps a file it already has**: an upload under a name it holds is skipped and still
+     * reported as uploaded. So the name is checked first and an existing one refused, saying so,
+     * rather than answering "made" for a voice that is still the old clip.
+     */
+    async makeVoice(draft: SpeechVoiceDraft): Promise<SpeechVoiceMade> {
+        const host = this.host;
+
+        if (this.baseUrl.length === 0) throw new PluginError('chatterbox has no server URL configured').withCode('config');
+        if (draft.clip === undefined) throw new PluginError('chatterbox makes a voice from a clip, not a blend').withCode('unsupported');
+
+        const type = clipTypeOf(draft.clip.filename);
+        if (type === undefined) throw new PluginError(`chatterbox takes a ${CLIP_FORMATS.join(' or ')} clip`).withCode('unsupported');
+        const filename = `${draft.name}.${type}`;
+
+        const held = await this.fetchEngineVoices().catch(() => []);
+        if (held.some(option => option.value.toLowerCase() === filename.toLowerCase())) {
+            throw new PluginError(
+                `the server already has ${filename} and keeps the one it has rather than replacing it: choose another name, or remove that file on the server first`,
+            ).withCode('forbidden');
+        }
+
+        const form = multipartBody([
+            { name: 'files', filename, bytes: draft.clip.bytes, contentType: draft.clip.mime || 'application/octet-stream' },
+        ]);
+        const endpoint = `${serverRootOf(this.baseUrl)}/upload_predefined_voice`;
+        const response = await host.fetch(endpoint, {
+            method: 'POST',
+            headers: { 'content-type': form.contentType, ...this.authHeaders() },
+            body: form.body,
+            timeoutMs: UPLOAD_TIMEOUT_MS,
+        });
+
+        const body = await tryJsonBody<{ uploaded_files?: unknown; errors?: unknown }>(response);
+        const refusal = uploadRefusal(body?.errors);
+        const uploaded = Array.isArray(body?.uploaded_files) && body.uploaded_files.includes(filename);
+        if (!response.ok || refusal !== undefined || !uploaded) {
+            // A 4xx is the server refusing THIS file (a clip it could not read), which is the operator's
+            // to fix; anything else is the server, and says so.
+            const reason = refusal ?? `HTTP ${response.status}`;
+            throw new PluginError(`chatterbox did not take ${filename} at ${endpoint}: ${truncateUpstreamMessage(reason)}`)
+                .withCode(response.status >= 400 && response.status < 500 ? 'forbidden' : 'upstream')
+                .withUpstreamStatus(response.status);
+        }
+
+        host.logger.info('chatterbox took a new voice', { filename, bytes: draft.clip.bytes.length });
+        return { voice: { voice: filename } };
+    }
+
     /** Every predefined clip this server holds, as a value and a name to show for it. */
     private async fetchEngineVoices(): Promise<ConfigFieldOption[]> {
         const host = this.host;
@@ -746,6 +815,28 @@ const enumOf = (property: JsonSchemaProperty | undefined): unknown[] | undefined
 };
 
 /** The lifecycle module owns this rule; repeated here for the one call that is not its own. */
+/** The clip types the server's upload route takes. */
+const CLIP_FORMATS = ['wav', 'mp3'] as const;
+
+/**
+ * How long an upload may take. The invocation's own deadline caps it anyway, and the server writes the
+ * file and reads it back to check it before answering.
+ */
+const UPLOAD_TIMEOUT_MS = 55_000;
+
+/** A clip's type off its filename, or `undefined` for one the server would refuse. */
+const clipTypeOf = (filename: string): (typeof CLIP_FORMATS)[number] | undefined => {
+    const type = filename.split('.').pop()?.toLowerCase();
+    return CLIP_FORMATS.find(format => format === type && filename.includes('.'));
+};
+
+/** The server's first complaint about an upload, out of its `errors` list, or `undefined`. */
+const uploadRefusal = (errors: unknown): string | undefined => {
+    if (!Array.isArray(errors) || errors.length === 0) return undefined;
+    const first = errors[0] as { error?: unknown } | null;
+    return typeof first?.error === 'string' && first.error.length > 0 ? first.error : 'the server refused the file';
+};
+
 const serverRootOf = (baseUrl: string): string => baseUrl.replace(/\/+$/, '').replace(/\/v\d+$/, '');
 
 const isResponseFormat = (value: unknown): value is ResponseFormat => typeof value === 'string' && Object.hasOwn(RESPONSE_FORMATS, value);

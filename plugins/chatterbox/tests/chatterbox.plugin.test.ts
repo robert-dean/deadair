@@ -46,6 +46,8 @@ interface FakeHostOptions {
     onAir?: boolean;
     /** Status for `/restart_server`, the load. 200 unless a test means the load to fail. */
     loadStatus?: number;
+    /** What `/upload_predefined_voice` answers. Absent reports every file it was sent as uploaded. */
+    upload?: { status?: number; body?: unknown };
 }
 
 /**
@@ -98,6 +100,12 @@ function fakeHost(options: FakeHostOptions = {}) {
         }
         if (url.endsWith('/audio/voices')) {
             return new Response(JSON.stringify({ voices: ['Michael.wav'] }), { status: options.voicesStatus ?? 200 });
+        }
+        if (url.endsWith('/upload_predefined_voice')) {
+            const sent = host.calls.at(-1)?.body ?? '';
+            const filename = /filename="([^"]+)"/.exec(sent)?.[1];
+            const body = options.upload?.body ?? { uploaded_files: filename === undefined ? [] : [filename], errors: [] };
+            return new Response(JSON.stringify(body), { status: options.upload?.status ?? 200 });
         }
 
         throw new Error(`unexpected url ${url}`);
@@ -1192,5 +1200,73 @@ describe('the manifest and the plugin agree', () => {
 
         expect(offered.map(option => option.value)).toEqual(Object.keys(RESPONSE_FORMATS));
         expect(offered.map(option => option.value)).not.toContain('flac');
+    });
+});
+
+describe('ChatterboxPlugin making a voice', () => {
+    const clip = { filename: 'Ray.MP3', mime: 'audio/mpeg', bytes: new Uint8Array([73, 68, 51, 4, 0, 255]) };
+
+    it('offers clips of the two types the upload route takes', async () => {
+        const { plugin } = await started();
+
+        await expect(plugin.listVoiceMaking()).resolves.toEqual([{ label: 'Chatterbox', clips: { formats: ['wav', 'mp3'] } }]);
+    });
+
+    it('uploads the clip under the name it was given, as the server root route, bytes intact', async () => {
+        const { plugin, calls } = await started();
+
+        const made = await plugin.makeVoice({ name: 'latenight', clip });
+
+        expect(made).toEqual({ voice: { voice: 'latenight.mp3' } });
+        const upload = calls.find(call => call.url.endsWith('/upload_predefined_voice'))!;
+        expect(upload.url).toBe('http://gpu.test:8004/upload_predefined_voice');
+        expect(upload.method).toBe('POST');
+        const form = await new Request('http://x/', {
+            method: 'POST',
+            headers: { 'content-type': upload.headers!['content-type']! },
+            body: upload.bytes!,
+        }).formData();
+        const file = form.get('files') as File;
+        expect(file.name).toBe('latenight.mp3');
+        expect(new Uint8Array(await file.arrayBuffer())).toEqual(clip.bytes);
+    });
+
+    it('refuses a name the server already holds, since it would keep the old clip and still say uploaded', async () => {
+        const { plugin, calls } = await started({ predefined: [{ filename: 'Latenight.mp3', display_name: 'Ray' }] });
+
+        await expect(plugin.makeVoice({ name: 'latenight', clip })).rejects.toMatchObject({
+            code: 'forbidden',
+            message: expect.stringContaining('already has'),
+        });
+        expect(calls.some(call => call.url.endsWith('/upload_predefined_voice'))).toBe(false);
+    });
+
+    it("passes on the server's own reason for refusing a file, as a refusal of that file", async () => {
+        const { plugin } = await started({
+            upload: { status: 400, body: { uploaded_files: [], errors: [{ filename: 'x.wav', error: 'Audio too short' }] } },
+        });
+
+        await expect(plugin.makeVoice({ name: 'x', clip: { ...clip, filename: 'x.wav' } })).rejects.toMatchObject({
+            code: 'forbidden',
+            message: expect.stringContaining('Audio too short'),
+        });
+    });
+
+    it('refuses a blend and a type the route would not take, before sending anything', async () => {
+        const { plugin, calls } = await started();
+        const before = calls.length;
+
+        await expect(plugin.makeVoice({ name: 'x', blend: [{ voice: 'a', weight: 1 }] })).rejects.toMatchObject({ code: 'unsupported' });
+        await expect(plugin.makeVoice({ name: 'x', clip: { ...clip, filename: 'x.flac' } })).rejects.toMatchObject({ code: 'unsupported' });
+        expect(calls.length).toBe(before);
+    });
+
+    it('speaks an audition in the clip it names rather than the station voice', async () => {
+        const { plugin, calls } = await started({ config: { voices: voiceRows({ name: 'host', engine: 'Olivia.wav' }) } });
+
+        const handle = await plugin.speak({ text: 'Testing.', voice: 'host', engineVoice: { voice: 'latenight.mp3' } });
+        await drain(handle.audio);
+
+        expect(speechRequest(calls).predefined_voice_id).toBe('latenight.mp3');
     });
 });

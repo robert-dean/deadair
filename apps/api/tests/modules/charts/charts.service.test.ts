@@ -316,6 +316,31 @@ describe('fetching one', () => {
     });
 });
 
+describe('reading one, and saying why there was nothing', () => {
+    // `fetchChart` flattens all of these to `[]`. Airing a chart needs them apart: a chart read and
+    // found empty keeps what is on, a chart nothing could read starts the block from its brief.
+    it('answers a chart read with nothing on it as read', async () => {
+        const service = build([record(LASTFM, {}, { fetchChart: vi.fn(async () => []) })]);
+        expect(await service.fetchChartOrReason(`${LASTFM}:top-100`, 10)).toEqual({ read: true, entries: [] });
+    });
+
+    it.each([
+        ['an unqualified id', 'top-100', 'notAChart'],
+        ['a plugin that is not installed or not active', 'deadair.nobody:top-100', 'noPlugin'],
+    ])('answers %s as unread', async (_case, id, why) => {
+        const service = build([record(LASTFM)]);
+        expect(await service.fetchChartOrReason(id, 10)).toEqual({ read: false, why });
+    });
+
+    it('answers a plugin that throws as unread', async () => {
+        const fetchChart = vi.fn(async () => {
+            throw new PluginError('Pro Required').withCode('upstream');
+        });
+        const service = build([record(LASTFM, {}, { fetchChart })]);
+        expect(await service.fetchChartOrReason(`${LASTFM}:top-100`, 10)).toEqual({ read: false, why: 'failed' });
+    });
+});
+
 describe("ChartsService and the station's own charts", () => {
     const own = [{ id: 'station:top-40', pluginId: 'station', name: 'deadair Top 40' }];
 

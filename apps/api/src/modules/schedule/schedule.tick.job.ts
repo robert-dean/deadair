@@ -429,7 +429,7 @@ export class ScheduleTickJob extends PlainJob {
                 module: 'director',
                 kind: 'schedule.changeover',
                 severity: 'warn',
-                detail: `The station moved to ${named(slot)} on the schedule, but its playlist could not be read, so the station is choosing the records itself from what the slot asks for.`,
+                detail: `The station moved to ${named(slot)} on the schedule, but its source could not be read, so the station is choosing the records itself from what the slot asks for.`,
                 data: { slot: slot.id, label: slot.label, withoutSource: true, ...(from === undefined ? {} : { from }) },
             });
             return;

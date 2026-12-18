@@ -333,10 +333,12 @@ function build(options: Options = {}) {
         ),
     } as unknown as PickResolver;
 
-    // Read-only, like the playlists beside it. `fetchChart` answers nothing by default, which is the
-    // state `ChartsService` flattens every upstream failure to and the one the console has to refuse.
+    // Read-only, like the playlists beside it. Absent `chart` is a chart nothing could read, which is
+    // the console's default refusal; `[]` is one that was read and had nothing on it.
     const charts = {
-        fetchChart: vi.fn(async () => options.chart ?? []),
+        fetchChartOrReason: vi.fn(async () =>
+            options.chart === undefined ? { read: false, why: 'noPlugin' } : { read: true, entries: options.chart },
+        ),
         listCharts: vi.fn(async () => options.chartMenu ?? []),
         nameOf: vi.fn(async (id: string) => (options.chartMenu ?? []).find(chart => chart.id === id)?.name),
     } as unknown as ChartsService;
@@ -2231,9 +2233,8 @@ describe('DirectorConsoleService building a running order from a chart', () => {
         });
 
         it('refuses a chart nothing could read before queuing anything', async () => {
-            // `ChartsService` flattens every upstream failure to an empty list, so this is also a
-            // plugin that is gone and one whose service refused. Cheap to know, so it stays at the
-            // door rather than becoming a job that fails minutes later with nobody watching.
+            // A plugin that is gone, switched off or refused by its service. Cheap to know, so it
+            // stays at the door rather than becoming a job that fails minutes later with nobody watching.
             const { service, jobs } = build({});
 
             expect(await statusOf(service.airChart({ chartId: 'deadair.lastfm:top-100' }))).toBe(422);
@@ -2424,12 +2425,26 @@ describe('DirectorConsoleService building a running order from a chart', () => {
         expect(posted0(posted())?.binding.name).toBe('From deadair.gone');
     });
 
-    it('refuses a chart that could not be read rather than airing an empty order', async () => {
-        // `ChartsService` flattens every upstream failure to an empty list, because a chart is
-        // something to LOOK at. Airing one is the other thing.
+    it('refuses a chart that could not be read, naming its plugin so the schedule falls back', async () => {
+        // The schedule tick reads a 422 with no plugin as "the source was read and is empty" and
+        // keeps what is on. A chart plugin switched off is no such verdict, so the refusal names it,
+        // and the tick starts the block from its brief instead.
+        const { service, posted } = build({});
+
+        const error = await service.putOnAir({ chartId: 'deadair.lastfm:top-100' }).catch((caught: unknown) => caught);
+
+        expect(error).toMatchObject({ statusCode: 422, details: { plugin: 'deadair.lastfm' } });
+        expect(posted()).toHaveLength(0);
+    });
+
+    it('refuses a chart that was read and had nothing on it, without naming a plugin', async () => {
+        // A seasonal chart out of its season: the source's own verdict, which the schedule respects.
         const { service, posted } = build({ chart: [] });
 
-        expect(await statusOf(service.putOnAir({ chartId: 'deadair.lastfm:top-100' }))).toBe(422);
+        const error = await service.putOnAir({ chartId: 'deadair.billboard:hot-holiday-songs' }).catch((caught: unknown) => caught);
+
+        expect(error).toMatchObject({ statusCode: 422 });
+        expect((error as { details?: Record<string, unknown> }).details?.['plugin']).toBeUndefined();
         expect(posted()).toHaveLength(0);
     });
 

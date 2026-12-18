@@ -56,10 +56,12 @@ has nothing the station may play: it is empty, everything on it is disliked or o
 period, or none of it is in the library yet. The last case is a playlist added since its provider
 was last walked; **Refresh this playlist** on the Playlists page fixes it.
 
-**"Its playlist could not be read"** means the block started without it and is choosing records from
-its brief. A long playlist on a slow provider is the usual cause. Import it as one of the
+**"Its source could not be read"** means the block's playlist or chart could not be read, so the
+block started without it and is choosing records from its brief. For a playlist, a long one on a slow
+provider is the usual cause. Import it as one of the
 [station's own playlists](./features/library.md#the-stations-own-playlists) and give the block that
-instead: those are read from the library, so they never wait on the provider.
+instead: those are read from the library, so they never wait on the provider. For a chart, the usual
+cause is its plugin being switched off or quarantined: check its status on the Plugins page.
 
 ## The listener count is wrong
 

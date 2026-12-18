@@ -1225,7 +1225,8 @@ export class DirectorConsoleService {
      * It also keeps the payload to an id. The cost is one extra plugin call per airing, against the
      * hundred provider searches behind it.
      *
-     * @throws 422 when the id names no chart, or when nothing could read one.
+     * @throws 422 when the id names no chart, when nothing could read one (naming its plugin, so the
+     * schedule falls back rather than declining), or when it was read and has nothing on it.
      */
     private async readChart(chartId: string): Promise<{ address: { pluginId: string }; entries: HostChartEntry[] }> {
         const address = splitChartId(chartId);
@@ -1233,17 +1234,24 @@ export class DirectorConsoleService {
             throw httpError(422).withDetails({ message: 'that is not a chart id; it names a plugin and one of its charts, as `plugin:chart`' });
         }
 
-        const entries = await this.charts.fetchChart(chartId, MAX_CHART_ENTRIES);
-        if (entries.length === 0) {
-            // `ChartsService` flattens every way this can go wrong — an unqualified id, a plugin
-            // that is gone, one that is not charts-capable, one whose upstream refused — to an empty
-            // list and a log line, because a chart is something to LOOK at and a page of nothing is
-            // not an error. Airing one is the other thing, and reporting success here would put the
-            // station on an empty running order.
-            throw httpError(422).withDetails({ message: 'that chart could not be read, so there is nothing to play' });
+        const read = await this.charts.fetchChartOrReason(chartId, MAX_CHART_ENTRIES);
+        if (!read.read) {
+            // Named with its plugin, because that is how the schedule tick tells a source it could
+            // not READ from one it read and found empty (`refusedItsSource`): the first starts the
+            // block from its brief, the second keeps what is on. Left unnamed, a chart plugin that
+            // was quarantined or switched off read as an empty chart, and the schedule held the
+            // previous show on air for the countdown's whole block, every week, refusing it once a
+            // minute.
+            throw httpError(422).withDetails({ message: 'that chart could not be read, so there is nothing to play', plugin: address.pluginId });
+        }
+        if (read.entries.length === 0) {
+            // Read, and nothing on it: a seasonal chart out of its season, or the station's own
+            // chart in a week nothing aired. That is the source's verdict rather than a failure, and
+            // reporting success would put the station on an empty running order.
+            throw httpError(422).withDetails({ message: 'that chart has nothing on it right now, so there is nothing to play' });
         }
 
-        return { address, entries };
+        return { address, entries: read.entries };
     }
 
     /**
@@ -1256,13 +1264,14 @@ export class DirectorConsoleService {
      * holding a pooled connection and the operator's request open, which is the shape
      * `transaction.exemptions.ts` records as having taken the pool down once already.
      *
-     * **What is answered here is the ASK**, on `extendOrder`'s rule. The two failures an operator
+     * **What is answered here is the ASK**, on `extendOrder`'s rule. The three failures an operator
      * can act on are still raised at the door, because {@link readChart} runs before anything is
-     * enqueued and both are cheap to know: an id that names no chart, and a chart nothing could
-     * read. The third — nothing on it can be played — needs the lookups to know at all, so it
-     * lands on the activity feed minutes later rather than on the button.
+     * enqueued and all three are cheap to know: an id that names no chart, a chart nothing could
+     * read, and a chart read with nothing on it. The fourth (records on it, none of them playable)
+     * needs the lookups to know at all, so it lands on the activity feed minutes later rather than
+     * on the button.
      *
-     * @throws 422 when the id names no chart, or when nothing could read one.
+     * @throws 422 when the id names no chart, when nothing could read one, or when it has nothing on it.
      */
     async airChart(input: { chartId: string; chartOrder?: PutOnAirInput['chartOrder']; callins?: boolean; chartPositions?: boolean }): Promise<void> {
         // Read and discarded. The job reads it again for the reason `readChart` gives; what this

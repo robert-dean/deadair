@@ -13,6 +13,14 @@ import type { ChartPage, ChartQuery, StationChart, StationChartList } from './ty
 import { clampLimit } from '#modules/shared/limit.clamp.js';
 
 /**
+ * What {@link ChartsService.fetchChartOrReason} found: the chart's entries, or why there were none to find.
+ *
+ * `notAChart` is an id with no plugin half, `noPlugin` names a plugin that is not installed, active
+ * and charts-capable, and `failed` is a plugin (or the station's own chart) that threw.
+ */
+export type ChartRead = { read: true; entries: HostChartEntry[] } | { read: false; why: 'notAChart' | 'noPlugin' | 'failed' };
+
+/**
  * What is popular, as the station can see it: every chart every installed
  * plugin offers, under ids that say which plugin offered them.
  *
@@ -218,7 +226,8 @@ export class ChartsService {
      * plugin that is not installed or not active, and a plugin that failed. They
      * are one outcome to every caller here — the tool tells the model it found
      * nothing, and the generator names nothing and lets the chain top up — and
-     * the log line is where the difference lives.
+     * the log line is where the difference lives. A caller for whom the
+     * difference IS the outcome reads {@link fetchChartOrReason} instead.
      *
      * `limit` is passed through rather than enforced afterwards, because a
      * plugin that can ask its upstream for ten should not fetch two hundred and
@@ -226,25 +235,40 @@ export class ChartsService {
      * a third party's API as a page size.
      */
     async fetchChart(qualifiedId: string, limit: number, date?: string): Promise<HostChartEntry[]> {
+        const read = await this.fetchChartOrReason(qualifiedId, limit, date);
+        return read.read ? read.entries : [];
+    }
+
+    /**
+     * {@link fetchChart}, saying apart a chart that was READ and had nothing on it from one that
+     * could not be read at all.
+     *
+     * Airing a chart is the caller that needs this. A chart read and found empty (a seasonal chart out
+     * of its season) is the source's own verdict, and the schedule keeps what is on rather than
+     * overrule it. A chart whose plugin is switched off, quarantined or failing is a read that never
+     * happened, and the schedule starts the block from its brief instead. Flattened, the second looked
+     * like the first, and a quarantined provider held the previous show on air through a whole block.
+     */
+    async fetchChartOrReason(qualifiedId: string, limit: number, date?: string): Promise<ChartRead> {
         const address = splitChartId(qualifiedId);
         if (!address) {
             this.logger.info(`charts: "${qualifiedId}" is not a chart id (expected "pluginId:chartId")`);
-            return [];
+            return { read: false, why: 'notAChart' };
         }
 
         if (address.pluginId === STATION_CHART_QUALIFIER) {
             try {
-                return await this.station.fetch(address.chartId, clampLimit(limit, MAX_CHART_ENTRIES), date);
+                return { read: true, entries: await this.station.fetch(address.chartId, clampLimit(limit, MAX_CHART_ENTRIES), date) };
             } catch (error) {
                 this.logger.warn(`charts: the station's own chart could not be read (${qualifiedId}: ${errorText(error)})`);
-                return [];
+                return { read: false, why: 'failed' };
             }
         }
 
         const plugin = this.plugins().find(candidate => candidate.record.id === address.pluginId);
         if (!plugin) {
             this.logger.info(`charts: no active plugin called "${address.pluginId}" can serve a chart`);
-            return [];
+            return { read: false, why: 'noPlugin' };
         }
 
         try {
@@ -256,13 +280,16 @@ export class ChartsService {
                 }),
             );
 
-            return (entries ?? [])
-                .filter(entry => entry?.title?.trim() && entry.artist?.trim())
-                .slice(0, clampLimit(limit, MAX_CHART_ENTRIES))
-                .map(withoutStationRecord);
+            return {
+                read: true,
+                entries: (entries ?? [])
+                    .filter(entry => entry?.title?.trim() && entry.artist?.trim())
+                    .slice(0, clampLimit(limit, MAX_CHART_ENTRIES))
+                    .map(withoutStationRecord),
+            };
         } catch (error) {
             this.logger.info(`charts: a chart could not be fetched (${qualifiedId}: ${errorText(error)})`);
-            return [];
+            return { read: false, why: 'failed' };
         }
     }
 

@@ -921,6 +921,49 @@ describe('ScheduleTickJob', () => {
         expect(console.putOnAir).toHaveBeenCalledTimes(2);
     });
 
+    it('starts a chart block from its brief when the chart plugin cannot read it, and says its source failed', async () => {
+        // The countdown that never aired: its chart plugin was quarantined, and the refusal used to
+        // look like an empty chart, so every changeover was declined for the whole block.
+        let calls = 0;
+        const { tick, console, activity } = build({
+            inForce: slot('countdown', { label: 'US Countdown', source: { chartId: 'deadair.lastfm:geo:United States', chartOrder: 'countdown' } }),
+            airing: 'neon',
+            putOnAir: async () => {
+                if (calls++ === 0)
+                    throw httpError(422).withDetails({
+                        message: 'that chart could not be read, so there is nothing to play',
+                        plugin: 'deadair.lastfm',
+                    });
+                return {};
+            },
+        });
+
+        await tick();
+
+        expect(console.putOnAir).toHaveBeenCalledTimes(2);
+        const retry = (console.putOnAir as unknown as { mock: { calls: Record<string, unknown>[][] } }).mock.calls[1]!;
+        expect(retry[0]).not.toHaveProperty('chartId');
+        expect(activity.record).toHaveBeenCalledWith(
+            expect.objectContaining({ kind: 'schedule.changeover', detail: expect.stringContaining('its source could not be read') }),
+        );
+        expect(activity.record).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'schedule.declined' }));
+    });
+
+    it('declines a chart block whose chart was read and had nothing on it', async () => {
+        const { tick, console, activity } = build({
+            inForce: slot('countdown', { source: { chartId: 'deadair.billboard:hot-holiday-songs' } }),
+            airing: 'neon',
+            putOnAir: async () => {
+                throw httpError(422).withDetails({ message: 'that chart has nothing on it right now, so there is nothing to play' });
+            },
+        });
+
+        await tick();
+
+        expect(console.putOnAir).toHaveBeenCalledTimes(1);
+        expect(activity.record).toHaveBeenCalledWith(expect.objectContaining({ kind: 'schedule.declined' }));
+    });
+
     it('declines a slot with no source that cannot be aired, since there is nothing to go without', async () => {
         const { tick, console, activity } = build({
             inForce: slot('morning', { source: undefined }),

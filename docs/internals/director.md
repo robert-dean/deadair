@@ -183,8 +183,8 @@ stored and nothing re-rolls, so the tick changes over at the start of each night
 host, and only the night that is on is ever answered (`ScheduleNow.hostPersonaId`). The pick presents as
 their own show, so the order carries no `regular_persona_id` and no "sitting in" line is written. The
 service refuses a guest slot with a `personaId` (it would never present) or with guest hosts (sitting in
-for whom?); co-hosts stay, and `coHostsFor` already keeps a co-host off the night they present, though
-the service refuses one listed in both places. Editing the list deals again from that night on. A
+for whom?). Co-hosts stay. `coHostsFor` would keep a co-host off the night they present, but the
+service refuses a host listed both as a co-host and among those taking turns, as it does any name twice. Editing the list deals again from that night on. A
 rewrite that leaves `rotatingHosts` out keeps it, on `keepingMixFlow`'s argument for older app builds.
 
 **A show that is only a brief is chosen before it starts, and that does not make the schedule an

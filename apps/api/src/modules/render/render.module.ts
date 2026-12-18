@@ -26,6 +26,7 @@ import { SpeechService } from './speech.service.js';
 import { VoiceSampleStore } from './voice.sample.store.js';
 import { SegmentShareStore } from './segment.share.store.js';
 import { SegmentShareService } from './segment.share.service.js';
+import { VoiceMakingService } from './voice.making.service.js';
 import { TranscodeService } from './transcode.service.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { inScope } from '#modules/shared/scoped.work.js';
@@ -218,6 +219,8 @@ export const RenderModule: ServerKitModule = {
         // The same again for the copies a listener shares, and the service that keeps them.
         registry.register(TranscodeService).useClass(TranscodeService).asScoped();
         registry.register(SegmentShareService).useClass(SegmentShareService).asScoped();
+        // Making a voice on the speech server from the console. Scoped like the speaker it asks.
+        registry.register(VoiceMakingService).useClass(VoiceMakingService).asScoped();
 
         registry.register(RenderService).useClass(RenderService).asScoped();
     },

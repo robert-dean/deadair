@@ -303,6 +303,102 @@ operation /voices/preview: {
     }
 }
 
+# Making a voice on the speech server, so an operator needs no shell on the box to give the station a
+# new one. What can be made is each plugin's to say, because it is whatever its server takes: a clip
+# to clone, a voicepack, a blend of voices it already has. The station never writes a plugin's voices
+# table: mapping a station voice onto the result stays the operator's, in that plugin's settings.
+#
+# `platform.manage` throughout: these write files onto somebody's server, and the audition spends a
+# synthesis.
+operation /voices/making: {
+    get: { # What each speech plugin can make a voice from right now
+        name: List voice making
+        security: {
+            policy: platform.manage
+        }
+        service: RenderService.listVoiceMaking
+        response: {
+            200: {
+                application/json: VoiceMaking
+            }
+        }
+    }
+}
+
+operation /voices/clips: {
+    post: { # Makes a voice on the speech server from a clip or voicepack uploaded from the browser
+        name: Upload voice clip
+        security: {
+            policy: platform.manage
+        }
+        service: RenderService.uploadVoiceClip
+        request: {
+            # The parts are documentation, as `/pads`: a multipart body reaches the service as the raw
+            # parser, and the service checks every field itself.
+            multipart/form-data: VoiceClipUpload
+        }
+        response: {
+            201: {
+                application/json: VoiceMade
+            }
+            400:
+            404:
+            413:
+            415:
+            502:
+        }
+    }
+}
+
+operation /voices/blends: {
+    post: { # Makes a voice on the speech server from a blend of voices it already has
+        name: Blend voices
+        security: {
+            policy: platform.manage
+        }
+        service: RenderService.blendVoices
+        request: {
+            application/json: VoiceBlendRequest
+        }
+        response: {
+            201: {
+                application/json: VoiceMade
+            }
+            400:
+            404:
+            502:
+        }
+    }
+}
+
+# Hearing a voice no station voice names yet: one just made, or a blend being built. Rendered fresh
+# every time and kept nowhere, because a server re-making a voice under the same name is the ordinary
+# case and a cached audition would play the old one back.
+operation /voices/audition: {
+    post: { # Speaks a line in an engine voice, before any station voice is mapped onto it
+        name: Audition engine voice
+        security: {
+            policy: platform.manage
+        }
+        service: RenderService.auditionVoice
+        request: {
+            application/json: VoiceAuditionRequest
+        }
+        response: {
+            200: {
+                audio/mpeg: binary
+                audio/wav: binary
+                audio/ogg: binary
+                audio/flac: binary
+                audio/mp4: binary
+            }
+            404:
+            502:
+            503:
+        }
+    }
+}
+
 # Removes a segment the operator gave the station, and the inbox file behind it.
 #
 # `library` only. A RENDERED segment is the station's own speech: the running order names it,

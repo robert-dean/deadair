@@ -1,7 +1,7 @@
 ---
 title: 'Update pronunciation'
 sidebar_label: 'Update pronunciation'
-sidebar_position: 21
+sidebar_position: 25
 mdx:
     format: 'md'
 ---

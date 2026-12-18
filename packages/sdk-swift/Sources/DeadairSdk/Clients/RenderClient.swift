@@ -164,6 +164,55 @@ public final class RenderClient: Sendable {
         }
     }
 
+    /// List voice making
+    /// What each speech plugin can make a voice from right now
+    public func listVoiceMaking() async throws -> VoiceMaking {
+        let request = SdkRequest(method: "GET", path: ["voices", "making"])
+        let response = try await http.execute(request)
+        return try http.decodeJSON(VoiceMaking.self, from: response)
+    }
+
+    /// Upload voice clip
+    /// Makes a voice on the speech server from a clip or voicepack uploaded from the browser
+    /// - Throws: `SdkError` on 400, 404, 413, 415, 502
+    public func uploadVoiceClip(body: [MultipartPart]) async throws -> VoiceMade {
+        var request = SdkRequest(method: "POST", path: ["voices", "clips"])
+        http.setMultipartBody(&request, body)
+        let response = try await http.execute(request)
+        return try http.decodeJSON(VoiceMade.self, from: response)
+    }
+
+    /// Blend voices
+    /// Makes a voice on the speech server from a blend of voices it already has
+    /// - Throws: `SdkError` on 400, 404, 502
+    public func blendVoices(body: VoiceBlendRequest) async throws -> VoiceMade {
+        var request = SdkRequest(method: "POST", path: ["voices", "blends"])
+        try http.setJSONBody(&request, body, contentType: "application/json")
+        let response = try await http.execute(request)
+        return try http.decodeJSON(VoiceMade.self, from: response)
+    }
+
+    /// Audition engine voice
+    /// Speaks a line in an engine voice, before any station voice is mapped onto it
+    /// - Throws: `SdkError` on 404, 502, 503
+    public func auditionEngineVoice(body: VoiceAuditionRequest) async throws -> AuditionEngineVoiceResponse {
+        var request = SdkRequest(method: "POST", path: ["voices", "audition"])
+        try http.setJSONBody(&request, body, contentType: "application/json")
+        let response = try await http.execute(request)
+        switch response.contentType {
+        case "audio/wav":
+            return .audioWav(response.body)
+        case "audio/ogg":
+            return .audioOgg(response.body)
+        case "audio/flac":
+            return .audioFlac(response.body)
+        case "audio/mp4":
+            return .audioMp4(response.body)
+        default:
+            return .audioMpeg(response.body)
+        }
+    }
+
     /// Delete segment
     /// Removes a recording and the inbox file behind it, so the next scan does not read it back in
     /// - Throws: `SdkError` on 404, 409
@@ -491,6 +540,17 @@ public enum GetVoiceSampleResponse: Equatable, Sendable {
 ///
 /// The status declares several content types, so which one arrived is part of the value.
 public enum PreviewSpeechResponse: Equatable, Sendable {
+    case audioMpeg(Data)
+    case audioWav(Data)
+    case audioOgg(Data)
+    case audioFlac(Data)
+    case audioMp4(Data)
+}
+
+/// What POST /voices/audition returned.
+///
+/// The status declares several content types, so which one arrived is part of the value.
+public enum AuditionEngineVoiceResponse: Equatable, Sendable {
     case audioMpeg(Data)
     case audioWav(Data)
     case audioOgg(Data)

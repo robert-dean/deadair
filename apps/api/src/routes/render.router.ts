@@ -30,7 +30,11 @@ import {
     SegmentScope,
     SegmentSourceList,
     SpeechPreviewRequest,
+    VoiceAuditionRequest,
+    VoiceBlendRequest,
     VoiceList,
+    VoiceMade,
+    VoiceMaking,
 } from '../modules/render/types/render.types.js';
 import { parseAndValidate } from '@maroonedsoftware/zod';
 import { MultipartBody } from '@maroonedsoftware/multipart';
@@ -231,6 +235,65 @@ RenderRouter.post('/voices/preview', requirePolicy({ policy: 'platform.manage' }
     const service = ctx.container.get(RenderService);
     const result: { contentType: 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | 'audio/flac' | 'audio/mp4'; body: Buffer } =
         await service.previewSpeech(body);
+
+    ctx.status = 200;
+    ctx.type = result.contentType;
+    ctx.body = result.body;
+});
+
+/**
+ * What each speech plugin can make a voice from right now
+ * from [render.ck](../../data/contracts/render/render.ck) `GET /voices/making`
+ */
+RenderRouter.get('/voices/making', requirePolicy({ policy: 'platform.manage' }), async ctx => {
+    const service = ctx.container.get(RenderService);
+    const result: VoiceMaking = await service.listVoiceMaking();
+
+    ctx.status = 200;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Makes a voice on the speech server from a clip or voicepack uploaded from the browser
+ * from [render.ck](../../data/contracts/render/render.ck) `POST /voices/clips`
+ */
+RenderRouter.post('/voices/clips', requirePolicy({ policy: 'platform.manage' }), bodyParserMiddleware(['multipart']), async ctx => {
+    const multipartBody = ctx.parsedBody as MultipartBody;
+
+    const service = ctx.container.get(RenderService);
+    const result: VoiceMade = await service.uploadVoiceClip(multipartBody);
+
+    ctx.status = 201;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Makes a voice on the speech server from a blend of voices it already has
+ * from [render.ck](../../data/contracts/render/render.ck) `POST /voices/blends`
+ */
+RenderRouter.post('/voices/blends', requirePolicy({ policy: 'platform.manage' }), bodyParserMiddleware(['json']), async ctx => {
+    const body = await parseAndValidate(ctx.parsedBody, VoiceBlendRequest);
+
+    const service = ctx.container.get(RenderService);
+    const result: VoiceMade = await service.blendVoices(body);
+
+    ctx.status = 201;
+    ctx.type = 'application/json';
+    ctx.body = result;
+});
+
+/**
+ * Speaks a line in an engine voice, before any station voice is mapped onto it
+ * from [render.ck](../../data/contracts/render/render.ck) `POST /voices/audition`
+ */
+RenderRouter.post('/voices/audition', requirePolicy({ policy: 'platform.manage' }), bodyParserMiddleware(['json']), async ctx => {
+    const body = await parseAndValidate(ctx.parsedBody, VoiceAuditionRequest);
+
+    const service = ctx.container.get(RenderService);
+    const result: { contentType: 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | 'audio/flac' | 'audio/mp4'; body: Buffer } =
+        await service.auditionVoice(body);
 
     ctx.status = 200;
     ctx.type = result.contentType;

@@ -1,7 +1,7 @@
 ---
 title: 'List pronunciations'
 sidebar_label: 'List pronunciations'
-sidebar_position: 18
+sidebar_position: 22
 mdx:
     format: 'md'
 ---

@@ -1,7 +1,7 @@
 ---
 title: 'Get pad audio'
 sidebar_label: 'Get pad audio'
-sidebar_position: 31
+sidebar_position: 35
 mdx:
     format: 'md'
 ---

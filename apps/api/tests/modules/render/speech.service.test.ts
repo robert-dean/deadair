@@ -420,3 +420,41 @@ describe('SpeechService, counting what was spoken', () => {
         expect(timing?.aggregate.count).toBe(2);
     });
 });
+
+describe('SpeechService making a voice', () => {
+    it('keeps the engine voice of an audition on the request the engine is handed', async () => {
+        const { service, plugin, asked } = harness();
+
+        await service.speakWith(plugin, { text: 'Testing.', engineVoice: { engine: 'kokoro', voice: 'af_bella(2)+af_sky(1)' } });
+
+        expect(asked[0]?.engineVoice).toEqual({ engine: 'kokoro', voice: 'af_bella(2)+af_sky(1)' });
+    });
+
+    it('asks the plugin unaccounted, so a refused file cannot quarantine the station voice', async () => {
+        const { service, plugin } = harness();
+        const makeVoice = vi.fn(async () => ({ voice: { voice: 'narrator_03' } }));
+        Object.assign(plugin.instance, { makeVoice, listVoiceMaking: vi.fn(async () => []) });
+        const invoke = (service as unknown as { pluginInvoker: { invoke: ReturnType<typeof vi.fn> } }).pluginInvoker.invoke;
+
+        await expect(service.makeVoice(plugin, { name: 'narrator_03', blend: [{ voice: 'a', weight: 1 }] })).resolves.toEqual({
+            voice: { voice: 'narrator_03' },
+        });
+        await service.voiceMaking(plugin);
+
+        expect(invoke.mock.calls.map(call => [call[1], call[3]?.unaccounted])).toEqual([
+            ['speech.makeVoice', true],
+            ['speech.listVoiceMaking', true],
+        ]);
+    });
+
+    it('answers nothing it can make when the server cannot be asked, rather than failing the page', async () => {
+        const { service, plugin } = harness();
+        Object.assign(plugin.instance, {
+            listVoiceMaking: vi.fn(async () => {
+                throw new Error('unreachable');
+            }),
+        });
+
+        await expect(service.voiceMaking(plugin)).resolves.toEqual([]);
+    });
+});

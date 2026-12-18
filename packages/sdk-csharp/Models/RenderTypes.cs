@@ -844,6 +844,88 @@ public sealed record SoundboardFilePad
     public required string Name { get; init; }
 }
 
+/// <summary>
+/// Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of
+/// voices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever
+/// the server takes. See `docs/internals/render.md` under "Making a voice".
+/// </summary>
+public sealed record EngineVoice
+{
+    /// <summary>
+    /// A voice in the engine's own terms, as a speech plugin's voices table would hold it
+    /// Which engine, on a plugin that holds several. Absent on one that holds one
+    /// </summary>
+    [JsonPropertyName("engine")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Engine { get; init; }
+
+    /// <summary>The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)`</summary>
+    [JsonPropertyName("voice")]
+    public required string Voice { get; init; }
+}
+
+/// <summary>Whether an engine makes a voice from an uploaded file</summary>
+public sealed record VoiceMakingClips
+{
+    /// <summary>The file types it takes, as bare extensions</summary>
+    [JsonPropertyName("formats")]
+    public required List<string> Formats { get; init; }
+}
+
+/// <summary>Whether an engine blends voices it already has</summary>
+public sealed record VoiceMakingBlends
+{
+    /// <summary>The voices a blend may draw on</summary>
+    [JsonPropertyName("voices")]
+    public required List<string> Voices { get; init; }
+
+    /// <summary>True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written</summary>
+    [JsonPropertyName("named")]
+    public required bool Named { get; init; }
+}
+
+/// <summary>A file to make a voice from</summary>
+public sealed record VoiceClipUpload
+{
+    /// <summary>The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB</summary>
+    [JsonPropertyName("file")]
+    public required byte[] File { get; init; }
+
+    /// <summary>Which speech plugin's server to make it on</summary>
+    [JsonPropertyName("pluginId")]
+    public required string PluginId { get; init; }
+
+    /// <summary>Which engine, on a plugin that holds several</summary>
+    [JsonPropertyName("engine")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Engine { get; init; }
+
+    /// <summary>What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>A friendlier name, where the server keeps one</summary>
+    [JsonPropertyName("label")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Label { get; init; }
+
+    /// <summary>The words spoken in the clip, for an engine that clones by continuing from them</summary>
+    [JsonPropertyName("transcript")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Transcript { get; init; }
+}
+
+/// <summary>One voice in a blend, and how much of it</summary>
+public sealed record VoiceBlendPart
+{
+    [JsonPropertyName("voice")]
+    public required string Voice { get; init; }
+
+    /// <summary>Relative to the other parts. The engine normalises them</summary>
+    [JsonPropertyName("weight")]
+    public required double Weight { get; init; }
+}
+
 /// <summary>Everything the station can play that is not a record</summary>
 public sealed record SegmentList
 {
@@ -1335,6 +1417,82 @@ public sealed record SoundboardFileSet
     public required List<SoundboardFilePad> Pads { get; init; }
 }
 
+/// <summary>A voice the server now has</summary>
+public sealed record VoiceMade
+{
+    [JsonPropertyName("pluginId")]
+    public required string PluginId { get; init; }
+
+    /// <summary>What to put in a row of the plugin's voices table, and what to audition</summary>
+    [JsonPropertyName("voice")]
+    public required EngineVoice Voice { get; init; }
+
+    /// <summary>Anything the operator should know about how it went</summary>
+    [JsonPropertyName("note")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Note { get; init; }
+}
+
+/// <summary>An engine voice to hear before any station voice is mapped onto it</summary>
+public sealed record VoiceAuditionRequest
+{
+    [JsonPropertyName("pluginId")]
+    public required string PluginId { get; init; }
+
+    [JsonPropertyName("voice")]
+    public required EngineVoice Voice { get; init; }
+
+    /// <summary>What to say. Absent says the station's own sample line</summary>
+    [JsonPropertyName("text")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Text { get; init; }
+}
+
+/// <summary>What one engine can make a voice from right now</summary>
+public sealed record VoiceMakingEngine
+{
+    /// <summary>Which engine, on a plugin that holds several</summary>
+    [JsonPropertyName("engine")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Engine { get; init; }
+
+    /// <summary>What the console calls it</summary>
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+
+    /// <summary>Absent when it takes no uploads</summary>
+    [JsonPropertyName("clips")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VoiceMakingClips? Clips { get; init; }
+
+    /// <summary>Absent when it cannot blend</summary>
+    [JsonPropertyName("blends")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VoiceMakingBlends? Blends { get; init; }
+}
+
+/// <summary>A blend to make</summary>
+public sealed record VoiceBlendRequest
+{
+    [JsonPropertyName("pluginId")]
+    public required string PluginId { get; init; }
+
+    [JsonPropertyName("engine")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Engine { get; init; }
+
+    /// <summary>What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("label")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Label { get; init; }
+
+    [JsonPropertyName("parts")]
+    public required List<VoiceBlendPart> Parts { get; init; }
+}
+
 public sealed record ScriptHistoryPage
 {
     [JsonPropertyName("attempts")]
@@ -1423,6 +1581,33 @@ public sealed record SoundboardFile
 
     [JsonPropertyName("sets")]
     public required List<SoundboardFileSet> Sets { get; init; }
+}
+
+/// <summary>One speech plugin, and what it can make</summary>
+public sealed record VoiceMakingPlugin
+{
+    [JsonPropertyName("pluginId")]
+    public required string PluginId { get; init; }
+
+    /// <summary>The plugin's own name, for the console</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>Whether it is the plugin the station speaks with</summary>
+    [JsonPropertyName("speaking")]
+    public required bool Speaking { get; init; }
+
+    /// <summary>Empty when its server can make nothing right now</summary>
+    [JsonPropertyName("engines")]
+    public required List<VoiceMakingEngine> Engines { get; init; }
+}
+
+/// <summary>Every speech plugin that can make a voice, and what from</summary>
+public sealed record VoiceMaking
+{
+    /// <summary>Only plugins that implement making a voice at all. Empty is the ordinary answer</summary>
+    [JsonPropertyName("plugins")]
+    public required List<VoiceMakingPlugin> Plugins { get; init; }
 }
 
 /// <summary>One state per stage of making it. Only `ready` can go on air; the station skips anything else rather than waiting for it</summary>

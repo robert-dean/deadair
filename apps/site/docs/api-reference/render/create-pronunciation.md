@@ -1,7 +1,7 @@
 ---
 title: 'Create pronunciation'
 sidebar_label: 'Create pronunciation'
-sidebar_position: 19
+sidebar_position: 23
 mdx:
     format: 'md'
 ---

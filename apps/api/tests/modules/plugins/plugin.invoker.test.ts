@@ -173,6 +173,39 @@ describe('PluginInvoker.invoke', () => {
         expect(throwing.mock.calls.length).toBe(1);
     });
 
+    it('keeps an unaccounted call out of the breaker, so a refused upload cannot quarantine the station voice', async () => {
+        const registry = new PluginRegistry();
+        registry.upsert(record());
+        const invoker = new PluginInvoker(registry, stubPluginLog().log);
+
+        // `config` would quarantine at once if it were counted.
+        const refusing = () => {
+            throw new PluginError('no management token').withCode('config');
+        };
+        for (let i = 0; i < PLUGIN_FAILURE_THRESHOLD * 2; i++) {
+            const failure = await invoker.invoke('p', 'speech.makeVoice', refusing, { unaccounted: true }).catch((error: unknown) => error);
+            expect(isPluginError(failure) && failure.code).toBe('config');
+        }
+
+        expect(invoker.isBreakerOpen('p')).toBe(false);
+        expect(registry.get('p')?.status).toBe('active');
+    });
+
+    it('does not let an unaccounted success forgive the real failures before it', async () => {
+        const registry = new PluginRegistry();
+        registry.upsert(record());
+        const invoker = new PluginInvoker(registry, stubPluginLog().log);
+        const failing = () => {
+            throw new PluginError('engine down').withCode('upstream');
+        };
+
+        for (let i = 0; i < PLUGIN_FAILURE_THRESHOLD - 1; i++) await expect(invoker.invoke('p', 'speech.speak', failing)).rejects.toThrow();
+        await invoker.invoke('p', 'speech.listVoiceMaking', async () => [], { unaccounted: true });
+        await expect(invoker.invoke('p', 'speech.speak', failing)).rejects.toThrow();
+
+        expect(invoker.isBreakerOpen('p')).toBe(true);
+    });
+
     it('never quarantines on resource-scoped failures, however many arrive', async () => {
         const registry = new PluginRegistry();
         registry.upsert(record());

@@ -158,6 +158,8 @@ const service = (options: ServiceOptions = {}) => {
             config,
             // Where a break's facts came from, which no case here reads.
             {} as never,
+            // Making a voice, which has its own suite.
+            {} as never,
         ),
         findById,
         joinedOf,
@@ -989,6 +991,8 @@ describe('RenderService.uploadPad', () => {
             {} as never,
             // Where a break's facts came from, which no case here reads.
             {} as never,
+            // Making a voice, which has its own suite.
+            {} as never,
         );
 
         return { service: render, ingest };
@@ -1098,6 +1102,8 @@ describe('RenderService.deletePad', () => {
             {} as never,
             // Where a break's facts came from, which no case here reads.
             {} as never,
+            // Making a voice, which has its own suite.
+            {} as never,
         );
 
         return { service: render, remove, discard };
@@ -1157,6 +1163,8 @@ describe('RenderService.setPadUse', () => {
             {} as never,
             {} as never,
             // Where a break's facts came from, which no case here reads.
+            {} as never,
+            // Making a voice, which has its own suite.
             {} as never,
         );
 
@@ -1222,6 +1230,8 @@ describe('RenderService.fetchPad', () => {
             {} as never,
             {} as never,
             // Where a break's facts came from, which no case here reads.
+            {} as never,
+            // Making a voice, which has its own suite.
             {} as never,
         );
 
@@ -1335,6 +1345,8 @@ describe('RenderService.uploadSegment', () => {
             {} as never,
             // Where a break's facts came from, which no case here reads.
             {} as never,
+            // Making a voice, which has its own suite.
+            {} as never,
         );
 
         return { service: render, ingest };
@@ -1429,6 +1441,8 @@ describe('RenderService.deleteSegment', () => {
             {} as never,
             // Where a break's facts came from, which no case here reads.
             {} as never,
+            // Making a voice, which has its own suite.
+            {} as never,
         );
 
         return { service: render, remove, discard };
@@ -1486,6 +1500,8 @@ describe('RenderService.readSegmentSources', () => {
             {} as never,
             // Where a break's facts came from: the only collaborator this route reaches.
             { forSegment } as never,
+            // Making a voice, which has its own suite.
+            {} as never,
         );
         return { render, forSegment };
     };

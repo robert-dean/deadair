@@ -537,6 +537,77 @@ export const SoundboardFilePad = z.strictObject({
 export type SoundboardFilePad = z.infer<typeof SoundboardFilePad>;
 
 /**
+ * Making a voice on the speech server from the console: a clip or a voicepack uploaded, or a blend of
+ * voices the engine has. What can be made is the PLUGIN's to say, per engine, because it is whatever
+ * the server takes. See `docs/internals/render.md` under "Making a voice".
+ * generated from [EngineVoice](../../../../data/contracts/render/render.types.ck)
+ */
+export const EngineVoice = z.strictObject({
+    engine: z
+        .string()
+        .min(1)
+        .max(100)
+        .optional()
+        .describe(
+            "A voice in the engine's own terms, as a speech plugin's voices table would hold it\nWhich engine, on a plugin that holds several. Absent on one that holds one",
+        ),
+    voice: z.string().min(1).max(500).describe("The engine's own name for it, or a blend expression such as `af_bella(2)+af_sky(1)`"),
+});
+export type EngineVoice = z.infer<typeof EngineVoice>;
+
+/**
+ * Whether an engine makes a voice from an uploaded file
+ * generated from [VoiceMakingClips](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceMakingClips = z.strictObject({
+    formats: z.array(z.string().min(1).max(20)).describe('The file types it takes, as bare extensions'),
+});
+export type VoiceMakingClips = z.infer<typeof VoiceMakingClips>;
+
+/**
+ * Whether an engine blends voices it already has
+ * generated from [VoiceMakingBlends](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceMakingBlends = z.strictObject({
+    voices: z.array(z.string().min(1).max(200)).describe('The voices a blend may draw on'),
+    named: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .describe('True when the server keeps a blend under its name; false when a blend is an expression the voices table holds as written'),
+});
+export type VoiceMakingBlends = z.infer<typeof VoiceMakingBlends>;
+
+/**
+ * A file to make a voice from
+ * generated from [VoiceClipUpload](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceClipUpload = z.strictObject({
+    file: _ZodBinary.describe('The clip or voicepack. A type the engine listed in `clips.formats`, at most 25 MB'),
+    pluginId: z.string().min(1).max(200).describe("Which speech plugin's server to make it on"),
+    engine: z.string().min(1).max(100).optional().describe('Which engine, on a plugin that holds several'),
+    name: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+        .describe(
+            'What the server keeps it under: letters, digits, `-` and `_`, at most 64. A name the server already holds is replaced or kept, as the server does',
+        ),
+    label: z.string().min(1).max(200).optional().describe('A friendlier name, where the server keeps one'),
+    transcript: z.string().min(1).max(2000).optional().describe('The words spoken in the clip, for an engine that clones by continuing from them'),
+});
+export type VoiceClipUpload = z.infer<typeof VoiceClipUpload>;
+
+/**
+ * One voice in a blend, and how much of it
+ * generated from [VoiceBlendPart](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceBlendPart = z.strictObject({
+    voice: z.string().min(1).max(200),
+    weight: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().min(0.01).max(100))
+        .describe('Relative to the other parts. The engine normalises them'),
+});
+export type VoiceBlendPart = z.infer<typeof VoiceBlendPart>;
+
+/**
  * Everything the station can play that is not a record
  * generated from [SegmentList](../../../../data/contracts/render/render.types.ck)
  */
@@ -855,6 +926,56 @@ export const SoundboardFileSet = z.strictObject({
 export type SoundboardFileSet = z.infer<typeof SoundboardFileSet>;
 
 /**
+ * A voice the server now has
+ * generated from [VoiceMade](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceMade = z.strictObject({
+    pluginId: z.string().min(1).max(200),
+    voice: EngineVoice.describe("What to put in a row of the plugin's voices table, and what to audition"),
+    note: z.string().max(500).optional().describe('Anything the operator should know about how it went'),
+});
+export type VoiceMade = z.infer<typeof VoiceMade>;
+
+/**
+ * An engine voice to hear before any station voice is mapped onto it
+ * generated from [VoiceAuditionRequest](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceAuditionRequest = z.strictObject({
+    pluginId: z.string().min(1).max(200),
+    voice: EngineVoice,
+    text: z.string().min(1).max(500).optional().describe("What to say. Absent says the station's own sample line"),
+});
+export type VoiceAuditionRequest = z.infer<typeof VoiceAuditionRequest>;
+
+/**
+ * What one engine can make a voice from right now
+ * generated from [VoiceMakingEngine](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceMakingEngine = z.strictObject({
+    engine: z.string().min(1).max(100).optional().describe('Which engine, on a plugin that holds several'),
+    label: z.string().min(1).max(200).describe('What the console calls it'),
+    clips: VoiceMakingClips.optional().describe('Absent when it takes no uploads'),
+    blends: VoiceMakingBlends.optional().describe('Absent when it cannot blend'),
+});
+export type VoiceMakingEngine = z.infer<typeof VoiceMakingEngine>;
+
+/**
+ * A blend to make
+ * generated from [VoiceBlendRequest](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceBlendRequest = z.strictObject({
+    pluginId: z.string().min(1).max(200),
+    engine: z.string().min(1).max(100).optional(),
+    name: z
+        .string()
+        .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+        .describe('What the server keeps it under, where it keeps blends by name. Ignored by an engine whose blend is an expression'),
+    label: z.string().min(1).max(200).optional(),
+    parts: z.array(VoiceBlendPart).min(1).max(8),
+});
+export type VoiceBlendRequest = z.infer<typeof VoiceBlendRequest>;
+
+/**
  * generated from [ScriptHistoryPage](../../../../data/contracts/render/render.types.ck)
  */
 export const ScriptHistoryPage = z.strictObject({
@@ -935,3 +1056,26 @@ export const SoundboardFile = z.strictObject({
     sets: z.array(SoundboardFileSet).max(500),
 });
 export type SoundboardFile = z.infer<typeof SoundboardFile>;
+
+/**
+ * One speech plugin, and what it can make
+ * generated from [VoiceMakingPlugin](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceMakingPlugin = z.strictObject({
+    pluginId: z.string().min(1).max(200),
+    name: z.string().min(1).max(200).describe("The plugin's own name, for the console"),
+    speaking: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .describe('Whether it is the plugin the station speaks with'),
+    engines: z.array(VoiceMakingEngine).describe('Empty when its server can make nothing right now'),
+});
+export type VoiceMakingPlugin = z.infer<typeof VoiceMakingPlugin>;
+
+/**
+ * Every speech plugin that can make a voice, and what from
+ * generated from [VoiceMaking](../../../../data/contracts/render/render.types.ck)
+ */
+export const VoiceMaking = z.strictObject({
+    plugins: z.array(VoiceMakingPlugin).describe('Only plugins that implement making a voice at all. Empty is the ordinary answer'),
+});
+export type VoiceMaking = z.infer<typeof VoiceMaking>;

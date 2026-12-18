@@ -29,7 +29,11 @@ import type {
     SegmentScope,
     SegmentSourceList,
     SpeechPreviewRequest,
+    VoiceAuditionRequest,
+    VoiceBlendRequest,
     VoiceList,
+    VoiceMade,
+    VoiceMaking,
 } from './types/render.types.js';
 import { revivePadList, reviveScriptAttempt, reviveScriptHistoryPage } from './types/render.types.js';
 
@@ -205,6 +209,58 @@ export class RenderClient {
         body: SpeechPreviewRequest,
     ): Promise<{ contentType: 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | 'audio/flac' | 'audio/mp4'; data: Blob }> {
         const result = await this.fetch(`/voices/preview`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return {
+            contentType: readContentType(result) as 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | 'audio/flac' | 'audio/mp4',
+            data: await result.blob(),
+        };
+    }
+
+    /**
+     * @name List voice making
+     * @description What each speech plugin can make a voice from right now
+     */
+    async listVoiceMaking(): Promise<VoiceMaking> {
+        const result = await this.fetch(`/voices/making`, { method: 'GET' });
+        return await parseJson<VoiceMaking>(result);
+    }
+
+    /**
+     * @name Upload voice clip
+     * @description Makes a voice on the speech server from a clip or voicepack uploaded from the browser
+     */
+    async uploadVoiceClip(body: FormData): Promise<VoiceMade> {
+        const result = await this.fetch(`/voices/clips`, {
+            method: 'POST',
+            body: body,
+        });
+        return await parseJson<VoiceMade>(result);
+    }
+
+    /**
+     * @name Blend voices
+     * @description Makes a voice on the speech server from a blend of voices it already has
+     */
+    async blendVoices(body: VoiceBlendRequest): Promise<VoiceMade> {
+        const result = await this.fetch(`/voices/blends`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return await parseJson<VoiceMade>(result);
+    }
+
+    /**
+     * @name Audition engine voice
+     * @description Speaks a line in an engine voice, before any station voice is mapped onto it
+     */
+    async auditionEngineVoice(
+        body: VoiceAuditionRequest,
+    ): Promise<{ contentType: 'audio/mpeg' | 'audio/wav' | 'audio/ogg' | 'audio/flac' | 'audio/mp4'; data: Blob }> {
+        const result = await this.fetch(`/voices/audition`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body, bigIntReplacer),

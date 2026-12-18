@@ -33,7 +33,10 @@ import {
     SegmentScanResult,
     SegmentScope,
     SegmentSourceList,
+    VoiceBlendRequest,
     VoiceList,
+    VoiceMade,
+    VoiceMaking,
 } from '../modules/render/types/render.types.js';
 
 /** The request's scoped container, which a tool resolving per call reads its service and policies from. */
@@ -52,6 +55,8 @@ const RateScriptArgs = z.object({ id: z.uuid(), body: ScriptRatingInput });
 const ReadScriptSummaryArgs = z.object({ query: ScriptHistorySummaryQuery.optional() });
 const ReadScriptPerformanceArgs = z.object({ query: ScriptPerformanceQuery.optional() });
 const ListVoicesArgs = z.object({});
+const ListVoiceMakingArgs = z.object({});
+const BlendVoicesArgs = z.object({ body: VoiceBlendRequest });
 const DeleteSegmentArgs = z.object({ id: z.uuid() });
 const ScopeSegmentArgs = z.object({ id: z.uuid(), body: SegmentScope });
 const ReadSegmentSourcesArgs = z.object({ id: z.uuid() });
@@ -258,6 +263,51 @@ export class ListVoicesMcpTool implements McpToolHandler {
         const container = requireMcpContainer(context);
         await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.view' });
         const result = await container.get(RenderService).listVoices();
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
+ * from [render.ck](../../data/contracts/render/render.ck) `GET /voices/making`
+ */
+@Injectable()
+export class ListVoiceMakingMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'list_voice_making',
+        description: 'What each speech plugin can make a voice from right now',
+        inputSchema: z.toJSONSchema(ListVoiceMakingArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(VoiceMaking, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'render' },
+    };
+
+    async handle(_args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const result = await container.get(RenderService).listVoiceMaking();
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
+ * from [render.ck](../../data/contracts/render/render.ck) `POST /voices/blends`
+ */
+@Injectable()
+export class BlendVoicesMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'blend_voices',
+        description: 'Makes a voice on the speech server from a blend of voices it already has',
+        inputSchema: z.toJSONSchema(BlendVoicesArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(VoiceMade, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'render' },
+    };
+
+    async handle(args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const { body } = await parseAndValidate(args, BlendVoicesArgs);
+        const result = await container.get(RenderService).blendVoices(body);
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
     }
 }
@@ -691,6 +741,8 @@ export function registerRenderMcpCatalog(map: McpToolHandlerMap, container: Cont
     map.set('read_script_summary', container.get(ReadScriptSummaryMcpTool));
     map.set('read_script_performance', container.get(ReadScriptPerformanceMcpTool));
     map.set('list_voices', container.get(ListVoicesMcpTool));
+    map.set('list_voice_making', container.get(ListVoiceMakingMcpTool));
+    map.set('blend_voices', container.get(BlendVoicesMcpTool));
     map.set('delete_segment', container.get(DeleteSegmentMcpTool));
     map.set('scope_segment', container.get(ScopeSegmentMcpTool));
     map.set('read_segment_sources', container.get(ReadSegmentSourcesMcpTool));
@@ -721,6 +773,8 @@ export function registerRenderMcpToolClasses(registry: Registry): void {
     registry.register(ReadScriptSummaryMcpTool).useClass(ReadScriptSummaryMcpTool).asSingleton();
     registry.register(ReadScriptPerformanceMcpTool).useClass(ReadScriptPerformanceMcpTool).asSingleton();
     registry.register(ListVoicesMcpTool).useClass(ListVoicesMcpTool).asSingleton();
+    registry.register(ListVoiceMakingMcpTool).useClass(ListVoiceMakingMcpTool).asSingleton();
+    registry.register(BlendVoicesMcpTool).useClass(BlendVoicesMcpTool).asSingleton();
     registry.register(DeleteSegmentMcpTool).useClass(DeleteSegmentMcpTool).asSingleton();
     registry.register(ScopeSegmentMcpTool).useClass(ScopeSegmentMcpTool).asSingleton();
     registry.register(ReadSegmentSourcesMcpTool).useClass(ReadSegmentSourcesMcpTool).asSingleton();

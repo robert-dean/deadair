@@ -1,7 +1,7 @@
 ---
 title: 'Set pad use'
 sidebar_label: 'Set pad use'
-sidebar_position: 30
+sidebar_position: 34
 mdx:
     format: 'md'
 ---

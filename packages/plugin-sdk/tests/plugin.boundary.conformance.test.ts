@@ -63,12 +63,16 @@ import {
     trackEnrichmentFixture,
     trackRefBatchFixture,
     trackRefFixture,
+    speechVoiceMadeFixture,
+    speechVoiceMakingFixture,
 } from './boundary.payloads.fixture.js';
 
 describe('plugin boundary conformance: positive fixtures', () => {
     it.each([
         ['SpeechRequest', speechRequestFixture],
         ['SpeechVoice', speechVoiceFixture],
+        ['SpeechVoiceMaking', speechVoiceMakingFixture],
+        ['SpeechVoiceMade', speechVoiceMadeFixture],
         ['LlmRequest', llmRequestFixture],
         ['LlmResult', llmResultFixture],
         ['LlmModelInfo', llmModelInfoFixture],

@@ -1358,6 +1358,30 @@ than `select` — a cell with choices renders as an autocomplete, so a value you
 list cannot enumerate (a blend expression, a clip added a minute ago) stays
 typeable.
 
+### Making a voice
+
+A server that takes uploads or mixes voices can say so, and the console then
+offers an operator a way to make a voice without a shell on the box. Both
+methods are optional, and leaving them out is the ordinary answer: most engines
+read their voices out of a directory.
+
+- `listVoiceMaking()` says, per engine, what a voice can be made from right now:
+  a file of one of `clips.formats` (a clip of somebody speaking, a voicepack:
+  what the file IS is the engine's business), a blend of `blends.voices`, or
+  both. `blends.named` says what a blend becomes: a voice the server stores under
+  its name, or an expression like `af_bella(2)+af_sky(1)` the engine reads at
+  every line. `blendRecipe(parts)` writes that expression.
+- `makeVoice(draft)` makes one, with a name that already passed
+  `isSpeechVoiceName`, and answers with the voice as your voices table would hold
+  it. The host never writes your voice map: mapping a station voice onto the new
+  one stays the operator's, in your settings.
+
+Before an operator maps anything, they hear it: the console sends an ordinary
+`speak` carrying `SpeechRequest.engineVoice`, the engine voice to use instead of
+resolving `voice`. Read it as the row it would become and fail as that row
+would, rather than falling back to your default, since an audition in another
+voice answers the wrong question. Nothing that airs carries it.
+
 ### Cues and deliveries
 
 Two things about how a line is performed reach you in the STATION's words, and

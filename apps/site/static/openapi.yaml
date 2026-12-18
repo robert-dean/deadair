@@ -18864,6 +18864,14 @@ components:
                         '$ref': '#/components/schemas/SlotGuestHost'
                     maxItems: 8
                     description: "Hosts who sit in for this slot's own host on some nights, in precedence order: the first whose night it is takes it. A guest on fixed nights wins over one at random. Absent or empty is a slot its own host presents every time"
+                rotatingHosts:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                    maxItems: 12
+                    description: 'Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again'
                 yearly:
                     type: boolean
                     description: 'Whether the special repeats every year on the same month and day, such as Halloween. Absent is a one-off. A yearly range may run past New Year and must be shorter than a year'
@@ -19175,7 +19183,7 @@ components:
                         additionalProperties: {}
                     maxItems: 500
             required: [format, version, name, slots]
-            description: "A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with\n`personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, and `personaKey` on each\nco-host and guest host, since an id means nothing elsewhere. Each is read when it is imported, so one a\nstation cannot use is reported rather than refusing the file"
+            description: "A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with\n`personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, `personaKey` on each\nco-host and guest host, and keys in place of ids in `rotatingHosts`, since an id means nothing elsewhere. Each is read when it is imported, so one a\nstation cannot use is reported rather than refusing the file"
         ScheduleImportResult:
             type: object
             properties:

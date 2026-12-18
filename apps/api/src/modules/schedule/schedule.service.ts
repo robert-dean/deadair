@@ -448,7 +448,10 @@ export class ScheduleService {
         const stored = (await this.slots.list()).find(slot => slot.id === id);
         const draft = draftOf(
             keepingEnergyStages(
-                keepingDescription(keepingMixFlow(keepingBeds(keepingSwitch(keepingRecurrence(body, stored), stored), stored), stored), stored),
+                keepingDescription(
+                    keepingMixFlow(keepingBeds(keepingSwitch(keepingRecurrence(keepingRotatingHosts(body, stored), stored), stored), stored), stored),
+                    stored,
+                ),
                 stored,
             ),
         );
@@ -542,11 +545,22 @@ export class ScheduleService {
      * Only a HOST may sit in: a caller rings in to somebody else's show and a guest drops by one, and
      * either presenting would put a character on air in a part it was never written for. The slot's
      * own host is refused too, since sitting in for yourself is not a night anybody can hear, and so
-     * is the same person twice, whose second row could never be reached.
+     * is the same person twice, whose second row could never be reached. A guest slot's hosts taking
+     * turns are held to the same rules, and the slot then takes no host of its own and no guest host.
      */
     private async refusePeople(draft: ScheduleSlotDraft): Promise<void> {
-        const people = [...(draft.guestHosts ?? []), ...(draft.coHosts ?? [])];
+        const rota = draft.rotatingHosts ?? [];
+        const people = [...(draft.guestHosts ?? []), ...(draft.coHosts ?? []), ...rota.map(personaId => ({ personaId }))];
         const seen = new Set<string>();
+
+        // A guest slot's host is whoever's turn it is, so a host of its own would never present it, and
+        // a guest host sitting in would be sitting in for nobody in particular.
+        if (rota.length > 0 && draft.personaId !== undefined) {
+            throw httpError(400).withDetails({ message: 'a guest slot has no host of its own: its hosts take turns' });
+        }
+        if (rota.length > 0 && (draft.guestHosts?.length ?? 0) > 0) {
+            throw httpError(400).withDetails({ message: 'a guest slot cannot also have guest hosts sitting in: its hosts already take turns' });
+        }
 
         // Co-hosts on every night beyond the most a night can carry would leave a visitor nobody can
         // ever reach and a permanent co-host who silently never airs. Refused rather than trimmed.
@@ -557,7 +571,9 @@ export class ScheduleService {
 
         for (const guest of people) {
             if (seen.has(guest.personaId)) {
-                throw httpError(400).withDetails({ message: 'the same character is listed twice among the guest hosts and co-hosts' });
+                throw httpError(400).withDetails({
+                    message: 'the same character is listed twice among the guest hosts, co-hosts and hosts taking turns',
+                });
             }
             seen.add(guest.personaId);
 
@@ -647,6 +663,7 @@ export function draftOf(body: ScheduleSlotInput): ScheduleSlotDraft {
         ...specialDatesOf(body),
         ...guestHostsOf(body),
         ...coHostsOf(body),
+        ...rotatingHostsOf(body),
         ...(body.resumePlaylist === true ? { resumePlaylist: true } : {}),
         ...(body.shufflePlaylist === true ? { shufflePlaylist: true } : {}),
         ...liveOf(body),
@@ -748,6 +765,17 @@ function keepingRecurrence(body: ScheduleSlotInput, stored: ScheduleSlot | undef
  */
 function keepingMixFlow(body: ScheduleSlotInput, stored: ScheduleSlot | undefined): ScheduleSlotInput {
     return body.mixFlow === undefined && stored?.mixFlow !== undefined ? { ...body, mixFlow: stored.mixFlow } : body;
+}
+
+/**
+ * A body that says nothing about the hosts taking turns leaves the slot's list where it is.
+ *
+ * `keepingMixFlow`'s argument: the field is newer than every native app's build, and one of those
+ * rewriting a guest slot without it would quietly hand the hour back to the station's own host because
+ * somebody corrected its name. A client that means to make it an ordinary slot sends an empty list.
+ */
+function keepingRotatingHosts(body: ScheduleSlotInput, stored: ScheduleSlot | undefined): ScheduleSlotInput {
+    return body.rotatingHosts === undefined && stored?.rotatingHosts !== undefined ? { ...body, rotatingHosts: [...stored.rotatingHosts] } : body;
 }
 
 /**
@@ -864,6 +892,15 @@ function coHostsOf(body: ScheduleSlotInput): { coHosts?: SlotPerson[] } {
     return coHosts.length === 0 ? {} : { coHosts };
 }
 
+/**
+ * A body's hosts taking turns, trimmed, with a name listed twice kept once: the deal gives each host one
+ * turn a round, so a second mention could only ever be read as the first.
+ */
+function rotatingHostsOf(body: ScheduleSlotInput): { rotatingHosts?: string[] } {
+    const rota = [...new Set((body.rotatingHosts ?? []).map(personaId => personaId.trim()).filter(personaId => personaId !== ''))];
+    return rota.length === 0 ? {} : { rotatingHosts: rota };
+}
+
 /** A persona id is a uuid, and anything else would reach Postgres as a type error rather than a 400. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -926,6 +963,7 @@ function forTheWire(slot: ScheduleSlot, today: StationDate): ScheduleSlotList['s
                       ...(person.cooldownDays === undefined ? {} : { cooldownDays: person.cooldownDays }),
                   })),
               }),
+        ...(slot.rotatingHosts === undefined || slot.rotatingHosts.length === 0 ? {} : { rotatingHosts: [...slot.rotatingHosts] }),
         ...(slot.guestHosts === undefined || slot.guestHosts.length === 0
             ? {}
             : {

@@ -153,15 +153,17 @@ export class ScheduleRepository extends DataRepository {
         return slots.map(slot => {
             const guests = rows.filter(row => row.slotId === slot.id && row.role === 'guest').map(toPerson);
             const coHosts = rows.filter(row => row.slotId === slot.id && row.role === 'cohost').map(toPerson);
+            const rota = rows.filter(row => row.slotId === slot.id && row.role === 'rota').map(row => row.personaId);
             return {
                 ...slot,
                 ...(guests.length === 0 ? {} : { guestHosts: guests }),
                 ...(coHosts.length === 0 ? {} : { coHosts }),
+                ...(rota.length === 0 ? {} : { rotatingHosts: rota }),
             };
         });
     }
 
-    /** A slot's guest hosts and co-hosts replaced by the draft's, which is what a `PUT` of the whole slot means. */
+    /** A slot's guest hosts, co-hosts and rotating hosts replaced by the draft's, which is what a `PUT` of the whole slot means. */
     private async writePeople(slotId: string, draft: ScheduleSlotDraft): Promise<void> {
         await this.db.deleteFrom('deadair.scheduleSlotHosts').where('slotId', '=', slotId).execute();
 
@@ -170,6 +172,9 @@ export class ScheduleRepository extends DataRepository {
         const people = [
             ...(draft.guestHosts ?? []).map((person, position) => ({ person, position, role: 'guest' as const })),
             ...(draft.coHosts ?? []).map((person, position) => ({ person, position, role: 'cohost' as const })),
+            // A guest slot's hosts take turns rather than precedence, so their position is only the
+            // order the operator wrote them in, kept so the list reads back as it was written.
+            ...(draft.rotatingHosts ?? []).map((personaId, position) => ({ person: { personaId } as SlotPerson, position, role: 'rota' as const })),
         ];
         if (people.length === 0) return;
 
@@ -261,9 +266,10 @@ function columnsOf(draft: ScheduleSlotDraft) {
 }
 
 /** The people half of a draft, as the slot written back carries it. */
-const peopleOf = (draft: ScheduleSlotDraft): Pick<ScheduleSlot, 'guestHosts' | 'coHosts'> => ({
+const peopleOf = (draft: ScheduleSlotDraft): Pick<ScheduleSlot, 'guestHosts' | 'coHosts' | 'rotatingHosts'> => ({
     ...(draft.guestHosts === undefined || draft.guestHosts.length === 0 ? {} : { guestHosts: draft.guestHosts }),
     ...(draft.coHosts === undefined || draft.coHosts.length === 0 ? {} : { coHosts: draft.coHosts }),
+    ...(draft.rotatingHosts === undefined || draft.rotatingHosts.length === 0 ? {} : { rotatingHosts: draft.rotatingHosts }),
 });
 
 /** The columns that name a slot's source. */

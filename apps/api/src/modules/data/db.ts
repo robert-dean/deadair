@@ -1081,7 +1081,7 @@ export interface DeadairScheduleSlotHosts {
   id: Generated<string>;
   personaId: string;
   position: Generated<number>;
-  role: "guest" | "cohost";
+  role: "guest" | "cohost" | "rota";
   slotId: string;
   updatedAt: Generated<DateTime>;
 }

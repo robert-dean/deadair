@@ -57,11 +57,12 @@ export function packOfSchedule(wire: readonly WireSlot[], ground: Pick<ScheduleG
         name: 'Schedule',
         slots: wire.map(slot => {
             // eslint-disable-next-line @typescript-eslint/no-unused-vars -- what is left out is the point
-            const { id, nextDate, enabled, personaId, sourceStationPlaylistId, coHosts, guestHosts, festivalId, ...rest } = slot;
+            const { id, nextDate, enabled, personaId, sourceStationPlaylistId, coHosts, guestHosts, rotatingHosts, festivalId, ...rest } = slot;
             const host = personaId === undefined ? undefined : keys.get(personaId);
             const playlist = sourceStationPlaylistId === undefined ? undefined : names.get(sourceStationPlaylistId);
             const carriedCoHosts = people(coHosts);
             const carriedGuests = people(guestHosts);
+            const carriedRota = (rotatingHosts ?? []).map(id => keys.get(id)).filter(key => key !== undefined);
 
             return {
                 ...rest,
@@ -69,6 +70,7 @@ export function packOfSchedule(wire: readonly WireSlot[], ground: Pick<ScheduleG
                 ...(playlist === undefined ? {} : { stationPlaylistName: playlist }),
                 ...(carriedCoHosts === undefined ? {} : { coHosts: carriedCoHosts }),
                 ...(carriedGuests === undefined ? {} : { guestHosts: carriedGuests }),
+                ...(carriedRota.length === 0 ? {} : { rotatingHosts: carriedRota }),
             };
         }),
     };
@@ -144,7 +146,7 @@ export function planSchedulePack(pack: SchedulePack, ground: ScheduleGround): Sc
 function inputOf(entry: Record<string, unknown>, ground: ScheduleGround) {
     // A festival is this station's own row and a file never names one; an id in a hand-made file is dropped.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- what is left out is the point
-    const { personaKey, stationPlaylistName, coHosts, guestHosts, festivalId, ...rest } = entry;
+    const { personaKey, stationPlaylistName, coHosts, guestHosts, rotatingHosts, festivalId, ...rest } = entry;
     const cleared: { kind: string; message: string }[] = [];
     const input: Record<string, unknown> = { ...rest };
 
@@ -185,6 +187,24 @@ function inputOf(entry: Record<string, unknown>, ground: ScheduleGround) {
     const carriedGuests = peopleOf(guestHosts);
     if (carriedCoHosts.length > 0) input.coHosts = carriedCoHosts;
     if (carriedGuests.length > 0) input.guestHosts = carriedGuests;
+
+    // A guest slot's hosts travel as keys, as every other person on a slot does. One missing here is left
+    // off the list and the rest keep taking turns; a list with nobody left is an ordinary slot.
+    const rota = Array.isArray(rotatingHosts)
+        ? rotatingHosts.flatMap((key: unknown) => {
+              const found = ground.personas.find(candidate => candidate.key === key);
+              if (found === undefined || !hasKind(found, 'host') || visitors.has(found.id)) {
+                  cleared.push({
+                      kind: 'missing-host',
+                      message: `"${String(key)}" is left off the hosts taking turns, as there is no host by that key free to take a turn.`,
+                  });
+                  return [];
+              }
+              visitors.add(found.id);
+              return [found.id];
+          })
+        : [];
+    if (rota.length > 0) input.rotatingHosts = rota;
 
     return { input, cleared };
 }

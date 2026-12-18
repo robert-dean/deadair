@@ -174,6 +174,15 @@ describe('planSchedulePack', () => {
         expect(reading.adding[0]?.guestHosts ?? []).toEqual([]);
     });
 
+    it('carries the hosts taking turns as keys, and leaves off one it cannot find', () => {
+        const pack = packOfSchedule([wire({ rotatingHosts: [HOST_A, HOST_B] })], ground());
+        expect(pack.slots[0]).toMatchObject({ rotatingHosts: ['wayne', 'peter'] });
+
+        const reading = planSchedulePack(fileOf([row({ rotatingHosts: ['peter', 'nobody', 'barbara', 'wayne'] })]), ground());
+        expect(reading.adding[0]?.rotatingHosts).toEqual([HOST_B, HOST_A]);
+        expect(reading.notices.map(notice => notice.kind)).toEqual(['missing-host', 'missing-host']);
+    });
+
     it('matches a playlist only when one has that name', () => {
         const one = planSchedulePack(fileOf([row({ stationPlaylistName: 'Late night' })]), ground());
         expect(one.adding[0]?.source).toEqual({ stationPlaylistId: PLAYLIST });

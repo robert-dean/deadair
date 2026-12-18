@@ -437,6 +437,54 @@ describe('ScheduleService.update', () => {
         });
     });
 
+    describe('a guest slot', () => {
+        const WAYNE = '0a0b0c0d-0000-4000-8000-0000000000d1';
+        const PETER = '0a0b0c0d-0000-4000-8000-0000000000d2';
+        const CALLER = '0a0b0c0d-0000-4000-8000-0000000000d3';
+        const personas = {
+            [WAYNE]: { kinds: ['host' as const], label: 'Wayne' },
+            [PETER]: { kinds: ['host' as const], label: 'Peter' },
+            [CALLER]: { kinds: ['caller' as const], label: 'The Pedant' },
+        };
+
+        it('stores the hosts taking turns, once each, and hands them back in the order written', async () => {
+            const service = build({ slots: [slot('b', 990, 0)], personas });
+
+            const { slots } = await service.update('b', body({ rotatingHosts: [PETER, ` ${WAYNE} `, PETER] }));
+
+            expect(slots[0]?.rotatingHosts).toEqual([PETER, WAYNE]);
+        });
+
+        it('refuses a host of its own, a guest host sitting in, or a character who is not a host', async () => {
+            const service = build({ slots: [slot('b', 990, 0)], personas });
+
+            await expect(service.update('b', body({ personaId: WAYNE, rotatingHosts: [PETER] }))).rejects.toMatchObject({ statusCode: 400 });
+            await expect(service.update('b', body({ rotatingHosts: [WAYNE], guestHosts: [{ personaId: PETER, days: [5] }] }))).rejects.toMatchObject({
+                statusCode: 400,
+            });
+            await expect(service.update('b', body({ rotatingHosts: [WAYNE, CALLER] }))).rejects.toMatchObject({ statusCode: 400 });
+        });
+
+        it('refuses a co-host who is also taking turns', async () => {
+            const service = build({ slots: [slot('b', 990, 0)], personas });
+
+            await expect(service.update('b', body({ rotatingHosts: [WAYNE, PETER], coHosts: [{ personaId: PETER }] }))).rejects.toMatchObject({
+                statusCode: 400,
+            });
+        });
+
+        it('keeps the list through a rewrite that leaves it out, and an empty list makes it an ordinary slot', async () => {
+            const list: ScheduleSlot[] = [{ ...slot('b', 990, 0), rotatingHosts: [WAYNE, PETER] }];
+            const service = build({ slots: list, personas });
+
+            await service.update('b', body({ label: 'renamed' }));
+            expect(list[0]).toMatchObject({ label: 'renamed', rotatingHosts: [WAYNE, PETER] });
+
+            await service.update('b', body({ rotatingHosts: [] }));
+            expect(list[0]).not.toHaveProperty('rotatingHosts');
+        });
+    });
+
     describe('a special', () => {
         const halloween = (over: Partial<ScheduleSlotInput> = {}) =>
             body({

@@ -343,8 +343,8 @@ public struct SlotPlaylistPosition: Codable, Equatable, Sendable {
 }
 
 /// A schedule as one file, to hand to another station. Each entry is a slot as this API writes it, with
-/// `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, and `personaKey` on each
-/// co-host and guest host, since an id means nothing elsewhere. Each is read when it is imported, so one a
+/// `personaKey` for `personaId`, `stationPlaylistName` for `sourceStationPlaylistId`, `personaKey` on each
+/// co-host and guest host, and keys in place of ids in `rotatingHosts`, since an id means nothing elsewhere. Each is read when it is imported, so one a
 /// station cannot use is reported rather than refusing the file
 public struct SchedulePack: Codable, Equatable, Sendable {
     /// Says the file is a schedule file
@@ -465,6 +465,8 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
     public var coHosts: [SlotCoHost]?
     /// Hosts who sit in for this slot's own host on some nights, in precedence order: the first whose night it is takes it. A guest on fixed nights wins over one at random. Absent or empty is a slot its own host presents every time
     public var guestHosts: [SlotGuestHost]?
+    /// Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again
+    public var rotatingHosts: [String]?
     /// Whether the special repeats every year on the same month and day, such as Halloween. Absent is a one-off. A yearly range may run past New Year and must be shorter than a year
     public var yearly: Bool?
     /// Whether this special is a LIVE SHOW: a presenter booked to take the air through the live input. At its start the station arms the input with the special's name, exactly as Go live on the Desk does, and its own programme carries on until the encoder is heard; at its end an input still waiting for anybody is disarmed, and a presenter on the air is never cut. Only a special can be one, and it names no source. Absent is no
@@ -478,7 +480,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
     public var mode: ScheduleSlotMode
     public var onEnd: ScheduleSlotOnEnd
 
-    public init(id: String, label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, nextDate: String? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
+    public init(id: String, label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, nextDate: String? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, rotatingHosts: [String]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
         self.id = id
         self.label = label
         self.startsAtMinutes = startsAtMinutes
@@ -517,6 +519,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         self.nextDate = nextDate
         self.coHosts = coHosts
         self.guestHosts = guestHosts
+        self.rotatingHosts = rotatingHosts
         self.yearly = yearly
         self.live = live
         self.resumePlaylist = resumePlaylist
@@ -565,6 +568,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         case nextDate = "nextDate"
         case coHosts = "coHosts"
         case guestHosts = "guestHosts"
+        case rotatingHosts = "rotatingHosts"
         case yearly = "yearly"
         case live = "live"
         case resumePlaylist = "resumePlaylist"
@@ -614,6 +618,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         self.nextDate = try container.decodeIfPresent(String.self, forKey: .nextDate)
         self.coHosts = try container.decodeIfPresent([SlotCoHost].self, forKey: .coHosts)
         self.guestHosts = try container.decodeIfPresent([SlotGuestHost].self, forKey: .guestHosts)
+        self.rotatingHosts = try container.decodeIfPresent([String].self, forKey: .rotatingHosts)
         self.yearly = try container.decodeIfPresent(Bool.self, forKey: .yearly)
         self.live = try container.decodeIfPresent(Bool.self, forKey: .live)
         self.resumePlaylist = try container.decodeIfPresent(Bool.self, forKey: .resumePlaylist)
@@ -663,6 +668,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.nextDate, forKey: .nextDate)
         try container.encodeIfPresent(self.coHosts, forKey: .coHosts)
         try container.encodeIfPresent(self.guestHosts, forKey: .guestHosts)
+        try container.encodeIfPresent(self.rotatingHosts, forKey: .rotatingHosts)
         try container.encodeIfPresent(self.yearly, forKey: .yearly)
         try container.encodeIfPresent(self.live, forKey: .live)
         try container.encodeIfPresent(self.resumePlaylist, forKey: .resumePlaylist)
@@ -746,6 +752,8 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
     public var coHosts: [SlotCoHost]?
     /// Hosts who sit in for this slot's own host on some nights, in precedence order: the first whose night it is takes it. A guest on fixed nights wins over one at random. Absent or empty is a slot its own host presents every time
     public var guestHosts: [SlotGuestHost]?
+    /// Makes this a GUEST SLOT: hosts who take turns presenting it, one a night, so everybody on the list presents once in every run of that many nights, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A guest slot names no `personaId` of its own and takes no `guestHosts`; co-hosts still sit beside whoever presents. Only the night that is on says who it is. A rewrite that leaves it out keeps what the slot had; an empty list makes it an ordinary slot again
+    public var rotatingHosts: [String]?
     /// Whether the special repeats every year on the same month and day, such as Halloween. Absent is a one-off. A yearly range may run past New Year and must be shorter than a year
     public var yearly: Bool?
     /// Whether this special is a LIVE SHOW: a presenter booked to take the air through the live input. At its start the station arms the input with the special's name, exactly as Go live on the Desk does, and its own programme carries on until the encoder is heard; at its end an input still waiting for anybody is disarmed, and a presenter on the air is never cut. Only a special can be one, and it names no source. Absent is no
@@ -759,7 +767,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
     public var mode: ScheduleSlotMode
     public var onEnd: ScheduleSlotOnEnd
 
-    public init(label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
+    public init(label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, rotatingHosts: [String]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
         self.label = label
         self.startsAtMinutes = startsAtMinutes
         self.endsAtMinutes = endsAtMinutes
@@ -796,6 +804,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         self.recurrence = recurrence
         self.coHosts = coHosts
         self.guestHosts = guestHosts
+        self.rotatingHosts = rotatingHosts
         self.yearly = yearly
         self.live = live
         self.resumePlaylist = resumePlaylist
@@ -842,6 +851,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         case recurrence = "recurrence"
         case coHosts = "coHosts"
         case guestHosts = "guestHosts"
+        case rotatingHosts = "rotatingHosts"
         case yearly = "yearly"
         case live = "live"
         case resumePlaylist = "resumePlaylist"
@@ -889,6 +899,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         self.recurrence = try container.decodeIfPresent(SpecialRecurrence.self, forKey: .recurrence)
         self.coHosts = try container.decodeIfPresent([SlotCoHost].self, forKey: .coHosts)
         self.guestHosts = try container.decodeIfPresent([SlotGuestHost].self, forKey: .guestHosts)
+        self.rotatingHosts = try container.decodeIfPresent([String].self, forKey: .rotatingHosts)
         self.yearly = try container.decodeIfPresent(Bool.self, forKey: .yearly)
         self.live = try container.decodeIfPresent(Bool.self, forKey: .live)
         self.resumePlaylist = try container.decodeIfPresent(Bool.self, forKey: .resumePlaylist)
@@ -936,6 +947,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.recurrence, forKey: .recurrence)
         try container.encodeIfPresent(self.coHosts, forKey: .coHosts)
         try container.encodeIfPresent(self.guestHosts, forKey: .guestHosts)
+        try container.encodeIfPresent(self.rotatingHosts, forKey: .rotatingHosts)
         try container.encodeIfPresent(self.yearly, forKey: .yearly)
         try container.encodeIfPresent(self.live, forKey: .live)
         try container.encodeIfPresent(self.resumePlaylist, forKey: .resumePlaylist)

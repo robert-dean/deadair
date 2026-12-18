@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.114.0] — 2026-12-18
+
+- A slot on the schedule can now be a guest slot: choose Hosts take turns under Who presents it and pick the hosts, and each night one of them presents it as their own show. Everybody on the list gets one night in every run of that many, in an order nobody can predict and never the same host two nights running, so the hosts who rarely get the air have an hour of their own. Co-hosts still sit beside whoever presents; a guest slot has no host of its own and no guest hosts sitting in. The list travels in schedule files, and saving the slot from the desktop app keeps it.
+- Make a voice on your speech server from the console. Voice → Voices has a new Make a voice card: drop a recording (or, on Rhapsode, a voicepack) onto Rhapsode or Chatterbox, or blend voices the server already has on Rhapsode or Kokoro, then hear it say a line of your own before anything uses it. The station never edits a plugin's voice table for you, so the card shows the new voice's name and links to the plugin's settings, where you point a station voice at it. Rhapsode has a new Management token setting for this, needed only when the server is not on the station's own machine and sent only to that server. A refused upload or a mistyped audition cannot take the station's voice off the air. A Chatterbox server keeps the first clip it was given under a name, so the card refuses a name it already has.
+
 ## [0.113.0] — 2026-12-17
 
 - A news story that has moved on since the station read it is now read again as an update, rather than skipped as a story already heard. When a second newsroom's headline for an event the station has already covered was published after that bulletin and carries a new figure ("Death toll from Texas floods climbs to 104" after "At least 24 dead"), the bulletin reads it and the presenter is told it is an update and to lead with what changed. A later copy of the same news with nothing new in its headline is still passed over. It is on by default; Settings, Bulletins, "Read a story again when it has moved on" turns it off.
@@ -2226,7 +2231,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.113.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.114.0...HEAD
+[0.114.0]: https://github.com/robert-dean/deadair/compare/v0.113.0...v0.114.0
 [0.113.0]: https://github.com/robert-dean/deadair/compare/v0.112.0...v0.113.0
 [0.112.0]: https://github.com/robert-dean/deadair/compare/v0.111.0...v0.112.0
 [0.111.0]: https://github.com/robert-dean/deadair/compare/v0.110.1...v0.111.0

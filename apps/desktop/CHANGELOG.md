@@ -8,6 +8,10 @@ changes are in the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.20.1] — 2026-12-18
+
+- A slot on the schedule can now be a guest slot: choose Hosts take turns under Who presents it and pick the hosts, and each night one of them presents it as their own show. Everybody on the list gets one night in every run of that many, in an order nobody can predict and never the same host two nights running, so the hosts who rarely get the air have an hour of their own. Co-hosts still sit beside whoever presents; a guest slot has no host of its own and no guest hosts sitting in. The list travels in schedule files, and saving the slot from the desktop app keeps it.
+
 ## [0.20.0] — 2026-12-17
 
 - A character's notebook now lists the notes the station has stopped using under Resting, apart from the ones in use, with Use again to put one back. The setting that lets the station stop using notes that are not landing (off unless you turn it on) now sits with the presenter name and the story wait at the top of Voice, Characters. Before, a rested note was listed as in use here while the station had stopped carrying it.
@@ -232,7 +236,8 @@ changes are in the [root changelog](../../CHANGELOG.md).
   address on first run. Listening needs no account; the desk appears when you sign in as the
   operator.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/desktop-v0.20.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/desktop-v0.20.1...HEAD
+[0.20.1]: https://github.com/robert-dean/deadair/compare/desktop-v0.20.0...desktop-v0.20.1
 [0.20.0]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.3...desktop-v0.20.0
 [0.19.3]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.2...desktop-v0.19.3
 [0.19.2]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.1...desktop-v0.19.2

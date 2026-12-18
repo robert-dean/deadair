@@ -168,6 +168,25 @@ foreign key on `putOnAir`'s rule for its host, and the tick changes over at the 
 co-hosts differ from the last night's, so a visit begins at the top of the show and ends with it. A
 recast keeps the co-hosts (less whoever was made the lead) and leaves their breaks as written.
 
+**A guest slot has no host of its own: its hosts take turns, one a night, dealt from a shuffled bag**
+(`rota` rows in `schedule_slot_hosts`, migration `20261218142216`, `rotaHostFor` in `director/slot.visits.ts`).
+It is for air time: an hour a day that the hosts who rarely present share, so the operator hears somebody
+different at the same time each day. An independent draw each night was the obvious way and was not
+taken, because at five hosts one of them goes three weeks without a turn often enough to notice, which
+is the very thing the slot is for. So the slot's nights are counted from the epoch `appears` walks from
+and dealt in rounds the size of the list, each round the list in a fresh order (sorted by a `roll` of the
+slot, the round and the person), so every host presents exactly once a round and nobody can say who is
+next. A round that would open with whoever closed the last one swaps its first two, so nobody presents
+two nights running; with three or more on the list that swap never reaches a round's last place, so
+nothing recurses, and two on the list simply alternate. It is pure for `appears`' reason: nothing is
+stored and nothing re-rolls, so the tick changes over at the start of each night as it does for a guest
+host, and only the night that is on is ever answered (`ScheduleNow.hostPersonaId`). The pick presents as
+their own show, so the order carries no `regular_persona_id` and no "sitting in" line is written. The
+service refuses a guest slot with a `personaId` (it would never present) or with guest hosts (sitting in
+for whom?); co-hosts stay, and `coHostsFor` already keeps a co-host off the night they present, though
+the service refuses one listed in both places. Editing the list deals again from that night on. A
+rewrite that leaves `rotatingHosts` out keeps it, on `keepingMixFlow`'s argument for older app builds.
+
 **A show that is only a brief is chosen before it starts, and that does not make the schedule an
 actor** (migration 0080, `schedule/prepare.slot.job.ts`). A slot with no playlist or chart used to go
 on air with an EMPTY order: `putOnAir` retracted the outgoing show's queue, the director sent a refill,

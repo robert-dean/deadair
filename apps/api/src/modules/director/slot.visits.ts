@@ -96,12 +96,21 @@ export interface NightHost {
 /**
  * Who presents the night of `slot` that began on `date`.
  *
- * A guest on fixed nights first, because somebody wrote that night down; then a random guest whose
+ * On a guest slot, whoever's turn it is ({@link rotaHostFor}), presenting it as their own show: the
+ * slot has no host of its own for them to sit in for, and no guest hosts. A list whose every host was
+ * deleted is the station's own host, as on a slot that names none.
+ *
+ * Otherwise a guest on fixed nights first, because somebody wrote that night down; then a random guest whose
  * roll wins, in row order; then the slot's own host. The regular host is named only while a guest
  * sits in, and is the slot's own host or absent for a slot the station's host presents, which the
  * writers read as "the station's own".
  */
 export function hostFor(slot: ScheduleSlot, date: StationDate): NightHost {
+    if ((slot.rotatingHosts?.length ?? 0) > 0) {
+        const turn = rotaHostFor(slot, date, slot.rotatingHosts ?? []);
+        return { ...(turn === undefined ? {} : { personaId: turn }), guest: false };
+    }
+
     const guests = slot.guestHosts ?? [];
     const fixed = guests.find(person => person.everyN === undefined && (person.days?.length ?? 0) > 0 && appears(person, slot, date));
     const guest = fixed ?? guests.find(person => person.everyN !== undefined && appears(person, slot, date));

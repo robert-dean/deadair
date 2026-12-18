@@ -220,3 +220,21 @@ describe('rotaHostFor', () => {
         expect(there).not.toBe(here);
     });
 });
+
+describe('hostFor on a guest slot', () => {
+    const rota = ['wayne', 'peter', 'dolly'];
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a guest slot has no host of its own
+    const { personaId, ...hostless } = boneyard();
+    const guestHour: ScheduleSlot = { ...hostless, rotatingHosts: rota };
+
+    it("puts whoever's turn it is on as the night's own host, never as sitting in", () => {
+        for (const date of days(30)) {
+            expect(hostFor(guestHour, date)).toEqual({ personaId: rotaHostFor(guestHour, date, rota), guest: false });
+        }
+    });
+
+    it('keeps a co-host off the night they present', () => {
+        const withCoHost: ScheduleSlot = { ...guestHour, coHosts: [{ personaId: 'cher' }] };
+        for (const date of days(10)) expect(coHostsFor(withCoHost, date, hostFor(withCoHost, date).personaId)).toEqual(['cher']);
+    });
+});

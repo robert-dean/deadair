@@ -30,8 +30,12 @@ export interface HostFetchInit {
 
     headers?: Record<string, string>;
 
-    /** Already-serialised body. Set `content-type` yourself. */
-    body?: string;
+    /**
+     * Already-serialised body: text, or bytes for a binary upload such as a multipart form (see
+     * `multipartBody`). Set `content-type` yourself. A redirect that turns the request into a GET
+     * drops it, as fetch does.
+     */
+    body?: string | Uint8Array<ArrayBuffer>;
 
     /**
      * Budget in ms for the WHOLE call, clamped to the host's ceiling: waiting

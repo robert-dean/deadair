@@ -1374,7 +1374,9 @@ read their voices out of a directory.
 - `makeVoice(draft)` makes one, with a name that already passed
   `isSpeechVoiceName`, and answers with the voice as your voices table would hold
   it. The host never writes your voice map: mapping a station voice onto the new
-  one stays the operator's, in your settings.
+  one stays the operator's, in your settings. To send the file on, build the form
+  with `multipartBody(parts)` and pass its `body` and `contentType` to
+  `host.fetch`, which takes bytes as well as text for exactly this.
 
 Before an operator maps anything, they hear it: the console sends an ordinary
 `speak` carrying `SpeechRequest.engineVoice`, the engine voice to use instead of

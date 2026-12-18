@@ -1550,7 +1550,7 @@ export class PluginHostFactory {
         target: URL,
         method: HostFetchMethod,
         headers: Record<string, string>,
-        body: string | undefined,
+        body: string | Uint8Array<ArrayBuffer> | undefined,
         controller: AbortController,
         budgetMs: number,
     ): Promise<Response> {

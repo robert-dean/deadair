@@ -392,6 +392,7 @@ operation /voices/audition: {
                 audio/flac: binary
                 audio/mp4: binary
             }
+            400:
             404:
             502:
             503:

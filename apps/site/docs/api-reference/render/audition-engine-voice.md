@@ -31,6 +31,8 @@ Accepts a [VoiceAuditionRequest](../models/render/voice-audition-request.md) obj
 
 `200` `audio/mp4` — Returns `Blob`.
 
+`400 Bad Request`
+
 `404 Not Found`
 
 `502`

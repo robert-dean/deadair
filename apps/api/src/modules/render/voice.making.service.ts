@@ -149,11 +149,18 @@ export class VoiceMakingService {
      * somebody re-recording a clip does next; and a blend whose weights are being nudged is a new
      * question every time anyway.
      *
-     * @throws 404 for a plugin that cannot speak, 503 when the engine is busy, 502 when it refused.
+     * Only a plugin that makes voices is asked, because only those read `engineVoice`: any other
+     * would ignore it and speak its default, which the operator would take for the voice they made.
+     * And the speak is `unaccounted`, because an engine voice nobody maps yet is the likeliest thing
+     * on the station to be mistyped, and the plugin refusing it is the one speaking every break.
+     *
+     * @throws 404 for a plugin that cannot make voices, 503 when the engine is busy, 400 when the
+     * plugin refused the voice, 502 when its server failed.
      */
     async audition(request: VoiceAuditionRequest): Promise<AuditionAudio> {
-        const plugin = this.speech.speakers().find(candidate => candidate.record.id === request.pluginId);
-        if (plugin === undefined) throw httpError(404).withDetails({ message: `no speech plugin called ${request.pluginId} is running` });
+        const plugin = this.speech.voiceMakers().find(candidate => candidate.record.id === request.pluginId);
+        if (plugin === undefined)
+            throw httpError(404).withDetails({ message: `no running speech plugin called "${request.pluginId}" can make a voice` });
 
         const key = this.samples.keyFor(plugin.record.id, `audition:${randomUUID()}`);
         let ext: keyof typeof SEGMENT_CONTENT_TYPES;
@@ -163,12 +170,12 @@ export class VoiceMakingService {
                 key,
                 this.samples,
                 { text: request.text ?? SAMPLE_TEXT, engineVoice: { ...engineOf(request.voice.engine), voice: request.voice.voice } },
-                { maxWaitMs: AUDITION_QUEUE_MS, priority: 'preview' },
+                { maxWaitMs: AUDITION_QUEUE_MS, priority: 'preview', unaccounted: true },
             );
         } catch (error) {
             const message = errorText(error);
             this.logger.warn('render: could not audition a voice', { plugin: plugin.record.id, voice: request.voice.voice, error: message });
-            throw httpError(isPluginError(error) && error.code === 'unavailable' ? 503 : 502).withDetails({ message });
+            throw httpError(statusOfAudition(error)).withDetails({ message });
         }
 
         const body = await this.samples.read(key, ext);
@@ -221,8 +228,22 @@ export class VoiceMakingService {
     }
 }
 
-/** Plugin error codes that mean "not this request", as opposed to "not this server". */
+/**
+ * Plugin error codes that mean "not this request", as opposed to "not this server".
+ *
+ * `auth` is the plugin's credential to ITS server (a missing management token), never the operator's
+ * session, which is why it is a 400 and not a 401 the console would read as being signed out. And
+ * `not_found` is usually a voice or an engine the request named; a server missing the route itself
+ * lands here too, and the plugin's message says which.
+ */
 const REFUSAL_CODES: ReadonlySet<string> = new Set(['config', 'auth', 'forbidden', 'not_found', 'unsupported']);
+
+/** What a failed audition answers: the engine busy, the voice refused, or the server failing. */
+function statusOfAudition(error: unknown): 400 | 502 | 503 {
+    if (!isPluginError(error)) return 502;
+    if (error.code === 'unavailable') return 503;
+    return REFUSAL_CODES.has(error.code) ? 400 : 502;
+}
 
 /** An offer as the contract shapes it. */
 const toEngine = (offer: SpeechVoiceMaking): VoiceMakingEngine => ({

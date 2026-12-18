@@ -193,11 +193,26 @@ describe('VoiceMakingService.audition', () => {
     it('speaks in the engine voice, answers the audio, and keeps nothing', async () => {
         const { service, speakAs, stored } = setup();
 
-        const audio = await service.audition({ pluginId: 'deadair.kokoro', voice: { voice: 'af_bella(2)+af_sky(1)' }, text: 'Testing.' });
+        const audio = await service.audition({ pluginId: 'deadair.rhapsode', voice: { voice: 'af_bella(2)+af_sky(1)' }, text: 'Testing.' });
 
         expect(audio).toEqual({ contentType: 'audio/mpeg', body: Buffer.from('audio') });
         expect(speakAs.mock.calls[0]![3]).toEqual({ text: 'Testing.', engineVoice: { voice: 'af_bella(2)+af_sky(1)' } });
         expect(stored.size).toBe(0);
+    });
+
+    it('keeps the speak out of the breaker, so a mistyped voice cannot take the speaking plugin off the air', async () => {
+        const { service, speakAs } = setup();
+
+        await service.audition({ pluginId: 'deadair.rhapsode', voice: { engine: 'chatterbox', voice: 'narrator_03' } });
+
+        expect(speakAs.mock.calls[0]![4]).toMatchObject({ unaccounted: true, priority: 'preview' });
+    });
+
+    it('asks only a plugin that makes voices, since any other would speak its default and pass it off as the voice asked for', async () => {
+        const { service, speakAs } = setup();
+
+        expect(await status(service.audition({ pluginId: 'deadair.kokoro', voice: { voice: 'af_bella' } }))).toBe(404);
+        expect(speakAs).not.toHaveBeenCalled();
     });
 
     it('renders under a new key every time, so a re-made voice is never played back from a cache', async () => {
@@ -209,16 +224,21 @@ describe('VoiceMakingService.audition', () => {
         expect(speakAs.mock.calls[0]![1]).not.toBe(speakAs.mock.calls[1]![1]);
     });
 
-    it('answers 503 when the engine is busy, 502 when it refused, and 404 for a plugin that is not running', async () => {
+    it('answers 503 when the engine is busy, 400 when it refused the voice, 502 when its server failed, and 404 for a plugin that is not running', async () => {
         const busy = vi.fn(async () => {
             throw new PluginError('the engine is busy').withCode('unavailable');
         });
         expect(await status(setup({ speakAs: busy }).service.audition({ pluginId: 'deadair.rhapsode', voice: { voice: 'x' } }))).toBe(503);
 
         const refused = vi.fn(async () => {
-            throw new PluginError('unknown voice').withCode('upstream');
+            throw new PluginError('unknown voice').withCode('config');
         });
-        expect(await status(setup({ speakAs: refused }).service.audition({ pluginId: 'deadair.rhapsode', voice: { voice: 'x' } }))).toBe(502);
+        expect(await status(setup({ speakAs: refused }).service.audition({ pluginId: 'deadair.rhapsode', voice: { voice: 'x' } }))).toBe(400);
+
+        const failing = vi.fn(async () => {
+            throw new PluginError('the server fell over').withCode('upstream');
+        });
+        expect(await status(setup({ speakAs: failing }).service.audition({ pluginId: 'deadair.rhapsode', voice: { voice: 'x' } }))).toBe(502);
 
         expect(await status(setup().service.audition({ pluginId: 'deadair.nobody', voice: { voice: 'x' } }))).toBe(404);
     });

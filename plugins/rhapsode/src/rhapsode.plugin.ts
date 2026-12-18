@@ -1,9 +1,9 @@
 import {
     blendRecipe,
     configBaseUrl,
-    multipartBody,
     configString,
     errorText,
+    multipartBody,
     plausibleAudio,
     Plugin,
     PluginError,
@@ -105,7 +105,10 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
     private capabilities?: EngineCapabilities;
 
     protected async onLoad(): Promise<void> {
-        const config = await this.host.config.get();
+        // Captured before the first await: a config save mid-load reinitialises the plugin and the
+        // getter then throws. See the SDK's CLAUDE.md.
+        const host = this.host;
+        const config = await host.config.get();
         this.baseUrl = configBaseUrl(config.baseUrl);
         this.defaultEngine = configString(config.defaultEngine) ?? DEFAULT_ENGINE;
         // No default of its own, unlike the other two speech plugins: an absent `voice` on the
@@ -113,7 +116,7 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
         // one here would be this plugin guessing at a voice id per engine, which is exactly the
         // guess the engines already make correctly.
         this.defaultVoice = configString(config.defaultVoice);
-        this.managementToken = configString(await this.host.secrets.get('managementToken'));
+        this.managementToken = configString(await host.secrets.get('managementToken'));
         this.defaultVariant = configString(config.defaultVariant);
         this.format = isResponseFormat(config.format) ? config.format : DEFAULT_FORMAT;
         this.keepAliveSeconds = keepAliveOf(config.keepAliveSeconds);
@@ -126,7 +129,7 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
         const access = this.access();
         this.capabilities = access === undefined ? undefined : new EngineCapabilities(access);
 
-        this.host.logger.info('rhapsode ready', {
+        host.logger.info('rhapsode ready', {
             baseUrl: this.baseUrl,
             engine: this.defaultEngine,
             format: this.format,
@@ -376,19 +379,27 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
         const capabilities = this.capabilities;
         if (access === undefined || capabilities === undefined) return [];
 
+        const host = this.host;
         const engines = await fetchEngines(access);
+        // Each engine on its own: one whose capabilities or voices cannot be read is left out, and
+        // the others are still offered, rather than one failure costing the whole card.
         const offers = await Promise.all(
             engines.map(async (engine): Promise<SpeechVoiceMaking | undefined> => {
-                const { formats, blends } = makingOf(await capabilities.of(engine.id));
-                if (formats.length === 0 && !blends) return undefined;
+                try {
+                    const { formats, blends } = makingOf(await capabilities.of(engine.id));
+                    if (formats.length === 0 && !blends) return undefined;
 
-                const voices = blends ? (await fetchVoices(access, engine.id)).map(voice => voice.id) : [];
-                return {
-                    engine: engine.id,
-                    label: engine.displayName || engine.id,
-                    ...(formats.length === 0 ? {} : { clips: { formats } }),
-                    ...(voices.length === 0 ? {} : { blends: { voices, named: true } }),
-                };
+                    const voices = blends ? (await fetchVoices(access, engine.id)).map(voice => voice.id) : [];
+                    return {
+                        engine: engine.id,
+                        label: engine.displayName || engine.id,
+                        ...(formats.length === 0 ? {} : { clips: { formats } }),
+                        ...(voices.length === 0 ? {} : { blends: { voices, named: true } }),
+                    };
+                } catch (error) {
+                    host.logger.debug('rhapsode could not say what this engine makes', { engine: engine.id, error: errorText(error) });
+                    return undefined;
+                }
             }),
         );
 
@@ -419,7 +430,9 @@ export class RhapsodePlugin extends Plugin implements SpeechPluginInstance {
                 : [
                       {
                           name: 'reference',
-                          filename: draft.clip.filename,
+                          // The voice's own name and the file's extension, never the browser's
+                          // filename, which can carry a quote no multipart header may hold.
+                          filename: referenceName(draft.name, draft.clip.filename),
                           bytes: draft.clip.bytes,
                           contentType: draft.clip.mime || 'application/octet-stream',
                       },
@@ -727,4 +740,21 @@ function byValue(held: readonly { value: string; label: string; engine: string }
         else if (!entry.engines.includes(engine)) entry.engines.push(engine);
     }
     return [...merged].map(([value, { label, engines }]) => ({ value, label: `${label} (${engines.join(', ')})` }));
+}
+
+/**
+ * What the uploaded reference is called on its way to the server: the voice's name, which the host
+ * has already held to letters, digits, dashes and underscores, and the extension the server reads to
+ * tell a clip from a voicepack.
+ */
+function referenceName(name: string, filename: string): string {
+    const dot = filename.lastIndexOf('.');
+    const ext =
+        dot < 0
+            ? ''
+            : filename
+                  .slice(dot + 1)
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]/g, '');
+    return ext.length === 0 ? name : `${name}.${ext}`;
 }

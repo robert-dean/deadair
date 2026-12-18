@@ -21,7 +21,7 @@
  * operator's config to fix, and retrying it is what the flag would otherwise ask for.
  */
 
-import { PluginError, tryJsonBody, type PluginErrorCode } from '@deadair/plugin-sdk';
+import { PluginError, truncateUpstreamMessage, tryJsonBody, type PluginErrorCode } from '@deadair/plugin-sdk';
 import type { ErrorBody, ErrorDetail } from '@maroonedsoftware/rhapsode-sdk';
 
 /**
@@ -121,7 +121,7 @@ export async function makeFailure(response: Response, engine: string, voice: str
     const body = await tryJsonBody<ErrorBody>(response);
     const detail = detailOf(body);
 
-    const said = detail === undefined ? '' : `: ${detail.message}`;
+    const said = detail === undefined ? '' : `: ${truncateUpstreamMessage(detail.message)}`;
     const guard =
         response.status === 403
             ? '. Making a voice is a management route on this server: set its management token in this plugin, or allow this station through its management.origins'

@@ -411,9 +411,11 @@ export interface SpeechPluginInstance extends PluginLifecycle {
      * that passed {@link isSpeechVoiceName}. Mapping a station voice onto the result stays the
      * operator's, in your settings: the host never writes your voice map.
      *
-     * @throws {PluginError} `config` when the plugin cannot make one as set up (no credential for the
-     *   server's management routes), `upstream` with the server's own sentence when it refused the file
-     *   or the blend.
+     * @throws {PluginError} with a code that says whose the trouble is. `config`, `auth`, `forbidden`,
+     *   `not_found` or `unsupported` when the request cannot be made as asked (no server address, no
+     *   credential for its management routes, a file or a blend the server refused, a name it will not
+     *   replace): the console shows the operator your sentence as theirs to fix. `upstream` or
+     *   `unavailable` only when the server itself failed or is busy.
      */
     makeVoice?(draft: SpeechVoiceDraft): Promise<SpeechVoiceMade>;
 }

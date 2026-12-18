@@ -297,7 +297,7 @@ public sealed class RenderClient(SdkHttp http)
     /// Audition engine voice
     /// Speaks a line in an engine voice, before any station voice is mapped onto it
     /// </summary>
-    /// <exception cref="SdkException">On 404, 502, 503.</exception>
+    /// <exception cref="SdkException">On 400, 404, 502, 503.</exception>
     public async Task<AuditionEngineVoiceResponse> AuditionEngineVoiceAsync(VoiceAuditionRequest body, CancellationToken cancellationToken = default)
     {
         var response = await http.ExecuteAsync(

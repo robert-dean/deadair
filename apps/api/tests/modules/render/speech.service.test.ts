@@ -254,6 +254,22 @@ describe('SpeechService.speakAs', () => {
 
         expect(asked[0]?.text).toBe('UN-guhr');
     });
+
+    it('keeps an audition out of the breaker when asked to, and every other speak in it', async () => {
+        const { service, plugin } = harness();
+        const samples = { writeStreamAs: vi.fn(async () => {}) } as unknown as VoiceSampleStore;
+        const invoke = (service as unknown as { pluginInvoker: { invoke: ReturnType<typeof vi.fn> } }).pluginInvoker.invoke;
+        const gate = (service as unknown as { gate: { hold: ReturnType<typeof vi.fn> } }).gate.hold;
+
+        await service.speakAs(plugin, 'audition-key', samples, { text: 'Hello.' }, { priority: 'preview', unaccounted: true });
+        await service.speakAs(plugin, 'sample-key', samples, { text: 'Hello.' });
+        await service.speakWith(plugin, { text: 'Hello.' });
+
+        const speaks = invoke.mock.calls.filter(call => call[1] === 'speech.speak').map(call => call[3]?.unaccounted);
+        expect(speaks).toEqual([true, undefined, undefined]);
+        // The flag is the invoker's, not the queue's.
+        expect(gate.mock.calls[0]![1]).not.toHaveProperty('unaccounted');
+    });
 });
 
 // A delivery is the cue rule one field over: the RENDER path decides whether it survives, because

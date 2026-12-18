@@ -926,7 +926,7 @@ describe('RhapsodePlugin making a voice', () => {
             name: 'narrator_03',
             label: 'Narrator',
             transcript: 'Hello.',
-            clip: { filename: 'n.wav', mime: 'audio/wav', bytes },
+            clip: { filename: 'My "take" 3.WAV', mime: 'audio/wav', bytes },
         });
 
         expect(made).toEqual({ voice: { engine: 'chatterbox', voice: 'narrator_03' } });
@@ -943,6 +943,8 @@ describe('RhapsodePlugin making a voice', () => {
         expect(form.get('transcript')).toBe('Hello.');
         expect(form.get('blend')).toBeNull();
         expect(new Uint8Array(await (form.get('reference') as File).arrayBuffer())).toEqual(bytes);
+        // Named for the voice, so a quote in what the browser called the file never reaches a header.
+        expect((form.get('reference') as File).name).toBe('narrator_03.wav');
     });
 
     it('creates a blend as the recipe, and sends no token it was not given', async () => {

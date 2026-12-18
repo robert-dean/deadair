@@ -62,14 +62,14 @@ The preview you picked is already the right length for Chatterbox, which takes a
 5 to 20 seconds. Download its audio, and keep the line it speaks: that is the transcript.
 
 Creating a voice writes a file on the Rhapsode server, so Rhapsode treats it as a management route
-and answers it only from the server's own machine, or from anywhere with its management token. Set
-`management.token` in `rhapsode.config.json`, and paste the same token into **Management token**
-under **Settings → Plugins → Rhapsode**. Then make it from the console: **Voice → Voices**, the
+and answers it only from the server's own machine, or from anywhere with its management token. Unless
+Rhapsode runs on the same machine as the station, set `management.token` in `rhapsode.config.json`
+and paste the same token into **Management token** under **Settings → Plugins → Rhapsode**. Then make it from the console: **Voice → Voices**, the
 **Make a voice** card at the foot of the page. Choose the Chatterbox engine, name it `latenight`, give
 it a label and the transcript, drop the clip and press **Make it**. The card answers with the engine
 voice's name and a box to hear it say a line of your own, before anything on the station uses it.
 
-Without the token in the plugin, the card answers `403` and says why. Rhapsode's own page does the
+Without the token in the plugin, the card shows Rhapsode's 403 refusal and says what to set. Rhapsode's own page does the
 same job (under **Try it**, choose Chatterbox and clone from the clip), and so does a request from a
 shell:
 

@@ -21,7 +21,7 @@ export const voices = {
     making: {
         title: 'Make a voice',
         description:
-            'Give the speech server a new voice, from a recording or a blend of voices it already has. It is made on the server and joins the station once a voice above is mapped onto it.',
+            'Give the speech server a new voice, from a recording or a blend of voices it already has. It is made on the server, and the station speaks in it once a voice above is mapped onto it. A name a voice above already uses is replaced where the server allows it, and that voice sounds different from its next break.',
         where: 'Made on',
         mode: {
             clip: 'From a recording',

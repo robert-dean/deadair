@@ -196,12 +196,17 @@ heard before any station voice names it. Its audio is written under a one-off ke
 removed once read, so an audition is never a sample and never airs.
 
 **A refused upload must not take the station's voice off the air**, which is why every call here goes through
-`PluginInvoker` with `unaccounted`. The breaker quarantines a plugin on its first non-retryable failure
+`PluginInvoker` with `unaccounted`: `listVoiceMaking`, `makeVoice`, and the audition's `speak`, which
+`SpeechService.speakAs` passes the flag down for. The breaker quarantines a plugin on its first non-retryable failure
 (`config`, `auth`), and the same plugin is the one speaking every break: a 403 from a server that wanted a
 management token would otherwise have silenced the station until somebody reloaded the plugin. An unaccounted
 call still respects an OPEN breaker; it only neither opens nor closes one. `make` maps a plugin's refusal
 (`config`, `auth`, `forbidden`, `not_found`, `unsupported`) to 400 with the plugin's own message and anything
-else to 502.
+else to 502, and a failed audition answers the same way (503 for a busy engine). The audition was the one
+first built counted, and it is the likeliest of the three to fail: an engine voice nothing maps yet is exactly
+the one an operator mistypes, and Rhapsode answers an unknown voice as `config`, which quarantines at once. It
+is also asked only of a plugin that makes voices, because any other would ignore `engineVoice`, speak its
+default, and pass that off as the voice the operator asked to hear.
 
 **What each engine can make is what its server can take, and nothing is built around a server that cannot.**
 Rhapsode creates a voice from a clip, a voicepack read as data, or a blend, over its management route (loopback

@@ -18,3 +18,5 @@ The contract is `packages/plugin-sdk/README.md`; the parts that are easy to brea
 - An image URL a plugin returns never reaches a response as-is; it can carry the operator's credentials.
 - A list an operator adds to is a `list` config field with declared columns, never a text box with a separator.
 - `apps/api` and every plugin import the SDK from its `dist`: `pnpm --filter @deadair/plugin-sdk build` before type-checking them.
+- A console action reaching a plugin through a capability's side door (making a voice, auditioning one) is invoked with `unaccounted: true`, so a refusal cannot quarantine the plugin the station speaks with. The host never writes a plugin's voice table: `makeVoice` answers with the engine voice and the operator maps it (`docs/internals/render.md` § "Making a voice").
+- `host.fetch` takes `string | Uint8Array<ArrayBuffer>`; build a form with `multipartBody`, and never put a browser-supplied filename in it (a quote or line break throws).

@@ -194,7 +194,7 @@ public final class RenderClient: Sendable {
 
     /// Audition engine voice
     /// Speaks a line in an engine voice, before any station voice is mapped onto it
-    /// - Throws: `SdkError` on 404, 502, 503
+    /// - Throws: `SdkError` on 400, 404, 502, 503
     public func auditionEngineVoice(body: VoiceAuditionRequest) async throws -> AuditionEngineVoiceResponse {
         var request = SdkRequest(method: "POST", path: ["voices", "audition"])
         try http.setJSONBody(&request, body, contentType: "application/json")

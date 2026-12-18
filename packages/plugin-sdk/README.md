@@ -1377,12 +1377,23 @@ read their voices out of a directory.
   one stays the operator's, in your settings. To send the file on, build the form
   with `multipartBody(parts)` and pass its `body` and `contentType` to
   `host.fetch`, which takes bytes as well as text for exactly this.
+- Throw with a code that says whose the trouble is. A refusal of THIS request
+  (`config`, `auth`, `forbidden`, `not_found`, `unsupported`: a missing token, a
+  file the server would not read, a name it will not replace) reaches the
+  operator as theirs to fix; `upstream` and `unavailable` say the server failed.
+  Neither costs you anything with the breaker: the host asks both methods
+  outside it, so a refused upload cannot take your plugin off the air.
+
+The draft is the one payload in this contract that is not JSON-safe: `clip.bytes`
+is the file itself, held whole in memory for the one call and never stored.
 
 Before an operator maps anything, they hear it: the console sends an ordinary
 `speak` carrying `SpeechRequest.engineVoice`, the engine voice to use instead of
 resolving `voice`. Read it as the row it would become and fail as that row
 would, rather than falling back to your default, since an audition in another
-voice answers the wrong question. Nothing that airs carries it.
+voice answers the wrong question. Nothing that airs carries it, and only a
+plugin that implements `makeVoice` is ever sent one, outside the breaker like the
+two methods above.
 
 ### Cues and deliveries
 

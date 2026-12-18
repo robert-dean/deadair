@@ -1,9 +1,9 @@
 import {
     configBaseUrl,
-    multipartBody,
     configFlag,
     configString,
     errorText,
+    multipartBody,
     plausibleAudio,
     Plugin,
     PluginError,
@@ -671,8 +671,10 @@ export class ChatterboxPlugin extends Plugin implements SpeechPluginInstance {
         if (type === undefined) throw new PluginError(`chatterbox takes a ${CLIP_FORMATS.join(' or ')} clip`).withCode('unsupported');
         const filename = `${draft.name}.${type}`;
 
-        const held = await this.fetchEngineVoices().catch(() => []);
-        if (held.some(option => option.value.toLowerCase() === filename.toLowerCase())) {
+        // A list that cannot be read does not stop the upload, since the upload may well work; the
+        // answer then says the check did not run, because a name the server held would be skipped.
+        const held = await this.fetchEngineVoices().catch(() => undefined);
+        if (held?.some(option => option.value.toLowerCase() === filename.toLowerCase())) {
             throw new PluginError(
                 `the server already has ${filename} and keeps the one it has rather than replacing it: choose another name, or remove that file on the server first`,
             ).withCode('forbidden');
@@ -681,8 +683,7 @@ export class ChatterboxPlugin extends Plugin implements SpeechPluginInstance {
         const form = multipartBody([
             { name: 'files', filename, bytes: draft.clip.bytes, contentType: draft.clip.mime || 'application/octet-stream' },
         ]);
-        const endpoint = `${serverRootOf(this.baseUrl)}/upload_predefined_voice`;
-        const response = await host.fetch(endpoint, {
+        const response = await host.fetch(`${serverRootOf(this.baseUrl)}/upload_predefined_voice`, {
             method: 'POST',
             headers: { 'content-type': form.contentType, ...this.authHeaders() },
             body: form.body,
@@ -696,13 +697,18 @@ export class ChatterboxPlugin extends Plugin implements SpeechPluginInstance {
             // A 4xx is the server refusing THIS file (a clip it could not read), which is the operator's
             // to fix; anything else is the server, and says so.
             const reason = refusal ?? `HTTP ${response.status}`;
-            throw new PluginError(`chatterbox did not take ${filename} at ${endpoint}: ${truncateUpstreamMessage(reason)}`)
+            throw new PluginError(`chatterbox did not take ${filename}: ${truncateUpstreamMessage(reason)}`)
                 .withCode(response.status >= 400 && response.status < 500 ? 'forbidden' : 'upstream')
                 .withUpstreamStatus(response.status);
         }
 
         host.logger.info('chatterbox took a new voice', { filename, bytes: draft.clip.bytes.length });
-        return { voice: { voice: filename } };
+        return {
+            voice: { voice: filename },
+            ...(held === undefined
+                ? { note: `The server's voice list could not be read first, so if it already had ${filename} it kept the clip it had.` }
+                : {}),
+        };
     }
 
     /** Every predefined clip this server holds, as a value and a name to show for it. */
@@ -814,7 +820,6 @@ const enumOf = (property: JsonSchemaProperty | undefined): unknown[] | undefined
     return undefined;
 };
 
-/** The lifecycle module owns this rule; repeated here for the one call that is not its own. */
 /** The clip types the server's upload route takes. */
 const CLIP_FORMATS = ['wav', 'mp3'] as const;
 
@@ -837,6 +842,7 @@ const uploadRefusal = (errors: unknown): string | undefined => {
     return typeof first?.error === 'string' && first.error.length > 0 ? first.error : 'the server refused the file';
 };
 
+/** The lifecycle module owns this rule; repeated here for the one call that is not its own. */
 const serverRootOf = (baseUrl: string): string => baseUrl.replace(/\/+$/, '').replace(/\/v\d+$/, '');
 
 const isResponseFormat = (value: unknown): value is ResponseFormat => typeof value === 'string' && Object.hasOwn(RESPONSE_FORMATS, value);

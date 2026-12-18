@@ -264,7 +264,7 @@ class RenderClient(private val http: SdkHttp) {
     /**
      * Audition engine voice
      * Speaks a line in an engine voice, before any station voice is mapped onto it
-     * @throws SdkError on 404, 502, 503
+     * @throws SdkError on 400, 404, 502, 503
      */
     suspend fun auditionEngineVoice(body: VoiceAuditionRequest): AuditionEngineVoiceResponse {
         val response = http.execute(HttpMethod.Post) {

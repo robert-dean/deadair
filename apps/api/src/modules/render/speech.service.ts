@@ -281,13 +281,17 @@ export class SpeechService {
      * `lexicon` is entries said AHEAD of the station's own, for a caller judging one the lexicon does
      * not hold yet (a pronunciation sample). Each one replaces any station entry for the same written
      * form, and is applied whatever the station's language, since somebody asked to hear it.
+     *
+     * `unaccounted` keeps the speak out of the plugin's breaker, for an operator's one-off audition
+     * of an engine voice nothing maps yet: a mistyped one is refused as `config`, which quarantines on
+     * the first failure, and the plugin refusing it is the one speaking every break.
      */
     async speakAs(
         plugin: SpeechPlugin,
         key: string,
         store: VoiceSampleStore,
         request: SpeechRequest,
-        options: SpeechGateOptions = {},
+        { unaccounted, ...options }: SpeechGateOptions & { unaccounted?: boolean } = {},
         lexicon: readonly Pronunciation[] = [],
     ): Promise<SegmentExtension> {
         // Read before the gate is taken, as `speakWith` does: the lexicon is a query, and a query
@@ -299,7 +303,7 @@ export class SpeechService {
                 this.timed(plugin.record.id, async () => {
                     // Transposed like anything else, so a preview is what the station would actually say
                     // rather than a reading of the sample line nothing else would ever produce.
-                    const handle = await this.startSpeaking(plugin, performed);
+                    const handle = await this.startSpeaking(plugin, performed, unaccounted);
                     const ext = this.extensionOf(plugin.record.id, handle);
 
                     try {
@@ -599,9 +603,10 @@ export class SpeechService {
 
     /** One `speak`, through the invoker on the long budget an engine actually needs. */
 
-    private async startSpeaking(plugin: SpeechPlugin, request: SpeechRequest): Promise<SpeechHandle> {
+    private async startSpeaking(plugin: SpeechPlugin, request: SpeechRequest, unaccounted?: boolean): Promise<SpeechHandle> {
         const handle = await this.pluginInvoker.invoke(plugin.record.id, 'speech.speak', async () => plugin.instance.speak(request), {
             timeoutMs: SPEAK_TIMEOUT_MS,
+            ...(unaccounted ? { unaccounted } : {}),
         });
         this.countSpoken(plugin.record.id, request.text);
         return handle;

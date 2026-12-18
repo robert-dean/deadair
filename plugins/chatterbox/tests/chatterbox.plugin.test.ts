@@ -1241,6 +1241,17 @@ describe('ChatterboxPlugin making a voice', () => {
         expect(calls.some(call => call.url.endsWith('/upload_predefined_voice'))).toBe(false);
     });
 
+    it('still uploads when the voice list cannot be read, and says the name could not be checked', async () => {
+        const { plugin } = await started();
+        // The network failing outright, which is the case the list answers by throwing rather than empty.
+        Object.assign(plugin, { fetchEngineVoices: vi.fn(async () => Promise.reject(new Error('connection reset'))) });
+
+        const made = await plugin.makeVoice({ name: 'latenight', clip });
+
+        expect(made.voice).toEqual({ voice: 'latenight.mp3' });
+        expect(made.note).toContain('could not be read');
+    });
+
     it("passes on the server's own reason for refusing a file, as a refusal of that file", async () => {
         const { plugin } = await started({
             upload: { status: 400, body: { uploaded_files: [], errors: [{ filename: 'x.wav', error: 'Audio too short' }] } },

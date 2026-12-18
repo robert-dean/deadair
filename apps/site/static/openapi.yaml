@@ -5991,6 +5991,8 @@ paths:
                             schema:
                                 type: string
                                 format: binary
+                '400':
+                    description: 'Bad request'
                 '404':
                     description: 'Not found'
                 '502':

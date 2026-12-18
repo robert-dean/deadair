@@ -150,9 +150,20 @@ function inputOf(entry: Record<string, unknown>, ground: ScheduleGround) {
     const cleared: { kind: string; message: string }[] = [];
     const input: Record<string, unknown> = { ...rest };
 
-    const persona = typeof personaKey === 'string' ? ground.personas.find(candidate => candidate.key === personaKey) : undefined;
+    // A guest slot has no host of its own and nobody sitting in, which turning it on would refuse, so a
+    // hand-made file naming either beside hosts taking turns loses them, and says so. Decided first, so
+    // neither can claim a name the turns need.
+    const takingTurns = Array.isArray(rotatingHosts) && rotatingHosts.length > 0;
+    if (takingTurns && typeof personaKey === 'string') {
+        cleared.push({ kind: 'missing-host', message: 'its host is left off, as the hosts taking turns present it.' });
+    }
+    if (takingTurns && Array.isArray(guestHosts) && guestHosts.length > 0) {
+        cleared.push({ kind: 'missing-host', message: 'its guest hosts are left off, as the hosts taking turns present it.' });
+    }
+
+    const persona = typeof personaKey === 'string' && !takingTurns ? ground.personas.find(candidate => candidate.key === personaKey) : undefined;
     if (persona !== undefined) input.personaId = persona.id;
-    else if (typeof personaKey === 'string') {
+    else if (typeof personaKey === 'string' && !takingTurns) {
         cleared.push({ kind: 'missing-host', message: `there is no character "${personaKey}" here, so the station's own host presents it.` });
     }
 
@@ -184,7 +195,7 @@ function inputOf(entry: Record<string, unknown>, ground: ScheduleGround) {
         });
     };
     const carriedCoHosts = peopleOf(coHosts);
-    const carriedGuests = peopleOf(guestHosts);
+    const carriedGuests = takingTurns ? [] : peopleOf(guestHosts);
     if (carriedCoHosts.length > 0) input.coHosts = carriedCoHosts;
     if (carriedGuests.length > 0) input.guestHosts = carriedGuests;
 

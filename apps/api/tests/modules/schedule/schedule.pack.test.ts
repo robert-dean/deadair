@@ -183,6 +183,17 @@ describe('planSchedulePack', () => {
         expect(reading.notices.map(notice => notice.kind)).toEqual(['missing-host', 'missing-host']);
     });
 
+    it('leaves off a host of its own and guest hosts beside the hosts taking turns, which turning it on would refuse', () => {
+        const reading = planSchedulePack(
+            fileOf([row({ personaKey: 'wayne', guestHosts: [{ personaKey: 'peter', everyN: 7 }], rotatingHosts: ['peter', 'wayne'] })]),
+            ground(),
+        );
+        expect(reading.adding[0]?.personaId).toBeUndefined();
+        expect(reading.adding[0]?.guestHosts ?? []).toEqual([]);
+        expect(reading.adding[0]?.rotatingHosts).toEqual([HOST_B, HOST_A]);
+        expect(reading.notices.map(notice => notice.kind)).toEqual(['missing-host', 'missing-host']);
+    });
+
     it('matches a playlist only when one has that name', () => {
         const one = planSchedulePack(fileOf([row({ stationPlaylistName: 'Late night' })]), ground());
         expect(one.adding[0]?.source).toEqual({ stationPlaylistId: PLAYLIST });

@@ -131,6 +131,66 @@ export function coHostsFor(slot: ScheduleSlot, date: StationDate, presenter: str
     return on;
 }
 
+/**
+ * Who presents the night of a GUEST SLOT that began on `date`: one of `rota`, the hosts its operator
+ * listed, or `undefined` for an empty list.
+ *
+ * ## A shuffled bag, so everybody gets their turn
+ *
+ * The point of a guest slot is air time for the hosts who get little of it, so an independent draw
+ * each night would defeat it: at five hosts one of them goes three weeks without a turn often enough
+ * to notice. Instead the slot's nights are counted from {@link EPOCH} and dealt in rounds the size of
+ * the list, each round a fresh order of everybody in it. So over any run of that many nights each
+ * host presents exactly once, and which of them comes next is still anybody's guess.
+ *
+ * A round's order is the list sorted by a {@link roll} of the slot, the round and the person, so the
+ * order the operator wrote the list in changes nothing. When a round would open with whoever closed
+ * the one before, its first two swap, so nobody presents two nights running. With three or more on
+ * the list the swap never reaches a round's last place, so each round's last is read off its own
+ * order and nothing recurses. Two on the list simply take turns.
+ *
+ * Pure like {@link appears}, for the same reason: the tick, the timetable and a restart all get the
+ * same answer for a night and nothing about it is stored. Editing the list deals again from the
+ * night it is edited on, which is the most anybody could expect of a list that changed.
+ */
+export function rotaHostFor(slot: ScheduleSlot, date: StationDate, rota: readonly string[]): string | undefined {
+    const pool = [...new Set(rota)];
+    if (pool.length <= 1) return pool[0];
+
+    const night = nightIndex(slot, date);
+    if (pool.length === 2) {
+        const [first, second] = dealt(slot, 0, pool);
+        return night % 2 === 0 ? first : second;
+    }
+
+    const round = Math.floor(night / pool.length);
+    const order = dealt(slot, round, pool);
+    if (round > 0 && order[0] === dealt(slot, round - 1, pool)[pool.length - 1]) [order[0], order[1]] = [order[1]!, order[0]!];
+
+    return order[night % pool.length];
+}
+
+/** One round's order of `pool`: sorted by each person's roll for the slot and the round, ties by id. */
+function dealt(slot: ScheduleSlot, round: number, pool: readonly string[]): string[] {
+    const draw = new Map(pool.map(personaId => [personaId, roll(`${slot.id}|rota|${round}|${personaId}`)]));
+    return [...pool].sort((a, b) => draw.get(a)! - draw.get(b)! || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * How many of the slot's nights began between {@link EPOCH} and `date`, `date` not counted: `0` for
+ * the slot's first night on or after the epoch, and for any night before it.
+ */
+function nightIndex(slot: ScheduleSlot, date: StationDate): number {
+    const target = dateKey(date);
+    let count = 0;
+
+    for (let day = EPOCH; dateKey(day) < target; day = addDays(day, 1)) {
+        if (startsOn(slot, day)) count++;
+    }
+
+    return count;
+}
+
 /** Whether a person's roll wins the night that began on `date` at this chance, ignoring the cooldown. */
 function wins(person: SlotPerson, slot: ScheduleSlot, date: StationDate, chance: number): boolean {
     return roll(`${slot.id}|${person.personaId}|${dateKey(date)}`) < chance;

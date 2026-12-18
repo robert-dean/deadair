@@ -182,6 +182,43 @@ writer was shown would ever match. The known price is an italicised title carryi
 
 **The row keeps the reading and clears it with the words**, unlike `voice`: `segments.delivery` is written by `writeScript` every time (null when absent), nulled by a recast, and returned by `claimForRender`'s hand-written column list, which is the one read in that repository that `SEGMENT_COLUMNS` does not reach and the one `pads` once shipped missing from. Every take of a padded break carries it, since hushed before the drop and ordinary after would be two breaks.
 
+## Making a voice
+
+**The console makes a voice on the ENGINE, and never writes the plugin's voice table.** `GET /voices/making`,
+`POST /voices/clips`, `POST /voices/blends` and `POST /voices/audition` (`VoiceMakingService`, all
+`platform.manage`) reach a speech plugin through two optional methods, `listVoiceMaking` and `makeVoice`
+(README § "Making a voice"). What comes back is an `EngineVoice`, the engine's own name, and the console shows
+it with a link to the plugin's settings, where an operator maps a station voice onto it. The obvious finish
+was to add the row for them, which would make the host a second writer of a plugin's config, the thing
+"Nothing watches `plugin_configs`" in `apps/api/CLAUDE.md` exists to keep from happening. The audition is
+`SpeechRequest.engineVoice`: the plugin speaks that voice as given, skipping its table, so a voice can be
+heard before any station voice names it. Its audio is written under a one-off key in the sample store and
+removed once read, so an audition is never a sample and never airs.
+
+**A refused upload must not take the station's voice off the air**, which is why every call here goes through
+`PluginInvoker` with `unaccounted`. The breaker quarantines a plugin on its first non-retryable failure
+(`config`, `auth`), and the same plugin is the one speaking every break: a 403 from a server that wanted a
+management token would otherwise have silenced the station until somebody reloaded the plugin. An unaccounted
+call still respects an OPEN breaker; it only neither opens nor closes one. `make` maps a plugin's refusal
+(`config`, `auth`, `forbidden`, `not_found`, `unsupported`) to 400 with the plugin's own message and anything
+else to 502.
+
+**What each engine can make is what its server can take, and nothing is built around a server that cannot.**
+Rhapsode creates a voice from a clip, a voicepack read as data, or a blend, over its management route (loopback
+or `management.token`, which the plugin holds as a `secret` sent only to `baseUrl`), and creating under an id it
+has REPLACES. Chatterbox's server takes `.wav` and `.mp3` into its predefined voices and SKIPS a filename it
+already holds while still reporting it uploaded, so the plugin checks the name first and refuses rather than
+claim a replacement that did not happen. Kokoro has no upload route at all, so it offers blends and nothing
+else: `blendRecipe` writes the expression, nothing is persisted, and the table holds the recipe as written.
+Two things were left out on purpose. A Kokoro `.pt` voicepack could only arrive by writing into the server's
+voices directory, and Kokoro loads those with `torch.load`, which would execute a pickle the console uploaded.
+And cloning on ElevenLabs is somebody's real voice, which is a consent question rather than a missing route.
+
+**`host.fetch` carries bytes for this, and `multipartBody` builds the form.** A body is `string |
+Uint8Array<ArrayBuffer>`: the narrow buffer type is what Node's `BodyInit` accepts under TypeScript 6. The
+helper picks a boundary that appears in no part and refuses a name or filename carrying a quote or a line
+break, rather than escape one, because no server here needs either.
+
 ## Pads
 
 

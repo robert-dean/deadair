@@ -167,6 +167,8 @@ export const schedule = {
             off: 'Not on the schedule, so it never airs',
             live: 'A live show: a presenter’s booking, with nothing of its own to play',
             ownHost: 'The station’s own host',
+            takingTurns_one: '{{count}} host taking turns',
+            takingTurns_other: '{{count}} hosts taking turns, one a night',
             sittingIn_one: '{{count}} guest sitting in',
             sittingIn_other: '{{count}} guests sitting in',
             coHosts_one: 'With {{count}} co-host',
@@ -277,6 +279,16 @@ export const schedule = {
             always: 'Every night',
             onNights: 'On these nights',
             atRandom: 'Visiting',
+        },
+        rota: {
+            modeLabel: 'One host, or hosts taking turns',
+            oneHost: 'One host',
+            takeTurns: 'Hosts take turns',
+            label: 'Hosts taking turns',
+            description:
+                'A guest slot: one of these hosts presents each night, and everybody gets one night in every run of that many, in an order nobody can predict and never the same host two nights running. Each presents it as their own show. A way to give the hosts who rarely present an hour of their own.',
+            placeholder: 'Choose the hosts',
+            pickHosts: 'Choose at least one host to take turns',
         },
         guests: {
             label: 'Guest hosts',

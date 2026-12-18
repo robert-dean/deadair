@@ -46,6 +46,7 @@ import { ShowSummary, type ShowSummaryValues } from './show.summary';
 import { FestivalField } from './festival.field';
 import { MixFlowField } from '../mix/mix.flow.field';
 import { GuestHostsField, guestHostsOf, guestRowOf, guestRowProblem, type GuestRow } from './guest.hosts.field';
+import { HostModeField, RotatingHostsField } from './rotating.hosts.field';
 import { BLANK_RULE, datesIn, inputOfRule, ruleDraftOf, type RuleDraft } from './occasions.edits';
 import { ResumePlaylistField } from './playlist.resume.field';
 import { ShufflePlaylistField } from './playlist.shuffle.field';
@@ -138,6 +139,7 @@ export function SlotEditorForm({
             // The rows draw their own problems; this only stops the save and says one is there.
             guestHosts: rows => (rows.some(row => guestRowProblem(row) !== undefined) ? t('slot.guests.unfinished') : undefined),
             coHosts: rows => (rows.some(row => guestRowProblem(row) !== undefined) ? t('slot.guests.unfinished') : undefined),
+            rotatingHosts: (value, values) => (values.takeTurns && value.length === 0 ? t('slot.rota.pickHosts') : undefined),
         },
     });
 
@@ -191,8 +193,15 @@ export function SlotEditorForm({
             // Unticked sends `false`, and ticked sends nothing unless the slot was dry, since a rewrite
             // that leaves it out keeps what the slot had: absent is yes.
             ...(values.beds ? (slot?.beds === false ? { beds: true } : {}) : { beds: false }),
-            ...(values.personaId ? { personaId: values.personaId } : {}),
-            ...(guestHostsOf(values.guestHosts).length === 0 ? {} : { guestHosts: guestHostsOf(values.guestHosts) }),
+            // A guest slot has no host of its own and nobody sitting in; its hosts take turns. Going back
+            // to one host sends an empty list, since a rewrite that leaves the list out keeps it.
+            ...(values.takeTurns
+                ? { rotatingHosts: values.rotatingHosts }
+                : {
+                      ...(values.personaId ? { personaId: values.personaId } : {}),
+                      ...(guestHostsOf(values.guestHosts).length === 0 ? {} : { guestHosts: guestHostsOf(values.guestHosts) }),
+                      ...((slot?.rotatingHosts?.length ?? 0) > 0 ? { rotatingHosts: [] } : {}),
+                  }),
             ...(guestHostsOf(values.coHosts).length === 0 ? {} : { coHosts: guestHostsOf(values.coHosts) }),
             ...(values.brief.trim() ? { brief: values.brief.trim() } : {}),
             // An empty box is no bound rather than a zero, and the two ends are independent: a lower
@@ -445,24 +454,36 @@ export function SlotEditorForm({
                     {live ? undefined : (
                         <>
                             <ShowSectionFrame section="presents">
-                                <HostField {...form.getInputProps('personaId')} />
-                                {/* Under the host it sits in for. */}
-                                <GuestHostsField
-                                    rows={form.values.guestHosts}
-                                    onChange={rows => form.setFieldValue('guestHosts', rows)}
-                                    {...(form.values.personaId ? { ownHostId: form.values.personaId } : {})}
-                                    {...(form.errors.guestHosts === undefined ? {} : { errors: form.values.guestHosts.map(guestRowProblem) })}
-                                    taken={form.values.coHosts.map(row => row.personaId)}
-                                />
+                                <HostModeField takeTurns={form.values.takeTurns} onChange={value => form.setFieldValue('takeTurns', value)} />
+                                {form.values.takeTurns ? (
+                                    <RotatingHostsField
+                                        value={form.values.rotatingHosts}
+                                        onChange={value => form.setFieldValue('rotatingHosts', value)}
+                                        taken={form.values.coHosts.map(row => row.personaId)}
+                                        {...(typeof form.errors.rotatingHosts === 'string' ? { error: form.errors.rotatingHosts } : {})}
+                                    />
+                                ) : (
+                                    <>
+                                        <HostField {...form.getInputProps('personaId')} />
+                                        {/* Under the host it sits in for. */}
+                                        <GuestHostsField
+                                            rows={form.values.guestHosts}
+                                            onChange={rows => form.setFieldValue('guestHosts', rows)}
+                                            {...(form.values.personaId ? { ownHostId: form.values.personaId } : {})}
+                                            {...(form.errors.guestHosts === undefined ? {} : { errors: form.values.guestHosts.map(guestRowProblem) })}
+                                            taken={form.values.coHosts.map(row => row.personaId)}
+                                        />
+                                    </>
+                                )}
 
                                 {/* Beside the host, rather than instead of them. */}
                                 <GuestHostsField
                                     role="cohost"
                                     rows={form.values.coHosts}
                                     onChange={rows => form.setFieldValue('coHosts', rows)}
-                                    {...(form.values.personaId ? { ownHostId: form.values.personaId } : {})}
+                                    {...(form.values.personaId && !form.values.takeTurns ? { ownHostId: form.values.personaId } : {})}
                                     {...(form.errors.coHosts === undefined ? {} : { errors: form.values.coHosts.map(guestRowProblem) })}
-                                    taken={form.values.guestHosts.map(row => row.personaId)}
+                                    taken={form.values.takeTurns ? form.values.rotatingHosts : form.values.guestHosts.map(row => row.personaId)}
                                 />
                             </ShowSectionFrame>
                             <ShowSectionFrame section="music">
@@ -771,6 +792,10 @@ interface FormValues {
     guestHosts: GuestRow[];
     /** Who presents beside the host, and when. The same rows, with "every night" offered too. */
     coHosts: GuestRow[];
+    /** Whether this is a guest slot, whose hosts take turns. Then the host and guest hosts are not sent. */
+    takeTurns: boolean;
+    /** A guest slot's hosts, by id. Kept while one host is chosen, so switching back loses nothing. */
+    rotatingHosts: string[];
     mode: ScheduleSlot['mode'];
     onEnd: ScheduleSlot['onEnd'];
 }
@@ -829,6 +854,8 @@ function valuesOf(target?: EditorTarget): FormValues {
         writerOrder: writerOrderChoice(slot?.writerOrder),
         guestHosts: (slot?.guestHosts ?? []).map(guestRowOf),
         coHosts: (slot?.coHosts ?? []).map(guestRowOf),
+        takeTurns: (slot?.rotatingHosts?.length ?? 0) > 0,
+        rotatingHosts: [...(slot?.rotatingHosts ?? [])],
         mode: slot?.mode ?? 'rotation',
         onEnd: slot?.onEnd ?? 'extend',
     };
@@ -856,8 +883,9 @@ function summaryOf(values: FormValues, special: boolean): ShowSummaryValues {
         yearly: values.yearly,
         enabled: values.enabled,
         live: special && values.live,
-        personaId: values.personaId,
-        guestCount: values.guestHosts.length,
+        personaId: values.takeTurns ? '' : values.personaId,
+        guestCount: values.takeTurns ? 0 : values.guestHosts.length,
+        rotaCount: values.takeTurns ? values.rotatingHosts.length : 0,
         coHostCount: values.coHosts.length,
         sourceKind: splitSource(values.source)?.kind,
         mode: values.mode,

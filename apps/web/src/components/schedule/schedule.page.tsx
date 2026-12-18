@@ -510,6 +510,7 @@ function bodyOf(slot: ScheduleSlot): ScheduleSlotInput {
         ...(slot.live === true ? { live: true } : {}),
         ...(slot.guestHosts === undefined ? {} : { guestHosts: slot.guestHosts.map(guest => ({ ...guest })) }),
         ...(slot.coHosts === undefined ? {} : { coHosts: slot.coHosts.map(coHost => ({ ...coHost })) }),
+        ...(slot.rotatingHosts === undefined ? {} : { rotatingHosts: [...slot.rotatingHosts] }),
         mode: slot.mode,
         onEnd: slot.onEnd,
     };

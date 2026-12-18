@@ -13,6 +13,7 @@ import { PageHeader } from '../shared/page.header';
 import { PageSkeleton } from '../shared/page.skeleton';
 import { QueryView } from '../shared/query.view';
 import { severityColor } from '../shared/status';
+import { VoiceMakingCard } from './voice.making.card';
 import { useVoicePreview } from './voice.preview';
 
 /**
@@ -160,6 +161,8 @@ export function VoicesPage() {
                     />
                 </Text>
             ) : undefined}
+
+            <VoiceMakingCard />
         </Stack>
     );
 }

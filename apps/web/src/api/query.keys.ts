@@ -142,6 +142,8 @@ export const queryKeys = {
      */
     voices: {
         list: () => ['voices', 'list'] as const,
+        /** What each speech plugin can make a voice from. Asked of the plugins, so it changes only when they do. */
+        making: () => ['voices', 'making'] as const,
     },
     /**
      * What the station's track fetcher holds by way of a Spotify login. One key: it is one reading

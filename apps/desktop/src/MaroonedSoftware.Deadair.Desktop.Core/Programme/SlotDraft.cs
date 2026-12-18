@@ -64,7 +64,7 @@ public sealed record SlotDraft
 
     /// <summary>
     /// What this editor does not draw and must still send back, because <c>PUT</c> replaces the row:
-    /// a slot's mood and energy stages, a special's dates, its guest hosts and co-hosts, whether it resumes its playlist,
+    /// a slot's mood and energy stages, a special's dates, its guest hosts, co-hosts and hosts taking turns, whether it resumes its playlist,
     /// whether its host talks and reads out chart positions, its request show and how many records
     /// follow a request, its own repeat window, artist cooldown and per-artist cap, and which writer
     /// it asks first. Without them, saving a special here would turn Halloween into a show every
@@ -114,6 +114,7 @@ public sealed record SlotDraft
                 Recurrence = slot.Recurrence,
                 GuestHosts = slot.GuestHosts,
                 CoHosts = slot.CoHosts,
+                RotatingHosts = slot.RotatingHosts,
                 ResumePlaylist = slot.ResumePlaylist,
                 ShufflePlaylist = slot.ShufflePlaylist,
                 Live = slot.Live,
@@ -242,6 +243,7 @@ public sealed record SlotDraft
             Recurrence = Kept.Recurrence,
             GuestHosts = Kept.GuestHosts,
             CoHosts = Kept.CoHosts,
+            RotatingHosts = Kept.RotatingHosts,
             ResumePlaylist = Kept.ResumePlaylist,
             ShufflePlaylist = Kept.ShufflePlaylist,
             Live = Kept.Live,
@@ -360,6 +362,9 @@ public sealed record SlotPassthrough
 
     /// <summary>Who presents beside the slot's host, and when; set on the web console.</summary>
     public List<SlotCoHost>? CoHosts { get; init; }
+
+    /// <summary>A guest slot's hosts, who take turns presenting it; set on the web console.</summary>
+    public List<string>? RotatingHosts { get; init; }
 
     /// <summary>Whether a playlist slot picks its playlist up where it left off; set on the web console.</summary>
     public bool? ResumePlaylist { get; init; }

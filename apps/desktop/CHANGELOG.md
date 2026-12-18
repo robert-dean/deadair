@@ -8,6 +8,10 @@ changes are in the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-17
+
+- A character's notebook now lists the notes the station has stopped using under Resting, apart from the ones in use, with Use again to put one back. The setting that lets the station stop using notes that are not landing (off unless you turn it on) now sits with the presenter name and the story wait at the top of Voice, Characters. Before, a rested note was listed as in use here while the station had stopped carrying it.
+
 ## [0.19.3] — 2026-12-01
 
 - Signing out now ends the sign-in on the station as well as on this device, even when the app has not talked to the station for a while. Before, an app that signed out with an expired token forgot its own copy and left the sign-in valid on the station for up to thirty days.
@@ -228,7 +232,8 @@ changes are in the [root changelog](../../CHANGELOG.md).
   address on first run. Listening needs no account; the desk appears when you sign in as the
   operator.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.3...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/desktop-v0.20.0...HEAD
+[0.20.0]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.3...desktop-v0.20.0
 [0.19.3]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.2...desktop-v0.19.3
 [0.19.2]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.1...desktop-v0.19.2
 [0.19.1]: https://github.com/robert-dean/deadair/compare/desktop-v0.19.0...desktop-v0.19.1

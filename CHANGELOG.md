@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.113.0] — 2026-12-17
+
+- A news story that has moved on since the station read it is now read again as an update, rather than skipped as a story already heard. When a second newsroom's headline for an event the station has already covered was published after that bulletin and carries a new figure ("Death toll from Texas floods climbs to 104" after "At least 24 dead"), the bulletin reads it and the presenter is told it is an update and to lead with what changed. A later copy of the same news with nothing new in its headline is still passed over. It is on by default; Settings, Bulletins, "Read a story again when it has moved on" turns it off.
+- Settings has a new **Backup** section. **Take a backup** downloads everything you have set up as one file: settings, plugin settings, your ratings of artists, albums and songs, pronunciations, soundboard racks, characters, playlists, break kinds, the format clock, occasions and the timetable, with a box per part to leave any out. **Merge a backup in** reads a file and shows what it would add, change and leave out before anything is written, then imports it when you say so. It merges: nothing here is deleted, a character, break kind or playlist you already have is left alone, and what arrives with an off switch arrives switched off (plugins included), while pronunciations arrive as suggestions to accept. Passwords, keys and account connections are never in the file, so the preview lists the ones to enter again. The audio of your soundboard sounds and idents is not in the file either: a rack finds its sounds by name in the pads directory, so copy that directory across too.
+
 ## [0.112.0] — 2026-12-17
 
 - A character's notebook can now let go of notes that are not landing. With **Let characters stop using notes that are not landing** on, under **Settings for presenters** on the Presenting now strip at the top of Voice, Characters (it is off by default), a note the station wrote in a character's notebook stops being used in breaks once you have disliked at least two breaks it was in, and more than you liked. Nothing is deleted: the note moves under **Resting** in the character's notebook, and **Use again**, or editing it, puts it back in use with a clean slate. Notes you wrote yourself are never rested, and nothing happens until you rate breaks. Only breaks written from now on count, because the station has only just started recording which notes each break used.
@@ -2221,7 +2226,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.112.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.113.0...HEAD
+[0.113.0]: https://github.com/robert-dean/deadair/compare/v0.112.0...v0.113.0
 [0.112.0]: https://github.com/robert-dean/deadair/compare/v0.111.0...v0.112.0
 [0.111.0]: https://github.com/robert-dean/deadair/compare/v0.110.1...v0.111.0
 [0.110.1]: https://github.com/robert-dean/deadair/compare/v0.110.0...v0.110.1

@@ -3,7 +3,14 @@ import { Injectable } from 'injectkit';
 import { httpError } from '@maroonedsoftware/errors';
 import { Logger } from '@maroonedsoftware/logger';
 import { isMultipartFieldData, type MultipartBody, type MultipartData } from '@maroonedsoftware/multipart';
-import { isPluginError, isSpeechVoiceName, type SpeechVoiceDraft, type SpeechVoiceMade, type SpeechVoiceMaking } from '@deadair/plugin-sdk';
+import {
+    isMultipartContentType,
+    isPluginError,
+    isSpeechVoiceName,
+    type SpeechVoiceDraft,
+    type SpeechVoiceMade,
+    type SpeechVoiceMaking,
+} from '@deadair/plugin-sdk';
 import type { SpeechPlugin } from '#modules/plugins/plugin.capabilities.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { SEGMENT_CONTENT_TYPES } from './segment.store.js';
@@ -106,6 +113,12 @@ export class VoiceMakingService {
             throw httpError(415).withDetails({
                 message: `${offerName(offer)} makes a voice from ${offer.clips.formats.join(', ')}, and that file is none of them`,
             });
+        }
+
+        // Both plugins that take a file write its type into a header of the form they send on, and the
+        // form's own refusal would reach the operator as the speech server failing.
+        if (!isMultipartContentType(upload.mimeType)) {
+            throw httpError(400).withDetails({ message: "that file's content type carries a line break or another control character" });
         }
 
         const label = readField(fields, 'label')?.trim();

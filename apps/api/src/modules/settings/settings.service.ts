@@ -92,7 +92,12 @@ export class SettingsService {
         }
 
         const derived = { ...derivedSettings(this.config), ...derivedModels(await this.defaultModel()) };
-        return { descriptors: [...SETTING_DESCRIPTORS], values, configured, derived };
+        return {
+            descriptors: SETTING_DESCRIPTORS.map(({ neverFromFile: _neverFromFile, ...descriptor }) => descriptor),
+            values,
+            configured,
+            derived,
+        };
     }
 
     /**

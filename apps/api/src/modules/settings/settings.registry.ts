@@ -280,6 +280,17 @@ export interface SettingDescriptor extends ConfigField {
      * edited beside the thing it explains. See the groups' own note below.
      */
     group: SettingGroup;
+    /**
+     * True for a setting that decides who can get into this station, so it is only ever typed here:
+     * a settings file leaves it out, and an import refuses it and says so.
+     *
+     * A file can come from somebody else, and writing one of these from it can hand the station over.
+     * An identity provider that vouches for the operator's address signs in as the operator, and so
+     * does whoever runs the mail server an emailed sign-in link goes through. Everything in the
+     * `signin` group carries it (a test holds that), and so does the mail server. The server's own
+     * business: {@link SettingsService} takes it off what the console is sent.
+     */
+    neverFromFile?: true;
 }
 
 /**
@@ -2523,6 +2534,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.host,
+        neverFromFile: true,
         label: 'SMTP server',
         type: 'string',
         default: '',
@@ -2531,6 +2543,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.port,
+        neverFromFile: true,
         label: 'Port',
         type: 'number',
         default: MAIL_DEFAULTS.port,
@@ -2542,6 +2555,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.secure,
+        neverFromFile: true,
         label: 'TLS from the first byte',
         type: 'boolean',
         default: MAIL_DEFAULTS.secure,
@@ -2551,6 +2565,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.verifyCertificate,
+        neverFromFile: true,
         label: "Check the server's certificate",
         type: 'boolean',
         default: MAIL_DEFAULTS.verifyCertificate,
@@ -2563,6 +2578,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.user,
+        neverFromFile: true,
         label: 'Username',
         type: 'string',
         default: '',
@@ -2572,6 +2588,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.password,
+        neverFromFile: true,
         label: 'Password',
         type: 'secret',
         dependsOn: MAIL_KEYS.host,
@@ -2582,6 +2599,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.from,
+        neverFromFile: true,
         label: 'Sends from',
         type: 'string',
         default: '',
@@ -2642,6 +2660,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: SIGNIN_KEYS.providers,
+        neverFromFile: true,
         label: 'Identity providers',
         type: 'list',
         placeholder: 'No providers, so the sign-in page offers a password and an emailed link only.',
@@ -2657,6 +2676,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: SIGNIN_KEYS.allowlist,
+        neverFromFile: true,
         label: 'Who may join through a provider',
         type: 'text',
         default: '',
@@ -2670,6 +2690,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: SIGNIN_KEYS.androidCertificates,
+        neverFromFile: true,
         label: 'Android builds that may use passkeys',
         type: 'text',
         default: '',
@@ -2688,6 +2709,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: OAUTH_KEYS.enabled,
+        neverFromFile: true,
         label: 'Let apps connect as you',
         type: 'boolean',
         default: OAUTH_DEFAULTS.enabled,
@@ -2699,6 +2721,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: OAUTH_KEYS.dynamicRegistration,
+        neverFromFile: true,
         label: 'Apps may register themselves',
         type: 'boolean',
         default: OAUTH_DEFAULTS.dynamicRegistration,
@@ -2710,6 +2733,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: OAUTH_KEYS.clientMetadataHosts,
+        neverFromFile: true,
         label: 'Hosts an app may describe itself from',
         type: 'string',
         default: '',

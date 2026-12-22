@@ -214,7 +214,8 @@ public sealed record InvitationPreview
 /// <summary>
 /// The station's settings as a file, to keep or to take to another station. Holds what an operator set
 /// and nothing the station worked out. A credential never travels in one: the file names which were
-/// set where it came from, so an import can say which to enter again
+/// set where it came from, so an import can say which to enter again. Nor do the settings that decide
+/// who can sign in, the mail server among them: an import leaves those as they are
 /// </summary>
 public sealed record SettingsFile
 {
@@ -226,7 +227,7 @@ public sealed record SettingsFile
     [JsonPropertyName("version")]
     public required long Version { get; init; }
 
-    /// <summary>Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent</summary>
+    /// <summary>Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent, and so are the sign-in and mail server settings</summary>
     [JsonPropertyName("values")]
     public required Dictionary<string, JsonElement> Values { get; init; }
 

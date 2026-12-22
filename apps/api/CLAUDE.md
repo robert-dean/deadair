@@ -62,6 +62,11 @@ refuses a save that keeps it while that address moves to another origin, exactly
 allowed to save the mail settings could point the station at their own SMTP server and be handed the
 password. The reasoning is in `packages/plugin-sdk/CLAUDE.md` under "Config fields".
 
+**A setting that decides who can get in is marked `neverFromFile`**, so a settings or backup file neither
+carries it nor writes it. Everything in the `signin` group and the mail server's own fields have it, and a test
+fails on a new one without it. The reasoning is in `docs/internals/backup.md` under "Settings travel, and a
+credential never does".
+
 **A `number` shares its RANGE for the same reason it shares its default, and the two sides of that range
 answer differently on purpose**: the resolver CLAMPS, because it is reading a row that is already stored and a
 setting that refuses to load stops the walk behind it, while `serializeSetting` REFUSES, because that is

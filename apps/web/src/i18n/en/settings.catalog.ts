@@ -116,14 +116,14 @@ export const settings = {
             title: 'Take a backup',
             intro: 'Everything you have set up, as one file: settings, plugins, characters, playlists, the clock, the timetable and the rest. The music itself stays with your providers, and the listening history stays here.',
             footnote:
-                'Passwords, keys and account connections are never in the file. It names which ones were set, so an import can tell you what to enter again.',
+                'Passwords, keys and account connections are never in the file. It names which ones were set, so an import can tell you what to enter again. The sign-in and mail server settings are not in it either: on another station you set those up by hand.',
             button: 'Download backup',
             failedTitle: 'The backup was not taken',
             failed: 'The station did not answer with a file.',
         },
         import: {
             title: 'Merge a backup in',
-            intro: 'Choose a backup file to see what it would change before anything is written. It merges: nothing here is deleted, a playlist this station already has is left alone, and what arrives switched off stays off until you turn it on.',
+            intro: 'Choose a backup file to see what it would change before anything is written. It merges: nothing here is deleted, a playlist this station already has is left alone, and what arrives switched off stays off until you turn it on. Who can sign in is never changed by a file, so the sign-in and mail server settings stay as they are.',
             choose: 'Choose a backup file',
             chooseAnother: 'Choose another file',
             unreadable: '{{name}} is not a deadair backup file.',

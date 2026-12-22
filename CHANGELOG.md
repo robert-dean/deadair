@@ -9,6 +9,13 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.114.1] — 2026-12-22
+
+- Making a voice from a clip now refuses a file whose content type carries a line break or another control character, and says so, instead of passing it on to the speech server. For plugin authors, `multipartBody` throws on such a `contentType`, and `isMultipartContentType` checks one first. Types with parameters, quoted ones included, work as before.
+- koa moves to 3.3.1 and its router to 15.7.2 for security advisories. In koa, a crafted Host header could get past its validation and end up in a URL built from the request, which the station puts only in the text of a not-found answer and its log line. In the router, a check attached to a whole router could be skipped by some request paths. The station attaches its checks to the application or to each route instead, so it was not exposed.
+- Questions the station asks through a connected app, before it deletes or stops something, can no longer use up its database connections and stall everything else while they wait. The station holds at most a third of its connections for open questions (three, by default) and refuses another with a message saying so, changing nothing. It also stops waiting as soon as the app disconnects or cancels, rather than holding on for the full two minutes.
+- Importing a backup no longer changes who can sign in to your station. A backup from somebody else could add their own identity provider, or point the station at their mail server, and use it to sign in as you. The identity providers, the list of who may join through one, the other sign-in settings and the mail server are now left as they are whatever the file holds, and the preview names each one it left alone. New backups leave them out too, so when you move to another station, set up sign-in and mail there by hand. Older backups still import everything else.
+
 ## [0.114.0] — 2026-12-18
 
 - A slot on the schedule can now be a guest slot: choose Hosts take turns under Who presents it and pick the hosts, and each night one of them presents it as their own show. Everybody on the list gets one night in every run of that many, in an order nobody can predict and never the same host two nights running, so the hosts who rarely get the air have an hour of their own. Co-hosts still sit beside whoever presents; a guest slot has no host of its own and no guest hosts sitting in. The list travels in schedule files, and saving the slot from the desktop app keeps it.
@@ -2231,7 +2238,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.114.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.114.1...HEAD
+[0.114.1]: https://github.com/robert-dean/deadair/compare/v0.114.0...v0.114.1
 [0.114.0]: https://github.com/robert-dean/deadair/compare/v0.113.0...v0.114.0
 [0.113.0]: https://github.com/robert-dean/deadair/compare/v0.112.0...v0.113.0
 [0.112.0]: https://github.com/robert-dean/deadair/compare/v0.111.0...v0.112.0

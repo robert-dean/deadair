@@ -596,10 +596,22 @@ Reads and the other writes run as before (an operation such as skip keeps its ow
 in its `mcp` description), which was the call made on 2026-11-30: the line is at destroying,
 stopping and emptying the running order, because asking before every change would be asked past.
 Every confirmation is logged at `info` beside the call's own line, as `mcp: call_api confirmation`
-with the operation, the grant and `accepted`, `declined`, `cancelled`, `unanswered` or `unavailable`.
-The two minutes are short on purpose: the call holds its request's transaction, and so one pooled
-connection, while the question is open. The time spent waiting does not count against the library's
-request timeout, which pauses while the person reads. No listed tool says `confirm`, and a test in
+with the operation, the grant and `accepted`, `declined`, `cancelled`, `unanswered`, `unavailable`,
+`busy` or `withdrawn`.
+
+**Open questions are held to a third of the database pool** (`PendingConfirmations`,
+`confirmationLimit`: three on the default `DATABASE_POOL_MAX` of ten). The call holds its request's
+transaction, and so one pooled connection, while the question is open, and the answer is a separate
+request that needs a connection of its own, so ten open questions would have stalled the station until
+they timed out. One past the limit is refused before anybody is asked, logged as `busy`, and changes
+nothing. Asking before the transaction opens was the other choice, and it was not taken because the
+request's services are resolved holding that transaction: letting it go mid call would need a second
+scope, with the caller authorized again in it. A place is given back on any answer, on the two minute
+timeout and on an error, and also when the app gives up (`withdrawn`), which the SDK does not end by
+itself: a dropped connection is watched for on the response, and a cancelled call has its response
+ended, since the protocol gives it no answer and its stream would otherwise keep the connection.
+
+The time spent waiting does not count against the library's request timeout, which pauses while the person reads. No listed tool says `confirm`, and a test in
 `tests/mcp/call.api.tool.test.ts` keeps it that way, since a listed tool runs without `call_api` and
 so without the question; `tests/mcp/api.catalog.test.ts` names the operations flagged beyond the
 destructive ones, so adding one is a decision somebody sees.

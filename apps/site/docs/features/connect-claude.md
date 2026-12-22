@@ -66,7 +66,8 @@ and what it was given, and runs it only if you say yes. That question comes from
 from Claude, so something Claude read along the way cannot answer it for you. If you say no, or do not
 answer within two minutes, nothing changes. This needs an app that can show the station's questions
 (MCP elicitation); one that cannot is refused those operations, and you do them in the console
-instead. The station does not ask about anything else.
+instead. The station does not ask about anything else. It keeps only a few questions open at once
+(three, unless its database pool was resized), and refuses another until one of them is answered.
 
 When it connects, Claude is told what the station is and where everything is: how these tools fit
 together, that it may read the station's settings but not change them, and which operation does

@@ -1,9 +1,17 @@
 import { Injectable } from 'injectkit';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import { getOAuthSessionClaim } from '@maroonedsoftware/authentication';
-import { mcpElicitationSupport, requireMcpAuthenticationSession, type McpToolContext, type McpToolHandler } from '@maroonedsoftware/mcp';
+import { ServerKitContext } from '@maroonedsoftware/koa';
+import {
+    mcpElicitationSupport,
+    requireMcpAuthenticationSession,
+    type McpElicit,
+    type McpToolContext,
+    type McpToolHandler,
+} from '@maroonedsoftware/mcp';
 import { AuthorizationContext } from '#modules/permissions/authorization.context.js';
 import { McpToolCatalog } from './mcp.tools.js';
+import { PendingConfirmations } from './pending.confirmations.js';
 import { catalogEntries, closestNames, didYouMean, mayUse, type CatalogEntry } from './api.catalog.js';
 
 export const CALL_API_TOOL = 'call_api';
@@ -14,7 +22,8 @@ export const RESULT_CHAR_LIMIT = 12_000;
 /**
  * How long a destructive operation waits for the person to answer before it is refused. Two minutes,
  * not the library's five: the call holds its request's database transaction, and so one pooled
- * connection, for as long as the question is open.
+ * connection, for as long as the question is open. How many may be open at once is held to a share of
+ * the pool by {@link PendingConfirmations}, since the answer needs a connection of its own.
  */
 export const CONFIRMATION_TIMEOUT_MS = 120_000;
 
@@ -43,8 +52,9 @@ type Json = Record<string, unknown>;
  * operation and what it was given. Only an explicit yes runs it. This is the server's check, not the
  * model's: text the model has read (a feed item, a note, a listener's request) can talk a model into a
  * call, and it cannot answer a question put to the person. A client that cannot be asked (it did not
- * declare elicitation, or it keeps no session) is refused and pointed at the console. Reads and the
- * other writes run as they always did.
+ * declare elicitation, or it keeps no session) is refused and pointed at the console, and so is a
+ * question past the number the station will hold open at once ({@link PendingConfirmations}). Reads and
+ * the other writes run as they always did.
  *
  * Every call is logged once, with the operation, the grant and the outcome, so what connected apps
  * actually do with the station can be read back and the listed set grown from it. A batch logs each
@@ -86,7 +96,10 @@ export class CallApiTool implements McpToolHandler {
 
     private entries?: CatalogEntry[];
 
-    constructor(private readonly catalog: McpToolCatalog) {}
+    constructor(
+        private readonly catalog: McpToolCatalog,
+        private readonly pending: PendingConfirmations,
+    ) {}
 
     async handle(args: Json, context: McpToolContext): Promise<CallToolResult> {
         requireMcpAuthenticationSession(context);
@@ -142,22 +155,32 @@ export class CallApiTool implements McpToolHandler {
             );
         }
 
-        let action: string;
-        try {
-            const answer = await context.elicit(
-                { message: confirmationMessage(entry, call.arguments), requestedSchema: { type: 'object', properties: {} } },
-                { timeoutMs: CONFIRMATION_TIMEOUT_MS },
+        const release = this.pending.take();
+        if (release === undefined) {
+            record('busy');
+            return refusal(
+                `The station is already waiting on as many questions as it will hold open at once, so nobody was asked about ${call.name} and it was not run. Nothing was changed. Try again once the open questions are answered, or do it from the station's console.`,
             );
-            action = answer.action;
+        }
+
+        let action: Answer;
+        try {
+            action = await ask(context.elicit, confirmationMessage(entry, call.arguments), context);
         } catch (error) {
             record('unanswered');
             context.logger.warn('mcp: call_api confirmation failed', { operation: call.name, grantId, error });
             return refusal(`The person did not answer the station's question about ${call.name} in time, so it was not run. Nothing was changed.`);
+        } finally {
+            release();
         }
 
         if (action === 'accept') {
             record('accepted');
             return undefined;
+        }
+        if (action === 'withdrawn') {
+            record('withdrawn');
+            return refusal(`The app stopped waiting before the person answered, so ${call.name} was not run. Nothing was changed.`);
         }
         record(action === 'cancel' ? 'cancelled' : 'declined');
         return refusal(`The person declined ${call.name}, so it was not run and nothing was changed. Do not run it again unless they ask.`);
@@ -222,7 +245,43 @@ export class CallApiTool implements McpToolHandler {
 export const BATCH_LIMIT = 5;
 
 /** What a confirmation came to, as the log records it. */
-type ConfirmationOutcome = 'accepted' | 'declined' | 'cancelled' | 'unanswered' | 'unavailable';
+type ConfirmationOutcome = 'accepted' | 'declined' | 'cancelled' | 'unanswered' | 'unavailable' | 'busy' | 'withdrawn';
+
+/** What the person said, or `withdrawn` when the app hung up or cancelled the call before they said it. */
+type Answer = 'accept' | 'decline' | 'cancel' | 'withdrawn';
+
+/**
+ * Puts one question to the person, and stops waiting as soon as the app does. Throws when it times out.
+ *
+ * Neither way an app gives up ends the wait, or the request, by itself. A dropped connection leaves the
+ * SDK waiting for the full timeout, and a yes arriving then would run against a request whose scope is
+ * gone. A cancelled call is given no answer, as the protocol has it, so its event stream would stay open
+ * with the transaction and its connection behind it: ending the response here is what lets those go.
+ */
+async function ask(elicit: McpElicit, message: string, context: McpToolContext): Promise<Answer> {
+    const res = context.container?.get(ServerKitContext).res;
+    if (res?.closed) return 'withdrawn';
+
+    let hungUp = () => {};
+    const closed = new Promise<Answer>(resolve => {
+        hungUp = () => resolve('withdrawn');
+        res?.once('close', hungUp);
+    });
+    try {
+        const answered = elicit({ message, requestedSchema: { type: 'object', properties: {} } }, { timeoutMs: CONFIRMATION_TIMEOUT_MS });
+        return await Promise.race([answered.then(answer => answer.action), closed]);
+    } catch (error) {
+        if (!cancelledByApp(context.signal)) throw error;
+        res?.end();
+        return 'withdrawn';
+    } finally {
+        res?.off('close', hungUp);
+    }
+}
+
+/** The call's signal also carries the library's own time limit, which is answered normally; anything else is the app's. */
+const cancelledByApp = (signal: AbortSignal | undefined): boolean =>
+    signal?.aborted === true && (signal.reason as { name?: string } | undefined)?.name !== 'TimeoutError';
 
 /** The most argument lines a confirmation shows, and the most characters of any one value. */
 const SUMMARY_LINES = 12;

@@ -11,10 +11,12 @@ import {
     McpSessionRegistry,
     McpToolHandlerMap,
 } from '@maroonedsoftware/mcp';
+import { databasePoolMax } from '#modules/data/database.pool.js';
 import { buildVersion } from '#modules/shared/build.revision.js';
 import { urlOrigin } from '#modules/shared/url.origin.js';
 import { McpToolCatalog, registerMcpCatalog, registerMcpToolClasses, registerMcpTools } from '#src/mcp/mcp.tools.js';
 import { CALL_API_TOOL, CallApiTool } from '#src/mcp/call.api.tool.js';
+import { confirmationLimit, PendingConfirmations } from '#src/mcp/pending.confirmations.js';
 import { SEARCH_API_TOOL, SearchApiTool } from '#src/mcp/search.api.tool.js';
 import { WHOAMI_TOOL, WhoAmITool } from '#src/mcp/whoami.tool.js';
 import { HELP_TOOL, STATION_INSTRUCTIONS, stationHelpTool } from '#src/mcp/station.instructions.js';
@@ -104,6 +106,7 @@ export const McpModule: ServerKitModule = {
         registry.register(WhoAmITool).useClass(WhoAmITool).asSingleton();
         registry.register(McpToolCatalog).useFactory(buildMcpCatalog).asSingleton();
         registry.register(SearchApiTool).useClass(SearchApiTool).asSingleton();
+        registry.register(PendingConfirmations).useInstance(new PendingConfirmations(confirmationLimit(databasePoolMax(config))));
         registry.register(CallApiTool).useClass(CallApiTool).asSingleton();
         registry.register(McpToolHandlerMap).useFactory(buildMcpTools).asSingleton();
         // Empty, and registered anyway: the server factory takes all three maps, and advertises only

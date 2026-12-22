@@ -13,6 +13,7 @@ import { ServerKitModule } from '@maroonedsoftware/koa';
 import { EmptyUpdateRewriteDialect, KyselyPool, KyselyDefaultPlugins, KyselyPgTypeOverrides } from '@maroonedsoftware/kysely';
 import { CacheProvider } from '@maroonedsoftware/cache';
 import { resolveRuntimeConnection } from './database.connection.js';
+import { databasePoolMax } from './database.pool.js';
 import { describeRedisConnection, resolveRedisConnection } from './redis.connection.js';
 import { IoRedisCacheProvider } from '@maroonedsoftware/cache/ioredis';
 import { errorText } from '#modules/shared/error.text.js';
@@ -25,7 +26,7 @@ export const DataModule: ServerKitModule = {
         // transaction per request), so an unbounded acquire wait (pg default) means a burst of
         // slow requests queues forever with no signal. Cap the pool and time out acquisition.
         // KyselyPool extends pg.Pool, so these are standard pg.PoolConfig options.
-        const runtimePoolMax = numberOr(config, 'DATABASE_POOL_MAX', 10);
+        const runtimePoolMax = databasePoolMax(config);
         const poolTuning = {
             max: runtimePoolMax,
             connectionTimeoutMillis: numberOr(config, 'DATABASE_POOL_CONNECTION_TIMEOUT_MS', 10_000),

@@ -8,7 +8,8 @@
  * The boundary is random and checked against every part, so a file that happened to contain it could
  * not end the form early. A field name or filename with a quote or a line break in it is refused
  * rather than escaped: there is no escaping every server agrees on, and the names a plugin sends are
- * its own.
+ * its own. A file's content type may carry quotes, since a parameter can be quoted
+ * (`audio/ogg; codecs="opus"`), so it is refused only for a line break or another control character.
  */
 
 /** One part of a form: a plain field, or a file. */
@@ -23,7 +24,7 @@ export interface MultipartForm {
 /**
  * The form, as bytes and a content type.
  *
- * @throws Error when a name or filename carries a quote or a line break.
+ * @throws Error when a name or filename carries a quote or a line break, or a content type a control character.
  */
 export function multipartBody(parts: readonly MultipartPart[]): MultipartForm {
     const encoder = new TextEncoder();
@@ -34,7 +35,7 @@ export function multipartBody(parts: readonly MultipartPart[]): MultipartForm {
         const name = headerSafe(part.name);
         let head = `--${boundary}\r\nContent-Disposition: form-data; name="${name}"`;
         if ('filename' in part) {
-            head += `; filename="${headerSafe(part.filename)}"\r\nContent-Type: ${part.contentType ?? 'application/octet-stream'}`;
+            head += `; filename="${headerSafe(part.filename)}"\r\nContent-Type: ${contentTypeSafe(part.contentType ?? 'application/octet-stream')}`;
         }
         chunks.push(encoder.encode(`${head}\r\n\r\n`));
         chunks.push('filename' in part ? part.bytes : encoder.encode(part.value));
@@ -50,6 +51,15 @@ export function multipartBody(parts: readonly MultipartPart[]): MultipartForm {
     }
 
     return { contentType: `multipart/form-data; boundary=${boundary}`, body };
+}
+
+/**
+ * Whether {@link multipartBody} will write this as a file's content type: anything without a line
+ * break or another control character. Exported so a value from a browser can be refused, with a reason,
+ * before a form is built from it.
+ */
+export function isMultipartContentType(value: string): boolean {
+    return !/\p{Cc}/u.test(value);
 }
 
 /** A boundary that appears in no part. Random, so a collision is a retry rather than a failure. */
@@ -74,5 +84,12 @@ function contains(haystack: Uint8Array, needle: Uint8Array): boolean {
 
 function headerSafe(value: string): string {
     if (/["\r\n]/.test(value)) throw new Error(`a multipart name cannot carry a quote or a line break: ${JSON.stringify(value)}`);
+    return value;
+}
+
+function contentTypeSafe(value: string): string {
+    if (!isMultipartContentType(value)) {
+        throw new Error(`a multipart content type cannot carry a line break or another control character: ${JSON.stringify(value)}`);
+    }
     return value;
 }

@@ -118,6 +118,20 @@ describe('VoiceMakingService.uploadClip', () => {
         expect(makeVoice).not.toHaveBeenCalled();
     });
 
+    it('refuses a content type that would break the form it is sent on in, saying so, before the plugin is asked', async () => {
+        const { service, makeVoice } = setup();
+        const fields = { pluginId: 'deadair.rhapsode', engine: 'chatterbox', name: 'x' };
+
+        await expect(service.uploadClip(body({ file: { ...clip, mimeType: 'audio/wav\r\nX-Extra: 1' }, fields }))).rejects.toMatchObject({
+            statusCode: 400,
+            details: { message: expect.stringContaining('content type') },
+        });
+        expect(makeVoice).not.toHaveBeenCalled();
+
+        await service.uploadClip(body({ file: { ...clip, mimeType: 'audio/wav; codecs="1"' }, fields }));
+        expect(makeVoice.mock.calls[0]![1].clip.mime).toBe('audio/wav; codecs="1"');
+    });
+
     it('refuses a name that could be a path, an engine nobody offered, and a plugin that cannot make one', async () => {
         const { service, makeVoice } = setup();
 

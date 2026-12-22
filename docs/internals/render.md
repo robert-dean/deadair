@@ -222,7 +222,10 @@ And cloning on ElevenLabs is somebody's real voice, which is a consent question 
 **`host.fetch` carries bytes for this, and `multipartBody` builds the form.** A body is `string |
 Uint8Array<ArrayBuffer>`: the narrow buffer type is what Node's `BodyInit` accepts under TypeScript 6. The
 helper picks a boundary that appears in no part and refuses a name or filename carrying a quote or a line
-break, rather than escape one, because no server here needs either.
+break, rather than escape one, because no server here needs either. A part's content type may hold quotes
+(`codecs="opus"`) and is refused only for a control character. A clip's comes from the browser, so `uploadClip`
+asks the same `isMultipartContentType` first and answers 400, where the helper's own throw would be a 502 that
+blamed the server.
 
 ## Pads
 

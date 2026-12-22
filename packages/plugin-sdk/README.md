@@ -1376,7 +1376,10 @@ read their voices out of a directory.
   it. The host never writes your voice map: mapping a station voice onto the new
   one stays the operator's, in your settings. To send the file on, build the form
   with `multipartBody(parts)` and pass its `body` and `contentType` to
-  `host.fetch`, which takes bytes as well as text for exactly this.
+  `host.fetch`, which takes bytes as well as text for exactly this. It throws on
+  a name or filename carrying a quote or a line break, and on a `contentType`
+  carrying a line break or another control character; the host has already
+  refused a `clip.mime` like that.
 - Throw with a code that says whose the trouble is. A refusal of THIS request
   (`config`, `auth`, `forbidden`, `not_found`, `unsupported`: a missing token, a
   file the server would not read, a name it will not replace) reaches the

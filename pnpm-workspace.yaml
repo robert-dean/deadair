@@ -58,6 +58,16 @@ overrides:
     'css-select@4>css-what': ^8.1.0
     'css-select@5>css-what': ^8.1.0
     'svgo@3>css-what': ^8.1.0
+    # The website's build. cheerio 1.2.0 is the newest release and it, its tree adapter and its parser stream
+    # all ask for parse5 ^7; the fix is only in 8.1.1, which keeps the `parse`, `parseFragment`,
+    # `serializeOuter`, `html` and `Parser` they call. 8 is ESM-only, which these CommonJS parents load through
+    # require() on Node 20.19+. The adapter stays on 7 because its 8 builds nodes with domhandler 6 and cheerio
+    # is on 5, and the stream stays because cheerio's range stops short of its 8 too, so moving it would only
+    # be a different override. cheerio names no version because Docusaurus pins 1.0.0-rc.12, a prerelease `@1` would miss.
+    # Never in the image.
+    'cheerio>parse5': ^8.1.1
+    'parse5-htmlparser2-tree-adapter@7>parse5': ^8.1.1
+    'parse5-parser-stream@7>parse5': ^8.1.1
     # The Stream Deck plugin. @elgato/utils 0.6.1 (still the one @elgato/streamdeck 3.0.3 pins) asks for
     # zod ^3.25 and the fix is only in 4.6.6, but every import it makes is `zod/v4-mini`, which zod 4
     # still exports. Never in the image.

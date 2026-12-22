@@ -75,7 +75,7 @@
         "@opentelemetry/sdk-trace": "^2.12.1",
         "injectkit": "^1.7.1",
         "ioredis": "^6.0.0",
-        "koa": "^3.3.0",
+        "koa": "^3.3.1",
         "kysely": "^0.29.9",
         "luxon": "^3.7.2",
         "markdown-it": "^15.0.3",

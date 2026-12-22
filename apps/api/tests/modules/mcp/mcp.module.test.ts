@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMcpCatalog, buildMcpConfig, buildMcpTools } from '../../../src/modules/mcp/mcp.module.js';
 import { CallApiTool } from '../../../src/mcp/call.api.tool.js';
 import { McpToolCatalog } from '../../../src/mcp/mcp.tools.js';
+import { PendingConfirmations } from '../../../src/mcp/pending.confirmations.js';
 import { SearchApiTool } from '../../../src/mcp/search.api.tool.js';
 import { WhoAmITool } from '../../../src/mcp/whoami.tool.js';
 
@@ -16,7 +17,7 @@ const container = (() => {
         if (Tool === WhoAmITool) return new WhoAmITool({ get: (_key: string, fallback: unknown) => fallback } as never);
         if (Tool === McpToolCatalog) return catalog;
         if (Tool === SearchApiTool) return new SearchApiTool(catalog);
-        if (Tool === CallApiTool) return new CallApiTool(catalog);
+        if (Tool === CallApiTool) return new CallApiTool(catalog, new PendingConfirmations(3));
         return new Tool();
     };
     const catalog = buildMcpCatalog({ get: resolve } as never);

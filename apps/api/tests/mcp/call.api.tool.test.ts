@@ -3,16 +3,19 @@
 // the catalog is refused, validated and answered exactly as a listed tool is, and that a long answer
 // comes back as whole records with a count rather than as the whole of a table.
 
-import { describe, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateTime } from 'luxon';
 import type { AuthenticationSession } from '@maroonedsoftware/authentication';
 import { httpError } from '@maroonedsoftware/errors';
 import { explainToolErrors, type McpElicit, type McpToolContext } from '@maroonedsoftware/mcp';
 import type { ClientCapabilities } from '@modelcontextprotocol/sdk/types.js';
+import { ServerKitContext } from '@maroonedsoftware/koa';
 import { PolicyService } from '@maroonedsoftware/policies';
 
 import { BATCH_LIMIT, CallApiTool, CONFIRMATION_TIMEOUT_MS, confirmationMessage, RESULT_CHAR_LIMIT, shape } from '../../src/mcp/call.api.tool.js';
 import { McpToolCatalog, registerMcpCatalog, registerMcpTools } from '../../src/mcp/mcp.tools.js';
+import { confirmationLimit, PendingConfirmations } from '../../src/mcp/pending.confirmations.js';
 import { toCatalogEntry } from '../../src/mcp/api.catalog.js';
 import { AuthorizationContext, type UserActor } from '../../src/modules/permissions/authorization.context.js';
 import { PlatformManagePolicy, PlatformViewPolicy, type RequirePolicyContext } from '../../src/modules/policy/policy.mappings.js';
@@ -23,7 +26,8 @@ const ALBUM = '8a4c1f0e-5b2d-4e6f-9a1b-2c3d4e5f6a7b';
 const catalog = new McpToolCatalog();
 for (const [name, handler] of explainToolErrors(registerMcpCatalog({ get: (Tool: new () => unknown) => new Tool() } as never)))
     catalog.set(name, handler);
-const tool = new CallApiTool(catalog);
+const pending = new PendingConfirmations(2);
+const tool = new CallApiTool(catalog, pending);
 
 /** The services the operations under test reach, by class name, as the request's container resolves them. */
 const services = () => ({
@@ -55,7 +59,9 @@ const contextFor = (grants: Array<'view' | 'manage'>, stubs = services(), client
         grant: { id: 'g-1', clientId: 'dyn_1', grants: new Set(grants) },
     };
     const info = vi.fn();
+    const res = Object.assign(new EventEmitter(), { closed: false, end: vi.fn() });
     const scoped = (token: { name?: string }): unknown => {
+        if (token === ServerKitContext) return { res };
         if (token === PolicyService) return policiesFor(actor);
         if (token === AuthorizationContext) return new AuthorizationContext(actor);
         return (stubs as Record<string, unknown>)[token.name ?? ''];
@@ -73,7 +79,7 @@ const contextFor = (grants: Array<'view' | 'manage'>, stubs = services(), client
         container: { get: scoped } as never,
         ...client,
     };
-    return { context, info, stubs };
+    return { context, info, stubs, res };
 };
 
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
@@ -406,6 +412,98 @@ describe('call_api confirming a destructive operation with the person', () => {
         const listed = registerMcpTools({ get: (Tool: new () => unknown) => new Tool() } as never);
         const asked = [...listed.values()].map(handler => toCatalogEntry(handler.definition)).filter(entry => entry.confirm);
         expect(asked.map(entry => entry.name)).toEqual([]);
+    });
+});
+
+describe('call_api holding only so many questions open', () => {
+    // The tool is shared by every test here, as it is by every request, so a place left taken shows.
+    afterEach(() => expect(pending.size).toBe(0));
+
+    it.each(['accept', 'decline', 'cancel'] as const)('gives the place back on %s', async action => {
+        const { context } = contextFor(['view', 'manage'], services(), askingClient(action).client);
+        await tool.handle(REMOVE, context);
+        expect(pending.size).toBe(0);
+    });
+
+    it('gives the place back when the question fails or times out', async () => {
+        const elicit = vi.fn<McpElicit>(async () => {
+            throw new Error('Request timed out');
+        });
+        await tool.handle(REMOVE, contextFor(['view', 'manage'], services(), { elicit }).context);
+        expect(pending.size).toBe(0);
+    });
+
+    it('gives the place back before the confirmed operation runs, and when that fails', async () => {
+        const stubs = services();
+        stubs.DirectorConsoleService.removeOrderItem.mockImplementation(async () => {
+            expect(pending.size).toBe(0);
+            throw httpError(409);
+        });
+        const result = await tool.handle(REMOVE, contextFor(['view', 'manage'], stubs, askingClient('accept').client).context);
+        expect(stubs.DirectorConsoleService.removeOrderItem).toHaveBeenCalledOnce();
+        expect(result.isError).toBe(true);
+    });
+
+    it('refuses the question past the limit without asking it, and says nothing changed', async () => {
+        const held = Array.from({ length: pending.limit }, () => pending.take()!);
+        const { elicit, client } = askingClient('accept');
+        const { context, stubs, info } = contextFor(['view', 'manage'], services(), client);
+
+        const result = await tool.handle(REMOVE, context);
+
+        expect(result.isError).toBe(true);
+        expect(text(result)).toMatch(/already waiting on as many questions .* Nothing was changed/);
+        expect(elicit).not.toHaveBeenCalled();
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([expect.objectContaining({ outcome: 'busy' })]);
+
+        held.forEach(release => release());
+        expect((await tool.handle(REMOVE, context)).isError).toBeUndefined();
+    });
+
+    it('stops waiting when the app hangs up, and a yes after that runs nothing', async () => {
+        let answer!: (value: { action: 'accept'; content: object }) => void;
+        const elicit = vi.fn<McpElicit>(() => new Promise(resolve => (answer = resolve as never)));
+        const { context, stubs, info, res } = contextFor(['view', 'manage'], services(), { elicit });
+
+        const call = tool.handle(REMOVE, context);
+        await vi.waitFor(() => expect(elicit).toHaveBeenCalled());
+        expect(pending.size).toBe(1);
+        res.emit('close');
+
+        expect((await call).isError).toBe(true);
+        expect(pending.size).toBe(0);
+        answer({ action: 'accept', content: {} });
+        await Promise.resolve();
+        expect(stubs.DirectorConsoleService.removeOrderItem).not.toHaveBeenCalled();
+        expect(confirmations(info)).toEqual([expect.objectContaining({ outcome: 'withdrawn' })]);
+        expect(res.listenerCount('close')).toBe(0);
+    });
+
+    it('does not end the response when it was the library that ran out of time, which still answers', async () => {
+        const elicit = vi.fn<McpElicit>(async () => {
+            throw new Error('Request timed out');
+        });
+        const { context, res } = contextFor(['view', 'manage'], services(), { elicit });
+        const signal = AbortSignal.abort(new DOMException('too long', 'TimeoutError'));
+
+        expect(text(await tool.handle(REMOVE, { ...context, signal }))).toMatch(/did not answer/);
+        expect(res.end).not.toHaveBeenCalled();
+    });
+});
+
+describe('PendingConfirmations', () => {
+    it('is held well below the pool, and never lets a question hold the last connection', () => {
+        expect([1, 2, 5, 10, 30].map(confirmationLimit)).toEqual([0, 1, 1, 3, 10]);
+    });
+
+    it('gives a place back once however often it is released', () => {
+        const places = new PendingConfirmations(2);
+        const first = places.take()!;
+        places.take();
+        first();
+        first();
+        expect(places.size).toBe(1);
     });
 });
 

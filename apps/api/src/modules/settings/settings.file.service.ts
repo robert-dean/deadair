@@ -14,6 +14,9 @@ export const SETTINGS_FILE_FORMAT = 'deadair.settings';
 /** The version of the document's shape. It moves only when the shape does, never with the station. */
 export const SETTINGS_FILE_VERSION = 1;
 
+/** Why an import leaves a `neverFromFile` setting as it is, for the operator reading the report. */
+const LEFT_ALONE = 'left as it is, because it decides who can sign in to this station. Enter it by hand under Settings if you want it';
+
 /** What a settings file did to this station, by each setting's label. */
 export interface SettingsFileReading {
     adding: string[];
@@ -34,6 +37,10 @@ export interface SettingsFileReading {
  * design's redacted default ([backup-and-restore](https://github.com/robert-dean/deadair/discussions/6)):
  * a checklist of credentials beats a file that is itself a credential.
  *
+ * Nor does a setting that decides who can get in (`neverFromFile`): the identity providers, the
+ * allowlist, the mail server. A file can come from somebody else, and one of those written from it
+ * can sign its author in as the operator. The export leaves them out and the import refuses them.
+ *
  * The import writes through {@link SettingsService.write} and nothing else, because that is where the
  * reload is deferred until the commit and the stream's files are rendered. Writing the rows directly
  * would leave the running station on its old settings with the console showing the new ones.
@@ -45,13 +52,13 @@ export class SettingsFileService {
         private readonly config: AppConfig,
     ) {}
 
-    /** Every setting this station has set, as the settings page reads it, and the keys of the credentials it holds. */
+    /** What this station has set and a file may hold, as the settings page reads it, and the keys of the credentials that go with it. */
     exportFile(): SettingsFile {
         const values: Record<string, SettingValue> = {};
         const secrets: string[] = [];
 
         for (const descriptor of SETTING_DESCRIPTORS) {
-            if (!isValueField(descriptor)) continue;
+            if (!isValueField(descriptor) || descriptor.neverFromFile) continue;
             if (isSecretField(descriptor)) {
                 if (this.holdsSecret(descriptor.key)) secrets.push(descriptor.key);
                 continue;
@@ -78,7 +85,11 @@ export class SettingsFileService {
      *
      * A stored credential whose address the file moves is CLEARED rather than kept, since a credential
      * is never sent to a new address, and is named among those to enter again. Refusing the save
-     * instead, as the settings page does, would refuse the whole backup over one mail server.
+     * instead, as the settings page does, would refuse the whole backup over one collector.
+     *
+     * A setting marked `neverFromFile` is left as it is whatever the file holds, and named with the
+     * reason, since an older file still carries them. Its credentials are not asked for either: they
+     * belong to a row or a server this import did not write.
      */
     async importFile(file: SettingsFile): Promise<SettingsFileReading> {
         if (file.version > SETTINGS_FILE_VERSION) {
@@ -102,12 +113,17 @@ export class SettingsFileService {
             }
 
             const serialized = serializeSetting(descriptor, value);
+            const stored = this.stored(key);
+            if (descriptor.neverFromFile) {
+                if ('value' in serialized && stored === serialized.value) reading.skipped.push(descriptor.label);
+                else reading.dropped.push(`${descriptor.label}: ${LEFT_ALONE}`);
+                continue;
+            }
             if ('rejected' in serialized) {
                 reading.dropped.push(serialized.rejected.message);
                 continue;
             }
 
-            const stored = this.stored(key);
             if (stored === serialized.value) {
                 reading.skipped.push(descriptor.label);
                 continue;
@@ -123,6 +139,7 @@ export class SettingsFileService {
         }
 
         for (const key of new Set(file.secrets)) {
+            if (ownerOf(key)?.neverFromFile) continue;
             if (cleared.has(key) || !this.holdsSecret(key)) reading.credentials.push(labelOf(key));
         }
 
@@ -156,6 +173,11 @@ export class SettingsFileService {
             .filter(([key, value]) => key.startsWith(prefix) && isRowSecretKey(key) && typeof value === 'string' && value !== '')
             .map(([key]) => key);
     }
+}
+
+/** The setting a credential belongs to: itself, or for a cell in a list, the list. */
+function ownerOf(key: string): SettingDescriptor | undefined {
+    return findDescriptor(isRowSecretKey(key) ? (key.split('/')[0] ?? key) : key);
 }
 
 /** A credential's name for a person: its setting's label, or for a cell in a list the list's and the column's. */

@@ -19650,7 +19650,7 @@ components:
                 values:
                     type: object
                     additionalProperties: {}
-                    description: "Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent"
+                    description: "Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent, and so are the sign-in and mail server settings"
                 secrets:
                     type: array
                     items:
@@ -19660,7 +19660,7 @@ components:
                     maxItems: 500
                     description: 'The keys of the credentials that were set, never their values'
             required: [format, version, values, secrets]
-            description: "The station's settings as a file, to keep or to take to another station. Holds what an operator set\nand nothing the station worked out. A credential never travels in one: the file names which were\nset where it came from, so an import can say which to enter again"
+            description: "The station's settings as a file, to keep or to take to another station. Holds what an operator set\nand nothing the station worked out. A credential never travels in one: the file names which were\nset where it came from, so an import can say which to enter again. Nor do the settings that decide\nwho can sign in, the mail server among them: an import leaves those as they are"
         Pagination:
             type: object
             properties:

@@ -34,7 +34,7 @@ What that buys is that every part's rules hold here because they are the same co
 consent, so a character or a break kind this station already holds is skipped, never rewritten (the
 backup names nothing to `replace`). What an import adds that has an off switch lands switched off, as
 it does through each part's own Import. Settings are the exception, having no switch to land behind: a
-setting the file carries is in force as soon as the import commits, the ones that change what airs
+setting the import writes is in force as soon as the import commits, the ones that change what airs
 (the air mode, the break and rotation rules, the sustaining programme) included, exactly as a save on
 the settings page would be. Parts imported after the settings in the same request still read the
 station's old settings, because a setting written in a request is not readable until it commits; the
@@ -49,9 +49,25 @@ copied out of a backup imports through that part's own console as well.
 `SettingsFile` (`format: deadair.settings`) is the settings part, owned by the settings module
 (`settings.file.service.ts`) like every other part's file. It carries what an operator SET: a setting
 at its default is absent, so a file taken on one build does not pin another build's newer default. A
-list whose rows hold credentials (the identity providers) travels as its stored rows, which already
-have every credential taken out, so a row keeps its credential on the install it came from (same row
-id) and arrives without one anywhere else.
+list whose rows hold credentials would travel as its stored rows, which already have every credential
+taken out. The only one the station declares is the identity providers, which do not travel at all.
+
+**Who can get in is never read from a file.** A setting marked `neverFromFile` in
+`settings.registry.ts` is left out of the export and refused by the import, whatever the file holds.
+Sharing a piece of a backup is a normal use, so a file can be somebody else's work, and these are the
+settings that hand the station over: a provider that vouches for the operator's address is linked to
+the operator's account on its first sign-in, the allowlist lets new people in, and whoever runs the
+mail server receives the operator's emailed sign-in link, which is a whole sign-in on its own. The
+marker covers every setting in the `signin` group (a test fails on a new one without it) and the mail
+server's own fields. The invitation's wording is not one of them and travels.
+
+The import names each one it left alone in the section's `dropped`, saying to enter it by hand, so the
+preview says it too. It says "already here" instead where the station holds the same value, and never
+asks for the credential of a row or server it did not write. The export drops them as well because no
+station would read them back, while the file would still show whoever it is shared with the
+allowlist's addresses and where the station signs in. The cost is that a new file cannot remind an
+operator moving house that they had a provider, so the console's export card says they are not in it.
+A file taken before this still carries them and imports everything else.
 
 The design's redacted default holds: the file names which credentials were set (`secrets`, keys
 only) and the import answers with those this station does not hold, as the section report's
@@ -63,10 +79,9 @@ The import writes through `SettingsService.write` and nothing else, because that
 waits for the commit and the stream's files are rendered. One thing differs from the settings page:
 where a save would KEEP a credential while moving the address it is sent to (`sentTo`), the page
 refuses the save, and the backup clears that credential instead and names it among those to enter
-again. Refusing would cost an operator the whole file over one mail server. A setting this station
+again. Refusing would cost an operator the whole file over one collector. A setting this station
 does not declare, or whose value it would refuse, is dropped with the reason rather than refusing the
-file. The one refusal left is a list row that keeps its credential while its own address moved
-(`splitRowSecrets`), which only happens importing a station's own file after editing that row by hand.
+file.
 
 ## A plugin's settings travel, and it stays off
 

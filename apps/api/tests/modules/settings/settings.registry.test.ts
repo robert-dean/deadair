@@ -8,6 +8,7 @@ import { EncryptionProvider } from '@maroonedsoftware/encryption';
 import { describe, expect, it } from 'vitest';
 import { sentToProblems } from '@deadair/plugin-sdk';
 
+import { MAIL_KEYS } from '../../../src/modules/mail/mail.settings.js';
 import { AIR_MODE_KEY, AIR_MODES, DEFAULT_AIR_MODE, parseAirMode } from '../../../src/modules/playout/air.mode.js';
 import {
     LOG_LEVELS,
@@ -57,6 +58,20 @@ describe('the settings registry', () => {
         const keys = SETTING_DESCRIPTORS.map(descriptor => descriptor.key);
 
         expect(new Set(keys).size).toBe(keys.length);
+    });
+
+    // A settings file can come from somebody else, and either of these written from one lets its
+    // author sign in as the operator: a provider vouching for their address, or a mail server
+    // receiving their sign-in link. A new sign-in setting has to be marked too.
+    it('marks every sign-in setting and the mail server as never read from a file', () => {
+        const unmarked = SETTING_DESCRIPTORS.filter(
+            descriptor =>
+                descriptor.type !== 'note' &&
+                (descriptor.group === 'signin' || (Object.values(MAIL_KEYS) as string[]).includes(descriptor.key)) &&
+                !descriptor.neverFromFile,
+        );
+
+        expect(unmarked.map(descriptor => descriptor.key)).toEqual([]);
     });
 
     it('puts every descriptor in a group the console draws', () => {

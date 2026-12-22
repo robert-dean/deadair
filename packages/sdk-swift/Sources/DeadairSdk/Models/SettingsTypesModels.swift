@@ -239,13 +239,14 @@ public struct InvitationPreview: Codable, Equatable, Sendable {
 
 /// The station's settings as a file, to keep or to take to another station. Holds what an operator set
 /// and nothing the station worked out. A credential never travels in one: the file names which were
-/// set where it came from, so an import can say which to enter again
+/// set where it came from, so an import can say which to enter again. Nor do the settings that decide
+/// who can sign in, the mail server among them: an import leaves those as they are
 public struct SettingsFile: Codable, Equatable, Sendable {
     /// Says the file is a settings file
     public var format: String
     /// The version of the document's shape. This station reads version 1
     public var version: Int
-    /// Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent
+    /// Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent, and so are the sign-in and mail server settings
     public var values: [String: JSONValue]
     /// The keys of the credentials that were set, never their values
     public var secrets: [String]

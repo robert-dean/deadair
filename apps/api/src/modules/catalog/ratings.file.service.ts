@@ -1,12 +1,10 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { Injectable } from 'injectkit';
 import { httpError } from '@maroonedsoftware/errors';
-import { AlbumsRepository } from './albums.repository.js';
-import { ArtistsRepository } from './artists.repository.js';
 import { normalizeKey } from './catalog.keys.js';
 import { RatingAnnouncer } from './rating.announce.js';
 import { NamedRecordsRepository, type KeyedRow, type NamedRating } from './named.records.repository.js';
 import { ratingFromColumn, ratingToColumn } from './rating.js';
-import { TracksRepository } from './tracks.repository.js';
 import type { Rating, RatingsFile } from './types/catalog.types.js';
 
 /** What says, in the file itself, what this is. The contract refuses anything else before this is reached. */
@@ -14,6 +12,15 @@ export const RATINGS_FILE_FORMAT = 'deadair.ratings';
 
 /** The version of the document's shape. It moves only when the shape does, never with the station. */
 export const RATINGS_FILE_VERSION = 1;
+
+/**
+ * How many opinions are worked through before the event loop gets a turn.
+ *
+ * A file can hold six hundred thousand, over a second of matching on a fast machine, and the process doing it
+ * also renews the lease that keeps the station on air (`CONTROL_TTL_S`). Held up past that lease, the
+ * record playing would be cut.
+ */
+const ENTRIES_A_TURN = 5_000;
 
 /** What a ratings file did to this station, by each record's name. */
 export interface RatingsFileReading {
@@ -49,9 +56,6 @@ interface Planned {
 export class RatingsFileService {
     constructor(
         private readonly keys: NamedRecordsRepository,
-        private readonly artists: ArtistsRepository,
-        private readonly albums: AlbumsRepository,
-        private readonly tracks: TracksRepository,
         private readonly announcer: RatingAnnouncer,
     ) {}
 
@@ -83,7 +87,10 @@ export class RatingsFileService {
             });
         }
 
-        const artistKeys = [...file.artists, ...file.albums, ...file.tracks].map(entry => normalizeKey(entry.artist));
+        const artistKeys: string[] = [];
+        for (const entries of [file.artists, file.albums, file.tracks]) {
+            for await (const entry of inTurns(entries)) artistKeys.push(normalizeKey(entry.artist));
+        }
         const [artists, albums, tracks] = await Promise.all([
             this.keys.artists(artistKeys),
             this.keys.albums(artistKeys),
@@ -91,13 +98,17 @@ export class RatingsFileService {
         ]);
         const reading: RatingsFileReading = { adding: [], changing: [], skipped: [], dropped: [], notices: [] };
 
-        const planned = planRatings(file, { artists, albums, tracks });
+        const held = { artists: await byKeys(artists), albums: await byKeys(albums), tracks: await byKeys(tracks) };
         // The first dislike written, announced once after the loop. The director's veto re-reads the
         // whole running order against every stored rating whatever was named, so one announcement
         // covers the import; one per row would send the director a burst of identical edits, each
         // with its own feed line, for a file that can hold thousands of dislikes.
         let disliked: { level: Planned['level']; id: string; name: string } | undefined;
-        for (const entry of planned) {
+        // What each row ends up as, written once the whole file is read: a file can hold hundreds of
+        // thousands of opinions, and a statement each held the request open for minutes. A record
+        // named twice keeps the later opinion, as it would written in turn.
+        const writes = { artist: new Map<string, number>(), album: new Map<string, number>(), track: new Map<string, number>() };
+        for await (const entry of plannedRatings(file, held)) {
             if (entry.rows.length === 0) {
                 reading.dropped.push(`${entry.label}: not in this library`);
                 continue;
@@ -112,56 +123,66 @@ export class RatingsFileService {
             (changed.every(row => row.rating === 0) ? reading.adding : reading.changing).push(entry.label);
 
             for (const row of changed) {
-                await this.write(entry.level, row.id, column);
+                writes[entry.level].set(row.id, column);
                 if (entry.rating === 'disliked') disliked ??= { level: entry.level, id: row.id, name: row.name };
             }
+        }
+        for (const level of ['artist', 'album', 'track'] as const) {
+            for (const [column, ids] of byColumn(writes[level])) await this.keys.rate(level, ids, column);
         }
         if (disliked !== undefined) this.announcer.announce(disliked.level, disliked.id, disliked.name, 'disliked');
 
         return reading;
     }
+}
 
-    private async write(level: Planned['level'], id: string, column: number): Promise<void> {
-        if (level === 'artist') await this.artists.setRating(id, column);
-        else if (level === 'album') await this.albums.setRating(id, column);
-        else await this.tracks.setRating(id, column);
+/** Each of these in order, giving the event loop a turn after every {@link ENTRIES_A_TURN}. */
+async function* inTurns<T>(items: readonly T[]): AsyncGenerator<T> {
+    for (let index = 0; index < items.length; index++) {
+        if (index > 0 && index % ENTRIES_A_TURN === 0) await nextTurn();
+        yield items[index]!;
     }
 }
 
-/**
- * Each opinion in a file with the rows it names here. Exported for its test: the matching is the whole
- * of what can go wrong, and it needs no database to check.
- */
-export function planRatings(file: RatingsFile, held: { artists: KeyedRow[]; albums: KeyedRow[]; tracks: KeyedRow[] }): Planned[] {
-    const byArtist = (rows: KeyedRow[]) => {
-        const map = new Map<string, KeyedRow[]>();
-        for (const row of rows) map.set(pairKey(row.artistKey, row.key), [...(map.get(pairKey(row.artistKey, row.key)) ?? []), row]);
-        return map;
-    };
-    const artists = byArtist(held.artists);
-    const albums = byArtist(held.albums);
-    const tracks = byArtist(held.tracks);
+/** The rows held under each pair of match keys. */
+async function byKeys(rows: readonly KeyedRow[]): Promise<Map<string, KeyedRow[]>> {
+    const map = new Map<string, KeyedRow[]>();
+    for await (const row of inTurns(rows)) {
+        const key = pairKey(row.artistKey, row.key);
+        const same = map.get(key);
+        if (same === undefined) map.set(key, [row]);
+        else same.push(row);
+    }
+    return map;
+}
 
-    return [
-        ...file.artists.map(entry => ({
-            level: 'artist' as const,
-            label: entry.artist,
-            rating: entry.rating,
-            rows: artists.get(pairKey(normalizeKey(entry.artist))) ?? [],
-        })),
-        ...file.albums.map(entry => ({
-            level: 'album' as const,
-            label: `${entry.album} (album) by ${entry.artist}`,
-            rating: entry.rating,
-            rows: albums.get(pairKey(normalizeKey(entry.artist), normalizeKey(entry.album))) ?? [],
-        })),
-        ...file.tracks.map(entry => ({
-            level: 'track' as const,
-            label: `${entry.title} by ${entry.artist}`,
-            rating: entry.rating,
-            rows: tracks.get(pairKey(normalizeKey(entry.artist), normalizeKey(entry.title))) ?? [],
-        })),
-    ];
+/** Each opinion in a file, artists then albums then songs, with the rows it names here. */
+async function* plannedRatings(
+    file: RatingsFile,
+    held: { artists: Map<string, KeyedRow[]>; albums: Map<string, KeyedRow[]>; tracks: Map<string, KeyedRow[]> },
+): AsyncGenerator<Planned> {
+    for await (const { artist, rating } of inTurns(file.artists)) {
+        yield { level: 'artist', label: artist, rating, rows: held.artists.get(pairKey(normalizeKey(artist))) ?? [] };
+    }
+    for await (const { artist, album, rating } of inTurns(file.albums)) {
+        const rows = held.albums.get(pairKey(normalizeKey(artist), normalizeKey(album))) ?? [];
+        yield { level: 'album', label: `${album} (album) by ${artist}`, rating, rows };
+    }
+    for await (const { artist, title, rating } of inTurns(file.tracks)) {
+        const rows = held.tracks.get(pairKey(normalizeKey(artist), normalizeKey(title))) ?? [];
+        yield { level: 'track', label: `${title} by ${artist}`, rating, rows };
+    }
+}
+
+/** The rows to write, gathered under the opinion each is given, so one statement can carry many. */
+function byColumn(writes: ReadonlyMap<string, number>): Map<number, string[]> {
+    const gathered = new Map<number, string[]>();
+    for (const [id, column] of writes) {
+        const ids = gathered.get(column);
+        if (ids === undefined) gathered.set(column, [id]);
+        else ids.push(id);
+    }
+    return gathered;
 }
 
 const pairKey = (artistKey: string, key?: string): string => `${artistKey}\u0000${key ?? ''}`;

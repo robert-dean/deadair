@@ -6,7 +6,8 @@ import { setupMiddleware } from './setup.middleware.js';
 import { routers } from '#routes/routes.setup.js';
 import { Settings } from 'luxon';
 import { modules } from '#src/modules/modules.js';
-import { ServerKitRouterType, ServerKitServerBuilder, defaultParserMappings, JsonParser, JsonParserOptions } from '@maroonedsoftware/koa';
+import { ServerKitRouterType, ServerKitServerBuilder, defaultParserMappings, JsonParserOptions } from '@maroonedsoftware/koa';
+import { BackupJsonParser } from './backup.json.parser.js';
 import { scrubProcessEnv } from './scrub.process.env.js';
 import { DeadairLogger } from '#src/logging/deadair.logger.js';
 import { RotatingLogStore } from '#src/logging/rotating.log.store.js';
@@ -99,7 +100,9 @@ export const setupServer = async () => {
     // subtype needs the `.ck`, the codegen and the SDK client to agree on a content type
     // ContractKit may not emit, which is a lot of machinery for one route's body size. 16 MB is a
     // quarter of nginx's 64 MB (docker/nginx.conf) and far above any persona file, so raising the
-    // default costs nothing for the routes that stay small.
+    // default costs nothing for the routes that stay small. The backup import is the one exception:
+    // it takes a whole station at once, so `BackupJsonParser` gives its two routes nginx's own limit
+    // and leaves this one on everything else.
     //
     // Built on the kit's own default JSON options rather than a bare `new JsonParserOptions()`, so
     // the bigint reviver `defaultParserMappings.json` already carries stays in force: only `limit`
@@ -109,7 +112,7 @@ export const setupServer = async () => {
     });
     await serverBuilder.setup(configStore.toLiveConfig(), logger, modules, {
         ...defaultParserMappings,
-        json: { parser: JsonParser, options: { id: JsonParserOptions, instance: jsonParserOptions } },
+        json: { parser: BackupJsonParser, options: { id: JsonParserOptions, instance: jsonParserOptions } },
     });
     serverBuilder.setupMiddleware(setupMiddleware).setupRoutes(routers as ServerKitRouterType[]);
 

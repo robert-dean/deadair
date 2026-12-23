@@ -35,6 +35,16 @@ export interface PronunciationDraft extends Pronunciation {
     subjectId?: string;
 }
 
+/** How many entries go into one insert. Nine bind parameters each, and Postgres takes 65,535 in a statement. */
+const INSERT_CHUNK = 1000;
+
+/** One written form asked about, and what this station already says of it. */
+export interface HeldForm {
+    /** The form as the unique index compares it, which is Postgres's own `lower`. */
+    identity: string;
+    held: boolean;
+}
+
 /**
  * The station's lexicon: the names it says differently from how they are written.
  *
@@ -127,6 +137,24 @@ export class PronunciationRepository extends DataRepository {
         return found !== undefined;
     }
 
+    /**
+     * {@link holds} for a whole file in one read, answered in the order asked. The forms go as one
+     * array parameter, so how many there are does not matter.
+     */
+    async heldAmong(written: readonly string[]): Promise<HeldForm[]> {
+        if (written.length === 0) return [];
+
+        const { rows } = await sql<HeldForm>`
+            select lower(asked.written) as identity,
+                   exists (
+                       select 1 from deadair.pronunciations held
+                       where held.station_key = ${this.station.stationKey} and lower(held.written) = lower(asked.written)
+                   ) as held
+            from unnest(${[...written]}::text[]) with ordinality as asked (written, position)
+            order by asked.position`.execute(this.db);
+        return rows;
+    }
+
     /** How many entries this station holds, which is what seeding guards on. */
     async count(): Promise<number> {
         const row = await this.db
@@ -140,21 +168,7 @@ export class PronunciationRepository extends DataRepository {
 
     /** Writes one entry and answers with it. */
     async add(draft: PronunciationDraft): Promise<PronunciationEntry> {
-        const row = await this.db
-            .insertInto('deadair.pronunciations')
-            .values({
-                stationKey: this.station.stationKey,
-                written: draft.written.trim(),
-                spoken: draft.spoken.trim(),
-                state: draft.state,
-                origin: draft.origin,
-                sourceUrl: draft.sourceUrl ?? null,
-                sourceQuote: draft.sourceQuote ?? null,
-                subjectKind: draft.subjectKind ?? null,
-                subjectId: draft.subjectId ?? null,
-            })
-            .returning('id')
-            .executeTakeFirstOrThrow();
+        const row = await this.db.insertInto('deadair.pronunciations').values(this.rowOf(draft)).returning('id').executeTakeFirstOrThrow();
 
         return (await this.list()).find(entry => entry.id === row.id)!;
     }
@@ -171,24 +185,40 @@ export class PronunciationRepository extends DataRepository {
 
         const written = await this.db
             .insertInto('deadair.pronunciations')
-            .values(
-                drafts.map(draft => ({
-                    stationKey: this.station.stationKey,
-                    written: draft.written.trim(),
-                    spoken: draft.spoken.trim(),
-                    state: draft.state,
-                    origin: draft.origin,
-                    sourceUrl: draft.sourceUrl ?? null,
-                    sourceQuote: draft.sourceQuote ?? null,
-                    subjectKind: draft.subjectKind ?? null,
-                    subjectId: draft.subjectId ?? null,
-                })),
-            )
+            .values(drafts.map(draft => this.rowOf(draft)))
             .onConflict(conflict => conflict.doNothing())
             .returning('id')
             .execute();
 
         return written.length;
+    }
+
+    /**
+     * Writes every one of these, for an import that has already left out what the station holds. A
+     * form that landed in between fails it, as {@link add} would, rather than being skipped: the
+     * import has said it adds each of them.
+     */
+    async addEach(drafts: readonly PronunciationDraft[]): Promise<void> {
+        for (let start = 0; start < drafts.length; start += INSERT_CHUNK) {
+            await this.db
+                .insertInto('deadair.pronunciations')
+                .values(drafts.slice(start, start + INSERT_CHUNK).map(draft => this.rowOf(draft)))
+                .execute();
+        }
+    }
+
+    private rowOf(draft: PronunciationDraft) {
+        return {
+            stationKey: this.station.stationKey,
+            written: draft.written.trim(),
+            spoken: draft.spoken.trim(),
+            state: draft.state,
+            origin: draft.origin,
+            sourceUrl: draft.sourceUrl ?? null,
+            sourceQuote: draft.sourceQuote ?? null,
+            subjectKind: draft.subjectKind ?? null,
+            subjectId: draft.subjectId ?? null,
+        };
     }
 
     /** Rewrites one entry's words. */

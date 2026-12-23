@@ -190,6 +190,42 @@ publish, an in-memory cache written inline) would leak out of a preview, so that
 when a part's importer changes. Today the importers log, and the playlist import's log line says it
 imported a playlist on a preview too.
 
+## Size and speed
+
+Every JSON route stops at 16 MB except the two that take a backup, which stop at 64 MB: a file at the
+ratings contract's limits (200,000 opinions at each of three levels) is 40 to 64 MB with names of
+ordinary length, and the export has no limit of its own. The limit is nginx's `client_max_body_size`,
+which already covered everything under `/api/`, so the edge and the API answer alike.
+`BackupJsonParser` (`apps/api/src/server/backup.json.parser.ts`) tells the two routes apart by their
+address, because a parser is chosen by content type and ContractKit has no body size to declare. The
+route's policy runs before it, so only somebody who may manage the station can have a body that size
+read. That is why the limit is not every route's: a body that size is about 400 MB of heap.
+
+Nothing in an import may hold the event loop for long, because the same thread renews the lease that
+keeps the station on air (`CONTROL_TTL_S`, six seconds) and a lapse cuts the record playing. So
+`RatingsFileService` gives the loop a turn every 5,000 opinions, and the two routes read their JSON without
+the bigint reviver the others carry, which was most of the parse and turned a song called `99n` into a
+number the contract refuses. Measured over HTTP on a development Mac with 50 to 60 MB of ratings, the
+longest stall was 0.2 seconds, where matching them in one go was up to 1.8. A file made mostly of
+long playlists has not been measured, and only the ratings give way like this.
+
+A file can still pass it, since names may be a thousand characters and playlists have no length limit.
+So the console says so twice: when such a backup is taken, while it can still be taken again in
+pieces, and when one is chosen, before it is sent. The way out is the parts: a backup of some parts
+imports like any other, and several import one after another. A single part over the limit on its own
+cannot be split this way, and cannot be imported. A 413 from a proxy in front of the station, whose
+limit may be lower, gets the same words. `backup.json.parser.test.ts` holds the API's limit to the
+three nginx configs. The console has its own copy (`MAX_BACKUP_BYTES` and the words in its catalog),
+which nothing checks against the API's, so they move together by hand.
+
+The ratings and the lexicon are written many rows to a statement, chunked because Postgres binds at
+most 65,535 parameters in one. A row at a time, 220,000 opinions took 52 seconds and now take 7, and
+2,000 lexicon entries took 12.5 seconds and now take 0.2; the lexicon was quadratic, since adding one
+entry read the whole lexicon back. What the file does is decided before anything is written, so a
+record or a written form named twice in one file has to come out as it would written in turn: the
+later opinion that differs from what the station held wins, and the first entry for a form is the one
+taken, by Postgres's `lower` as well as JavaScript's because the unique index is Postgres's.
+
 ## Playlists are skipped by name
 
 A playlist import is a clone and never a merge, by migration 0005's own rule, so importing the same
@@ -210,6 +246,8 @@ off-air guard) is not built.
 Settings, Backup (`apps/web/src/components/settings/backup.card.tsx`) takes a file with a checkbox per
 part, and takes one in by asking for the preview as soon as the file is chosen and again whenever a part
 is ticked or unticked, then a separate Import that sends exactly what was previewed. The credentials
-every part asks for again are gathered above the per-part answers, where they will be seen. Its
+every part asks for again are gathered above the per-part answers, where they will be seen. A list in
+an answer shows its first 200 names and counts the rest, because a big station's ratings are more rows
+than a browser will draw. Its
 `BACKUP_SECTIONS` is a copy of this module's order, used only to draw the checkboxes in the order the
 report comes back in; a part added here is added there too.

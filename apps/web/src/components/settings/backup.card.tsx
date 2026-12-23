@@ -4,7 +4,7 @@ import { IconDownload, IconUpload } from '@tabler/icons-react';
 import type { BackupImportReport, BackupSection, BackupSectionReport, StationBackup } from '@deadair/sdk';
 import { useTranslation } from 'react-i18next';
 
-import { exportBackup, useImportBackup, usePreviewBackupImport } from '../../api/backup.queries';
+import { exportBackup, isBackupTooLarge, useImportBackup, usePreviewBackupImport } from '../../api/backup.queries';
 import { ErrorAlert } from '../shared/error.alert';
 import { formatDate } from '../shared/format.date';
 import { SectionHeading } from '../shared/section.heading';
@@ -30,6 +30,12 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     'occasions',
     'schedule',
 ];
+
+/**
+ * How many names a list in the report shows. The badge beside the part counts them all; a big
+ * station's ratings run to hundreds of thousands, and that many rows stops the browser.
+ */
+export const REPORT_LINES = 200;
 
 /** The parts a file actually carries. A file taken with some parts left out says so by not having them. */
 export function sectionsIn(file: StationBackup): BackupSection[] {
@@ -100,12 +106,14 @@ function BackupExport() {
     const [chosen, setChosen] = useState<readonly BackupSection[]>(BACKUP_SECTIONS);
     const [exporting, setExporting] = useState(false);
     const [failed, setFailed] = useState<unknown>(undefined);
+    const [tooLarge, setTooLarge] = useState(false);
 
     const take = async () => {
         setExporting(true);
         setFailed(undefined);
+        setTooLarge(false);
         try {
-            await exportBackup(chosen);
+            setTooLarge((await exportBackup(chosen)).tooLarge);
         } catch (error) {
             setFailed(error);
         } finally {
@@ -121,6 +129,7 @@ function BackupExport() {
                 {failed === undefined ? undefined : (
                     <ErrorAlert title={t('backup.export.failedTitle')} error={failed} fallback={t('backup.export.failed')} />
                 )}
+                {tooLarge ? <ErrorAlert tone="warning">{t('backup.export.tooLarge')}</ErrorAlert> : undefined}
                 <Group justify="space-between" wrap="wrap" gap="sm">
                     <Text size="xs" c="dimmed" maw={520}>
                         {t('backup.export.footnote')}
@@ -206,7 +215,9 @@ function BackupImport() {
                     <SectionChoice sections={carried} chosen={included} onChange={include} disabled={write.isPending || write.data !== undefined} />
                 )}
 
-                {preview.error ? (
+                {isBackupTooLarge(preview.error) ? (
+                    <ErrorAlert title={t('backup.import.tooLargeTitle')}>{t('backup.import.tooLarge')}</ErrorAlert>
+                ) : preview.error ? (
                     <ErrorAlert title={t('backup.import.previewFailedTitle')} error={preview.error} fallback={t('backup.import.previewFailed')} />
                 ) : undefined}
                 {write.error ? (
@@ -313,10 +324,15 @@ function SectionAnswer({ report }: { report: BackupSectionReport }) {
                                     {t(`backup.list.${key}`)}
                                 </Text>
                                 <List size="xs" spacing={2}>
-                                    {report[key].map((line, index) => (
+                                    {report[key].slice(0, REPORT_LINES).map((line, index) => (
                                         <List.Item key={`${key}-${index}`}>{line}</List.Item>
                                     ))}
                                 </List>
+                                {report[key].length > REPORT_LINES ? (
+                                    <Text size="xs" c="dimmed">
+                                        {t('backup.list.more', { count: report[key].length - REPORT_LINES })}
+                                    </Text>
+                                ) : undefined}
                             </Stack>
                         ),
                     )}

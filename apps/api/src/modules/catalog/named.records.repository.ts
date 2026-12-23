@@ -19,7 +19,7 @@ export interface KeyedRow {
     rating: number;
 }
 
-/** How many keys go into one `in` list. */
+/** How many keys go into one `in` list. Each is a bind parameter, and Postgres takes 65,535 in a statement. */
 const CHUNK = 1000;
 
 /**
@@ -110,18 +110,31 @@ export class NamedRecordsRepository extends DataRepository {
         return names;
     }
 
+    /**
+     * Gives every one of these rows the same opinion, a chunk to a statement. A merged row is left
+     * alone, for the reason `ArtistsRepository.setRating` gives.
+     */
+    async rate(level: 'artist' | 'album' | 'track', ids: readonly string[], rating: number): Promise<void> {
+        const table = ({ artist: 'deadair.artists', album: 'deadair.albums', track: 'deadair.tracks' } as const)[level];
+        for (const chunk of chunks(ids)) {
+            await this.db.updateTable(table).set({ rating }).where('id', 'in', chunk).where('mergedIntoId', 'is', null).execute();
+        }
+    }
+
+    // The three reads below append row by row rather than with `push(...rows)`: a spread passes each
+    // row as an argument, and a thousand artists' songs can be more arguments than the stack holds.
+
     /** The artists under these keys. */
     async artists(artistKeys: readonly string[]): Promise<KeyedRow[]> {
         const rows: KeyedRow[] = [];
         for (const chunk of chunks(artistKeys)) {
-            rows.push(
-                ...(await this.db
-                    .selectFrom('deadair.artists')
-                    .select(['id', 'artistKey', 'name', 'rating'])
-                    .where('artistKey', 'in', chunk)
-                    .where('mergedIntoId', 'is', null)
-                    .execute()),
-            );
+            const found = await this.db
+                .selectFrom('deadair.artists')
+                .select(['id', 'artistKey', 'name', 'rating'])
+                .where('artistKey', 'in', chunk)
+                .where('mergedIntoId', 'is', null)
+                .execute();
+            for (const row of found) rows.push(row);
         }
         return rows;
     }
@@ -130,21 +143,20 @@ export class NamedRecordsRepository extends DataRepository {
     async albums(artistKeys: readonly string[]): Promise<KeyedRow[]> {
         const rows: KeyedRow[] = [];
         for (const chunk of chunks(artistKeys)) {
-            rows.push(
-                ...(await this.db
-                    .selectFrom('deadair.albums')
-                    .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.albums.artistId')
-                    .select([
-                        'deadair.albums.id as id',
-                        'deadair.artists.artistKey as artistKey',
-                        'deadair.albums.nameKey as key',
-                        'deadair.albums.name as name',
-                        'deadair.albums.rating as rating',
-                    ])
-                    .where('deadair.artists.artistKey', 'in', chunk)
-                    .where('deadair.albums.mergedIntoId', 'is', null)
-                    .execute()),
-            );
+            const found = await this.db
+                .selectFrom('deadair.albums')
+                .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.albums.artistId')
+                .select([
+                    'deadair.albums.id as id',
+                    'deadair.artists.artistKey as artistKey',
+                    'deadair.albums.nameKey as key',
+                    'deadair.albums.name as name',
+                    'deadair.albums.rating as rating',
+                ])
+                .where('deadair.artists.artistKey', 'in', chunk)
+                .where('deadair.albums.mergedIntoId', 'is', null)
+                .execute();
+            for (const row of found) rows.push(row);
         }
         return rows;
     }
@@ -153,21 +165,20 @@ export class NamedRecordsRepository extends DataRepository {
     async tracks(artistKeys: readonly string[]): Promise<KeyedRow[]> {
         const rows: KeyedRow[] = [];
         for (const chunk of chunks(artistKeys)) {
-            rows.push(
-                ...(await this.db
-                    .selectFrom('deadair.tracks')
-                    .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.tracks.artistId')
-                    .select([
-                        'deadair.tracks.id as id',
-                        'deadair.artists.artistKey as artistKey',
-                        'deadair.tracks.titleKey as key',
-                        'deadair.tracks.title as name',
-                        'deadair.tracks.rating as rating',
-                    ])
-                    .where('deadair.artists.artistKey', 'in', chunk)
-                    .where('deadair.tracks.mergedIntoId', 'is', null)
-                    .execute()),
-            );
+            const found = await this.db
+                .selectFrom('deadair.tracks')
+                .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.tracks.artistId')
+                .select([
+                    'deadair.tracks.id as id',
+                    'deadair.artists.artistKey as artistKey',
+                    'deadair.tracks.titleKey as key',
+                    'deadair.tracks.title as name',
+                    'deadair.tracks.rating as rating',
+                ])
+                .where('deadair.artists.artistKey', 'in', chunk)
+                .where('deadair.tracks.mergedIntoId', 'is', null)
+                .execute();
+            for (const row of found) rows.push(row);
         }
         return rows;
     }

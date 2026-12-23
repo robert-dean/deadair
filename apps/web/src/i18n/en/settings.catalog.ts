@@ -120,6 +120,8 @@ export const settings = {
             button: 'Download backup',
             failedTitle: 'The backup was not taken',
             failed: 'The station did not answer with a file.',
+            tooLarge:
+                'This file was saved, but it is larger than a station takes in at once (64 MB), so it cannot be imported as it is. Take the backup again in two or more files, with different parts ticked in each: they import one after another.',
         },
         import: {
             title: 'Merge a backup in',
@@ -130,6 +132,9 @@ export const settings = {
             empty: 'This file carries none of the parts this console knows.',
             button_one: 'Import {{count}} part',
             button_other: 'Import {{count}} parts',
+            tooLargeTitle: 'This backup is too large to import',
+            tooLarge:
+                'A station takes in at most 64 MB at once, and a proxy in front of it may allow less. Nothing was written. Take the backup again in two or more files, with different parts ticked in each, and import them one after another.',
             previewFailedTitle: 'The file could not be read',
             previewFailed: 'The station refused the file before working out what it would do.',
             writeFailedTitle: 'Nothing was imported',
@@ -165,6 +170,8 @@ export const settings = {
             changing: 'Changed',
             skipped: 'Already here, left alone',
             dropped: 'Left out',
+            more_one: 'and {{count}} more',
+            more_other: 'and {{count}} more',
         },
     },
     languages: {

@@ -3,9 +3,10 @@
 // is gathered where it will be seen, whichever part it came from.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BackupImportReport, BackupSectionReport, StationBackup } from '@deadair/sdk';
+import { SdkError, type BackupImportReport, type BackupSectionReport, type StationBackup } from '@deadair/sdk';
 
-import { BackupCard, parseBackup, sectionsIn } from '../../../src/components/settings/backup.card';
+import { isBackupTooLarge, MAX_BACKUP_BYTES, outweighsImport } from '../../../src/api/backup.queries';
+import { BackupCard, parseBackup, REPORT_LINES, sectionsIn } from '../../../src/components/settings/backup.card';
 import { render, screen, setupUser, waitFor } from '../../utils/render';
 
 const exportStationBackup = vi.fn();
@@ -102,6 +103,41 @@ describe('merging a backup in', () => {
 
         await waitFor(() => expect(previewStationBackupImport).toHaveBeenLastCalledWith(FILE, { include: ['settings'] }));
         expect(screen.getByRole('button', { name: 'Import 1 part' })).toBeInTheDocument();
+    });
+
+    // nginx answers with a page of its own rather than the station's envelope, so the words are the console's.
+    it('says plainly that a file is too large, whoever refused it', async () => {
+        previewStationBackupImport.mockRejectedValue(new SdkError(413, 'Payload Too Large', '<html>413</html>', new Headers()));
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+
+        expect(await screen.findByText('This backup is too large to import')).toBeInTheDocument();
+        expect(screen.getByText(/at most 64 MB at once/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+    });
+
+    it('weighs a file as it is sent, against the limit the station holds', () => {
+        const bytes = new Blob([JSON.stringify(FILE)]).size;
+        expect(outweighsImport(FILE, bytes)).toBe(false);
+        expect(outweighsImport(FILE, bytes - 1)).toBe(true);
+        expect(MAX_BACKUP_BYTES).toBe(64 * 1024 * 1024);
+        expect(isBackupTooLarge(new Error('offline'))).toBe(false);
+    });
+
+    it('shows the first of a long list and counts the rest', async () => {
+        const adding = Array.from({ length: REPORT_LINES + 50 }, (_, i) => `Song ${i} by Low`);
+        previewStationBackupImport.mockResolvedValue({ ...REPORT, sections: [part('ratings', { adding })] });
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+
+        await user.click(await screen.findByRole('button', { name: /250 new/ }));
+        expect(await screen.findByText(`Song ${REPORT_LINES - 1} by Low`)).toBeInTheDocument();
+        expect(screen.getByText('and 50 more')).toBeInTheDocument();
+        expect(screen.queryByText(`Song ${REPORT_LINES} by Low`)).not.toBeInTheDocument();
     });
 
     it('says a file that is not a backup is not one, and sends nothing', async () => {

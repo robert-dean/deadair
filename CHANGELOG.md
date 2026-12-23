@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.115.0] — 2026-12-23
+
+- A backup of a big station can be imported again. The station refused any backup over 16 MB, which a large library's ratings could pass, though it would export one of any size; it now takes backups up to 64 MB. If a backup is larger than that, the console says so when you take it and when you choose it, and how to split it: take it in several files with different parts ticked, and import them one after another. Importing ratings and pronunciations is also much faster: a couple of hundred thousand ratings take seconds rather than most of a minute, and a long pronunciation list no longer takes minutes.
+
 ## [0.114.1] — 2026-12-22
 
 - Making a voice from a clip now refuses a file whose content type carries a line break or another control character, and says so, instead of passing it on to the speech server. For plugin authors, `multipartBody` throws on such a `contentType`, and `isMultipartContentType` checks one first. Types with parameters, quoted ones included, work as before.
@@ -2238,7 +2242,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.114.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.115.0...HEAD
+[0.115.0]: https://github.com/robert-dean/deadair/compare/v0.114.1...v0.115.0
 [0.114.1]: https://github.com/robert-dean/deadair/compare/v0.114.0...v0.114.1
 [0.114.0]: https://github.com/robert-dean/deadair/compare/v0.113.0...v0.114.0
 [0.113.0]: https://github.com/robert-dean/deadair/compare/v0.112.0...v0.113.0

@@ -1263,8 +1263,9 @@ ones it implements in `manifest.capabilities`:
   plugin, so do not throw it from a capability that works without an account.
   Both sign-in methods still run while the plugin is quarantined, and completing
   the sign-in then reinitializes it. A healthy plugin keeps running instead, so
-  `handleCallback` must take up the new tokens itself. A sign-in that fails is
-  not counted against the plugin.
+  `handleCallback` must take up the new tokens itself, and forget anything it
+  remembered about the previous account, which may not be the same one. A sign-in
+  that fails is not counted against the plugin.
 
 ```ts
 import { definePlugin, type MusicProviderPluginInstance, Plugin, type ProviderTrack } from '@deadair/plugin-sdk';

@@ -196,6 +196,95 @@ describe('SpotifyPlugin', () => {
         });
     });
 
+    // The host reloads a plugin on a disconnect, and leaves a working one running through a reconnect.
+    describe('reconnecting to a different account', () => {
+        async function reconnect(host: FakePluginHost, plugin: SpotifyPlugin): Promise<void> {
+            await plugin.getAuthorizeUrl('state-again');
+            host.queueResponse(
+                fakeHostFetchResponse({
+                    body: '{"access_token":"access-2","refresh_token":"refresh-2","expires_in":3600}',
+                    url: 'https://accounts.spotify.com/api/token',
+                }),
+            );
+            await plugin.handleCallback({ code: 'auth-code', state: 'state-again' });
+        }
+
+        it('logs the fetcher in as the new account', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            host.queueResponse(apiResponse({ id: 'first-account' }));
+            await plugin.resolveStreamUrl('track-1');
+
+            await reconnect(host, plugin);
+            host.queueResponse(apiResponse({ id: 'second-account' }));
+            await plugin.resolveStreamUrl('track-1');
+
+            expect(host.trackFetcher.serve).toHaveBeenLastCalledWith({
+                trackId: 'track-1',
+                session: { username: 'second-account', accessToken: 'access-2', expiresAt: expect.any(Number) },
+            });
+        });
+
+        it('asks Spotify again for a playlist the last account was refused', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            host.seedFetchedPlaylist([]);
+            host.queueResponse({ status: 403, statusText: 'Forbidden' });
+            await plugin.getPlaylistTracks('pl-1');
+
+            await reconnect(host, plugin);
+            host.queueResponse(apiResponse({ items: [{ item: searchHit('t-1') }] }));
+
+            await expect(plugin.getPlaylistTracks('pl-1')).resolves.toMatchObject([{ id: 't-1' }]);
+        });
+
+        it('looks the playback device up again', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host, { deviceName: 'Kitchen' });
+            host.queueResponse(apiResponse({ devices: [{ id: 'device-1', name: 'Kitchen' }] }));
+            host.queueResponse(apiResponse(null, { status: 204, body: '' }));
+            await plugin.play();
+
+            await reconnect(host, plugin);
+            host.queueResponse(apiResponse({ devices: [{ id: 'device-2', name: 'Kitchen' }] }));
+            host.queueResponse(apiResponse(null, { status: 204, body: '' }));
+            await plugin.play();
+
+            expect(host.calls.at(-1)?.url).toContain('device_id=device-2');
+        });
+
+        it('does not keep an answer about the old account that arrives after the reconnect', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            let answerLate: (response: Response) => void = () => {};
+            vi.mocked(host.fetch).mockImplementationOnce(() => new Promise<Response>(resolve => (answerLate = resolve)));
+            const inFlight = plugin.resolveStreamUrl('track-1');
+            await vi.waitFor(() => expect(host.fetch).toHaveBeenCalledTimes(1));
+
+            await reconnect(host, plugin);
+            answerLate(new Response('{"id":"first-account"}', { status: 200 }));
+            await inFlight;
+            host.queueResponse(apiResponse({ id: 'second-account' }));
+            await plugin.resolveStreamUrl('track-1');
+
+            expect(host.trackFetcher.serve).toHaveBeenLastCalledWith(
+                expect.objectContaining({ session: expect.objectContaining({ username: 'second-account' }) }),
+            );
+        });
+
+        it('keeps what it knows when the attempt was refused, since the account has not changed', async () => {
+            const host = createFakePluginHost();
+            const plugin = await initedPlugin(host);
+            host.queueResponse(apiResponse({ id: 'first-account' }));
+            await plugin.resolveStreamUrl('track-1');
+
+            await expect(plugin.handleCallback({ error: 'access_denied' })).rejects.toThrow();
+            await plugin.resolveStreamUrl('track-2');
+
+            expect(host.calls).toHaveLength(1);
+        });
+    });
+
     describe('catalog', () => {
         it('searchTracks maps hits and drops items mapTrack cannot use', async () => {
             const host = createFakePluginHost();

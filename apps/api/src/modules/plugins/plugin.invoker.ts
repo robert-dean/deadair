@@ -62,7 +62,7 @@ export const PLUGIN_REFUSED_RECHECK_MS = 24 * 60 * 60_000;
 export const PROBE_OP = 'testConnection';
 
 /**
- * The one op the breaker never refuses. Named here rather than at the lifecycle manager's call
+ * The one op the breaker never refuses, whatever options it is called with. Named here rather than at the lifecycle manager's call
  * site so the two cannot drift: the manager passes this constant, and `invoke` compares against it.
  */
 export const DISPOSE_OP = 'dispose';
@@ -90,9 +90,21 @@ export interface PluginInvokeOptions {
      * For an operator's one-off action through a capability's side door, such as making a voice on a
      * speech server. Whether a server takes one uploaded file says nothing about whether it can speak,
      * and counting it would let a refused clip (a `config` failure quarantines at once) take the
-     * station's voice off the air. The breaker is still CHECKED: a quarantined plugin is refused.
+     * station's voice off the air. The breaker is still CHECKED: a quarantined plugin is refused,
+     * unless the call also asks for {@link throughBreaker}.
      */
     unaccounted?: boolean;
+
+    /**
+     * Run this call even while the plugin is quarantined. It says nothing about lifting the
+     * quarantine, which stays the caller's to do.
+     *
+     * For the operator signing the plugin in to its provider, and nothing else so far. A plugin with
+     * no account connected answers its first catalog read with `auth`, which quarantines it at once,
+     * and signing in is the only thing that ends that. Refused here, the sign-in was blocked by the
+     * failure it was there to fix.
+     */
+    throughBreaker?: boolean;
 }
 
 interface InvokeDeadline {
@@ -168,7 +180,8 @@ const deadline = (timeoutMs: number, message: string, stoppedMessage: string, ca
  * a row (or one failure the plugin itself declared non-retryable) it is
  * quarantined and further calls fail immediately with the reason, until
  * something (a config change, a reinit) calls {@link PluginInvoker.reset}, or
- * a {@link PluginInvoker.probe} comes back healthy.
+ * a {@link PluginInvoker.probe} comes back healthy. The operator signing the
+ * plugin in goes through regardless (see {@link PluginInvokeOptions.throughBreaker}).
  *
  * The breaker runs those probes itself when the failure that tripped it was
  * one retrying can end, on a backoff from {@link PLUGIN_RECOVERY_FIRST_MS} to
@@ -251,8 +264,8 @@ export class PluginInvoker {
      * `fn` receives the abort signal so well-behaved plugin code can bail early;
      * the call is abandoned at the timeout, or when `opts.signal` aborts, either way.
      *
-     * @throws {PluginError} when the plugin's breaker is open (`unavailable`),
-     *   when the call times out (`timeout`), when the caller's signal aborts
+     * @throws {PluginError} when the plugin's breaker is open (`unavailable`) and
+     *   `opts.throughBreaker` did not ask to go past it, when the call times out (`timeout`), when the caller's signal aborts
      *   (`unavailable`, and not counted against the plugin), or when `fn`
      *   rejects (the code the plugin gave, or `internal`). Never throws for any
      *   other reason: a plugin failure is data, not a crash.
@@ -266,7 +279,7 @@ export class PluginInvoker {
         // exactly the one whose `dispose()` never ran, and the leak was in the API process until a
         // restart. Everything else about a failing dispose is unchanged — it is timed, caught and
         // recorded like any other op.
-        if (openReason !== undefined && op !== DISPOSE_OP) {
+        if (openReason !== undefined && op !== DISPOSE_OP && opts?.throughBreaker !== true) {
             throw new PluginError(`plugin ${pluginId} is failed: ${openReason}`).withCode('unavailable');
         }
 

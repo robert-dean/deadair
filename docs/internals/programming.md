@@ -970,7 +970,8 @@ for a call that was never made.
 on the spot, the capability view drops a plugin that is not `active`, and so the next pass does not list
 the source at all. What brings it back is what brings any quarantined plugin back: a settings save
 (reinit resets the breaker, and `enrichment.refresh.ts` then expires the provider's rows so they are
-asked again; the two run in order through `AfterCommit`, so a save whose reinit fails expires nothing), a Test connection that passes, or the breaker's own check, which for a refusal is once a day
+asked again; the two run in order through `AfterCommit`, so a save whose reinit fails expires nothing), a completed
+sign-in for a plugin that has one, a Test connection that passes, or the breaker's own check, which for a refusal is once a day
 (`PLUGIN_REFUSED_RECHECK_MS`) because a refusal can be lifted somewhere the station cannot see: a key
 refused for a lapsed Last.fm Pro subscription, for example, works again once it is renewed and nothing on the station changes to say so. The breaker lives in memory, so a restart
 costs one refused request before it trips again, which is cheaper than persisting it. The operator sees

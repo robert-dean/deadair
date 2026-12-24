@@ -15,7 +15,7 @@ import { OAUTH_SECRET_FIELD, PLUGIN_OAUTH_SECRET_KEY } from './plugin.oauth.secr
 import { PluginConfigService, type PluginConfigReadModel } from './plugin.config.service.js';
 import { asCatalogPlugin } from './plugin.capabilities.js';
 import { pluginHttpError } from './plugin.error.http.js';
-import { PROBE_OP, PluginInvoker } from './plugin.invoker.js';
+import { PROBE_OP, PluginInvoker, type PluginInvokeOptions } from './plugin.invoker.js';
 import { PluginLifecycleManager } from './plugin.lifecycle.manager.js';
 import { PluginLog } from './plugin.log.js';
 import { PluginOAuthStateStore } from './plugin.oauth.state.store.js';
@@ -47,6 +47,14 @@ import { ProviderPlaylistsRepository } from '#modules/catalog/provider.playlists
 
 /** Stand-in for manifest fields a quarantined plugin never produced. */
 const UNKNOWN = 'unknown';
+
+/**
+ * How both halves of a sign-in are invoked. Past the breaker, because a plugin nobody has connected
+ * is quarantined by its first catalog read and signing in is what fixes that. Unaccounted, because a
+ * failed attempt (an expired one is an `auth` failure, which quarantines at once) says nothing about
+ * the connection the plugin already has.
+ */
+const SIGN_IN_CALL: PluginInvokeOptions = { throughBreaker: true, unaccounted: true };
 
 /**
  * The OAuth surface of a plugin instance. Deliberately structural rather than
@@ -218,6 +226,24 @@ export class PluginsService {
      */
     private reinitAfterCommit(id: string): void {
         this.afterCommit.add(() => this.pluginLifecycleManager.reinitPlugin(id));
+    }
+
+    /**
+     * Puts a quarantined plugin back on the station once an account has been connected.
+     *
+     * A reinit rather than `PluginInvoker.reset`, which closes the breaker and leaves the record's
+     * status at `failed`: every capability accessor skips that, so the plugin would be signed in and
+     * still unused. A new sign-in is a new credential, and a reinit is what a new credential typed
+     * into the settings form gets.
+     *
+     * Only when it is quarantined, and asked when the task runs rather than when it is registered, so
+     * a read that failed while the callback was in flight is covered too. A healthy plugin being
+     * reconnected saved its new tokens itself and is left running, as it always was.
+     */
+    private liftQuarantineAfterCommit(id: string): void {
+        this.afterCommit.add(async () => {
+            if (this.pluginInvoker.isBreakerOpen(id)) await this.pluginLifecycleManager.reinitPlugin(id);
+        });
     }
 
     /**
@@ -654,7 +680,7 @@ export class PluginsService {
      * path {@link PluginConfigService.saveConfig} already gives every other
      * secret field, reused rather than duplicated here.
      *
-     * @throws 404 unknown id, 409 quarantined plugin, 501 no OAuth capability.
+     * @throws 404 unknown id, 409 plugin that could not be loaded, 501 no OAuth capability.
      */
     async disconnectOAuth(id: string): Promise<PluginDetail> {
         await this.requirePluginPermission(id, 'oauth');
@@ -692,7 +718,7 @@ export class PluginsService {
      * callback route is anonymous, so that check is a host security boundary
      * and cannot be left to third-party code to remember to implement.
      *
-     * @throws 404 unknown id, 409 quarantined plugin, 501 no OAuth capability,
+     * @throws 404 unknown id, 409 plugin that could not be loaded, 501 no OAuth capability,
      *   503 the plugin is installed but not running. If the plugin itself
      *   fails, whatever {@link pluginHttpError} makes of its `PluginError`
      *   (429/500/502/503/504), carrying an `E300xx` code in `details`.
@@ -707,7 +733,7 @@ export class PluginsService {
         const state = this.pluginOAuthStateStore.issue(id);
 
         try {
-            const url = await this.pluginInvoker.invoke(id, 'oauth.getAuthorizeUrl', async () => oauth.getAuthorizeUrl(state));
+            const url = await this.pluginInvoker.invoke(id, 'oauth.getAuthorizeUrl', async () => oauth.getAuthorizeUrl(state), SIGN_IN_CALL);
             return { url };
         } catch (error) {
             // Without this the invoker's error reaches the middleware as a plain
@@ -734,7 +760,7 @@ export class PluginsService {
      * runs. A callback that fails the check gets the same neutral sentence as
      * any other failure, so a prober cannot tell a bad state from a bad code.
      *
-     * @throws 404 unknown id, 409 quarantined plugin, 501 no OAuth capability,
+     * @throws 404 unknown id, 409 plugin that could not be loaded, 501 no OAuth capability,
      *   503 the plugin is installed but not running.
      */
     async completeOAuthCallback(id: string, query: PluginOAuthCallbackQuery): Promise<PluginOAuthResult> {
@@ -765,13 +791,15 @@ export class PluginsService {
         }
 
         try {
-            await this.pluginInvoker.invoke(id, 'oauth.handleCallback', async () => oauth.handleCallback(params));
+            await this.pluginInvoker.invoke(id, 'oauth.handleCallback', async () => oauth.handleCallback(params), SIGN_IN_CALL);
         } catch (error) {
             this.pluginLog.for(id).error('plugin oauth callback failed', { error: serverkitErrorText(error) });
             return { pluginId: id, ok: false, message: 'the authorization could not be completed' };
         }
 
         this.pluginLog.for(id).info('plugin oauth callback completed');
+        // Before the sync, which skips a plugin that is not active.
+        this.liftQuarantineAfterCommit(id);
         // A newly connected account has a library nobody has read, and until this the station read it
         // at the top of the next hour: no records to pick from and nothing on the Playlists page.
         this.syncCatalogAfterCommit(id);

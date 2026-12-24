@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PluginInstance, PluginManifest } from '@deadair/plugin-sdk';
+import { PluginError, type PluginInstance, type PluginManifest } from '@deadair/plugin-sdk';
 
 import type { AccessControlService } from '../../../src/modules/permissions/access.control.service.js';
 import { AfterCommit } from '../../../src/modules/data/after.commit.js';
@@ -32,6 +32,9 @@ function manifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
 interface Harness {
     service: PluginsService;
     store: PluginOAuthStateStore;
+    registry: PluginRegistry;
+    invoker: PluginInvoker;
+    reinitPlugin: ReturnType<typeof vi.fn>;
     pluginLog: ReturnType<typeof stubPluginLog>;
     getAuthorizeUrl: ReturnType<typeof vi.fn>;
     handleCallback: ReturnType<typeof vi.fn>;
@@ -71,11 +74,17 @@ function harness(): Harness {
     const accessControl = { require: vi.fn(async () => {}) } as unknown as AccessControlService;
     const afterCommit = new AfterCommit();
     const jobs = { send: vi.fn(async () => 'job-1') };
+    const invoker = new PluginInvoker(registry, stubPluginLog().log);
+    // What the real one leaves behind: a closed breaker and an active record.
+    const reinitPlugin = vi.fn(async (id: string) => {
+        invoker.reset(id);
+        registry.setStatus(id, 'active');
+    });
     const service = new PluginsService(
         registry,
         unused,
-        new PluginInvoker(registry, stubPluginLog().log),
-        unused,
+        invoker,
+        { reinitPlugin } as never,
         store,
         // What the operator has allowed. Nothing in this file asks about a grant.
         { holds: () => false, decisionFor: () => undefined } as never,
@@ -88,7 +97,7 @@ function harness(): Harness {
         { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
     );
 
-    return { service, store, pluginLog, getAuthorizeUrl, handleCallback, afterCommit, jobs };
+    return { service, store, registry, invoker, reinitPlugin, pluginLog, getAuthorizeUrl, handleCallback, afterCommit, jobs };
 }
 
 /** Runs the authorize leg and returns the `state` the host actually minted. */
@@ -384,5 +393,114 @@ describe('PluginsService OAuth state enforcement', () => {
 
         expect(h.pluginLog.scoped.warn.mock.calls[0]?.[1]).toMatchObject({ reason: 'absent' });
         expect(h.pluginLog.scoped.warn.mock.calls[1]?.[1]).toMatchObject({ reason: 'unrecognized' });
+    });
+});
+
+// A plugin nobody has connected answers its first catalog read with `auth`, which quarantines it on
+// the spot. Signing in is the only way out of that, and both halves of it used to be refused by the
+// quarantine.
+describe('signing in to a plugin quarantined for having no account', () => {
+    const readCatalog = (h: Harness) =>
+        h.invoker.invoke(PLUGIN_ID, 'catalog.listPlaylists', async () => {
+            throw new PluginError('not connected yet').withCode('auth');
+        });
+
+    async function quarantine(h: Harness): Promise<void> {
+        await expect(readCatalog(h)).rejects.toThrow();
+        expect(h.invoker.isBreakerOpen(PLUGIN_ID)).toBe(true);
+    }
+
+    it('starts, completes, and puts the plugin back before asking for its library', async () => {
+        const h = harness();
+        await quarantine(h);
+
+        const state = await authorize(h);
+        const result = await h.service.completeOAuthCallback(PLUGIN_ID, { code: 'auth-code', state });
+
+        expect(result).toEqual({ pluginId: PLUGIN_ID, ok: true });
+        expect(h.handleCallback).toHaveBeenCalledTimes(1);
+        expect(h.reinitPlugin).not.toHaveBeenCalled();
+
+        await h.afterCommit.run();
+        expect(h.reinitPlugin).toHaveBeenCalledExactlyOnceWith(PLUGIN_ID);
+        expect(h.registry.get(PLUGIN_ID)?.status).toBe('active');
+        // The sync skips a plugin that is not active, so this also holds the order of the two.
+        expect(h.jobs.send).toHaveBeenCalledExactlyOnceWith('catalog.sync', { pluginId: PLUGIN_ID });
+    });
+
+    it('completes when the quarantine lands while the operator is at the provider', async () => {
+        const h = harness();
+        const state = await authorize(h);
+        await quarantine(h);
+
+        await expect(h.service.completeOAuthCallback(PLUGIN_ID, { code: 'auth-code', state })).resolves.toMatchObject({ ok: true });
+    });
+
+    it('lifts a quarantine that lands while the callback itself is in flight', async () => {
+        const h = harness();
+        const state = await authorize(h);
+        await h.service.completeOAuthCallback(PLUGIN_ID, { code: 'auth-code', state });
+        await quarantine(h);
+
+        await h.afterCommit.run();
+
+        expect(h.registry.get(PLUGIN_ID)?.status).toBe('active');
+    });
+
+    it('leaves the quarantine and its reason alone when the sign-in fails', async () => {
+        const h = harness();
+        await quarantine(h);
+        const reason = h.registry.get(PLUGIN_ID)?.error;
+        const state = await authorize(h);
+        h.handleCallback.mockRejectedValueOnce(new PluginError('invalid_grant').withCode('auth'));
+
+        const result = await h.service.completeOAuthCallback(PLUGIN_ID, { code: 'stale-code', state });
+        await h.afterCommit.run();
+
+        expect(result).toEqual({ pluginId: PLUGIN_ID, ok: false, message: NEUTRAL_FAILURE });
+        expect(h.invoker.isBreakerOpen(PLUGIN_ID)).toBe(true);
+        expect(h.registry.get(PLUGIN_ID)?.error).toBe(reason);
+        expect(h.reinitPlugin).not.toHaveBeenCalled();
+        expect(h.jobs.send).not.toHaveBeenCalled();
+    });
+
+    it('does not run the plugin for a forged callback just because it is quarantined', async () => {
+        const h = harness();
+        await quarantine(h);
+
+        await h.service.completeOAuthCallback(PLUGIN_ID, { code: 'attacker-code', state: 'forged' });
+        await h.afterCommit.run();
+
+        expect(h.handleCallback).not.toHaveBeenCalled();
+        expect(h.invoker.isBreakerOpen(PLUGIN_ID)).toBe(true);
+    });
+
+    it('does not quarantine a working plugin over a failed attempt to reconnect it', async () => {
+        const h = harness();
+        const state = await authorize(h);
+        h.handleCallback.mockRejectedValueOnce(new PluginError('the attempt expired').withCode('auth'));
+
+        await h.service.completeOAuthCallback(PLUGIN_ID, { code: 'stale-code', state });
+
+        expect(h.registry.get(PLUGIN_ID)?.status).toBe('active');
+    });
+
+    it('does not quarantine a working plugin that could not start the sign-in', async () => {
+        const h = harness();
+        h.getAuthorizeUrl.mockRejectedValueOnce(new PluginError('no client id').withCode('config'));
+
+        await expect(h.service.startOAuthAuthorization(PLUGIN_ID)).rejects.toThrow();
+
+        expect(h.registry.get(PLUGIN_ID)?.status).toBe('active');
+    });
+
+    it('does not reinitialize a working plugin that is reconnected', async () => {
+        const h = harness();
+        const state = await authorize(h);
+
+        await h.service.completeOAuthCallback(PLUGIN_ID, { code: 'auth-code', state });
+        await h.afterCommit.run();
+
+        expect(h.reinitPlugin).not.toHaveBeenCalled();
     });
 });

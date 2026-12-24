@@ -124,6 +124,15 @@ export class HostVaultAuthStrategy implements IAuthStrategy {
     /** Coalesces concurrent refreshes so a burst of calls spends one refresh token. */
     private refreshInFlight?: Promise<StoredTokens>;
 
+    /**
+     * How many sign-ins have completed. A refresh compares it across its request, because the answer
+     * to one that a sign-in overtook belongs to the account that was just replaced.
+     */
+    private signIns = 0;
+
+    /** The last vault write, so the next one waits its turn and the vault ends up agreeing with {@link tokens}. */
+    private lastSave: Promise<unknown> = Promise.resolve();
+
     constructor(
         private readonly host: PluginHost,
         private readonly clientId: string,
@@ -235,6 +244,7 @@ export class HostVaultAuthStrategy implements IAuthStrategy {
                 code_verifier: verifier,
             }),
         );
+        this.signIns++;
         await this.persistTokens(tokens);
         this.host.logger.info('spotify authorisation completed');
     }
@@ -283,6 +293,8 @@ export class HostVaultAuthStrategy implements IAuthStrategy {
         if (this.tokens) return this.tokens;
 
         const stored = await this.host.oauth.getTokens();
+        // A sign-in can complete while the vault is being read, and what was read is then the old account's.
+        if (this.tokens) return this.tokens;
         const accessToken = stored?.accessToken;
         if (!accessToken) return undefined;
 
@@ -311,12 +323,28 @@ export class HostVaultAuthStrategy implements IAuthStrategy {
     }
 
     private async performRefresh(refreshToken: string): Promise<StoredTokens> {
-        // Spotify rotates the refresh token under PKCE, but may or may not send
-        // a new one on any given response; keep the old one when it omits it,
-        // or the connection dies after one hour.
-        const tokens = await this.requestTokens(new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }), refreshToken);
-        await this.persistTokens(tokens);
-        return tokens;
+        const signIns = this.signIns;
+        try {
+            // Spotify rotates the refresh token under PKCE, but may or may not send
+            // a new one on any given response; keep the old one when it omits it,
+            // or the connection dies after one hour.
+            const tokens = await this.requestTokens(new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }), refreshToken);
+            if (signIns === this.signIns) {
+                await this.persistTokens(tokens);
+                return tokens;
+            }
+        } catch (error) {
+            // A refusal of the old account's grant says nothing about the new one, and thrown on it
+            // would be an `auth` failure, which quarantines the plugin that was just connected.
+            if (signIns === this.signIns) throw error;
+        }
+
+        // Somebody signed in while Spotify was answering. Saving what came back would put the old
+        // account over the new one, so whoever was waiting for a token gets the new account's. As they
+        // stand, not through `resolveTokens`: a refresh asked for there would wait on this one.
+        const current = await this.loadTokens();
+        if (!current) throw new PluginError(NOT_CONNECTED_ERROR).withCode('auth');
+        return current;
     }
 
     private async requestTokens(body: URLSearchParams, existingRefreshToken?: string): Promise<StoredTokens> {
@@ -383,6 +411,10 @@ export class HostVaultAuthStrategy implements IAuthStrategy {
         if (tokens.refreshToken) record.refreshToken = tokens.refreshToken;
         if (tokens.scope) record.scope = tokens.scope;
 
-        await this.host.oauth.saveTokens(record);
+        // In turn, because two writes at once can land in either order: a refresh already saving when
+        // a sign-in completes could otherwise leave the old account in the vault for the next restart.
+        const save = this.lastSave.then(() => this.host.oauth.saveTokens(record));
+        this.lastSave = save.catch(() => undefined);
+        await save;
     }
 }

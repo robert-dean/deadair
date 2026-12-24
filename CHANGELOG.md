@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.115.1] — 2026-12-24
+
+- Spotify can be connected again when the station has already marked it Failed. A Spotify plugin with no account yet was asked for its playlists, failed, and was then blocked from everything, signing in included, so a new station could get stuck before it was ever connected. Connecting now works on a plugin marked Failed for having no account or a refused sign-in, and puts it back to work as soon as the sign-in completes, and a sign-in that expires or is refused no longer takes a working plugin off the station. The same goes for Last.fm and any other plugin you sign in to.
+- Reconnecting Spotify to a different account without disconnecting first no longer leaves the plugin remembering the old one. It could mark the wrong playlists as yours, and went on treating playlists the old account was refused as refused. A routine renewal of the old account's sign-in that was under way at that moment can no longer put the old account back, either. Playback authorization is separate: authorize it again if records should be fetched as the new account too.
+
 ## [0.115.0] — 2026-12-23
 
 - A backup of a big station can be imported again. The station refused any backup over 16 MB, which a large library's ratings could pass, though it would export one of any size; it now takes backups up to 64 MB. If a backup is larger than that, the console says so when you take it and when you choose it, and how to split it: take it in several files with different parts ticked, and import them one after another. Importing ratings and pronunciations is also much faster: a couple of hundred thousand ratings take seconds rather than most of a minute, and a long pronunciation list no longer takes minutes.
@@ -2242,7 +2247,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.115.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.115.1...HEAD
+[0.115.1]: https://github.com/robert-dean/deadair/compare/v0.115.0...v0.115.1
 [0.115.0]: https://github.com/robert-dean/deadair/compare/v0.114.1...v0.115.0
 [0.114.1]: https://github.com/robert-dean/deadair/compare/v0.114.0...v0.114.1
 [0.114.0]: https://github.com/robert-dean/deadair/compare/v0.113.0...v0.114.0

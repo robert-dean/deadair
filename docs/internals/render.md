@@ -200,7 +200,8 @@ removed once read, so an audition is never a sample and never airs.
 `SpeechService.speakAs` passes the flag down for. The breaker quarantines a plugin on its first non-retryable failure
 (`config`, `auth`), and the same plugin is the one speaking every break: a 403 from a server that wanted a
 management token would otherwise have silenced the station until somebody reloaded the plugin. An unaccounted
-call still respects an OPEN breaker; it only neither opens nor closes one. `make` maps a plugin's refusal
+call here still respects an OPEN breaker (only `throughBreaker`, which signing a plugin in passes, goes past
+one); it neither opens nor closes one. `make` maps a plugin's refusal
 (`config`, `auth`, `forbidden`, `not_found`, `unsupported`) to 400 with the plugin's own message and anything
 else to 502, and a failed audition answers the same way (503 for a busy engine). The audition was the one
 first built counted, and it is the likeliest of the three to fail: an engine voice nothing maps yet is exactly

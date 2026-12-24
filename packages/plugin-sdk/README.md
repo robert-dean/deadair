@@ -1259,7 +1259,12 @@ ones it implements in `manifest.capabilities`:
 - **`oauth`** — `getAuthorizeUrl(state)` and `handleCallback(params)`. The host
   owns the redirect endpoint (`host.oauth.getRedirectUri()`) and the token
   vault (`saveTokens` / `getTokens`); you only build the authorize URL and
-  exchange the code.
+  exchange the code. An `auth` thrown from any other call quarantines the whole
+  plugin, so do not throw it from a capability that works without an account.
+  Both sign-in methods still run while the plugin is quarantined, and completing
+  the sign-in then reinitializes it. A healthy plugin keeps running instead, so
+  `handleCallback` must take up the new tokens itself. A sign-in that fails is
+  not counted against the plugin.
 
 ```ts
 import { definePlugin, type MusicProviderPluginInstance, Plugin, type ProviderTrack } from '@deadair/plugin-sdk';

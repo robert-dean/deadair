@@ -369,4 +369,108 @@ describe('HostVaultAuthStrategy', () => {
             expect(fetchCalls).toBe(1);
         });
     });
+
+    // The hourly refresh and a reconnect both write the tokens, and the reconnect has to win whichever
+    // finishes last: the other way round the operator's new account is silently swapped for the old one.
+    describe('a sign-in that overtakes work on the old account', () => {
+        const NEW_TOKENS = '{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}';
+
+        /** A strategy holding a stale token for the old account, whose refresh answers only when told to. */
+        async function withRefreshHeldOpen(signInBody = NEW_TOKENS) {
+            const host = createFakePluginHost();
+            let answerRefresh: (response: Response) => void = () => {};
+            host.setFetchImpl(async (_url, init) => {
+                if (String(init?.body).includes('grant_type=refresh_token')) return new Promise<Response>(resolve => (answerRefresh = resolve));
+                return new Response(signInBody, { status: 200 });
+            });
+            host.seedTokens({ accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: String(Date.now() - 1000) });
+            const strategy = new HostVaultAuthStrategy(host, CLIENT_ID, REDIRECT_URI);
+            const waiting = strategy.getBearer();
+            await vi.waitFor(() => expect(host.fetch).toHaveBeenCalledTimes(1));
+            return { host, strategy, waiting, answerRefresh: (response: Response) => answerRefresh(response) };
+        }
+
+        async function signIn(strategy: HostVaultAuthStrategy): Promise<void> {
+            await strategy.getAuthorizeUrl('state-new');
+            await strategy.handleCallback({ code: 'auth-code', state: 'state-new' });
+        }
+
+        it('is not overwritten by a refresh that answers afterwards', async () => {
+            const { host, strategy, waiting, answerRefresh } = await withRefreshHeldOpen();
+
+            await signIn(strategy);
+            answerRefresh(new Response('{"access_token":"old-again","refresh_token":"old-rotated","expires_in":3600}', { status: 200 }));
+
+            await expect(waiting).resolves.toBe('new-access');
+            await expect(strategy.getBearer()).resolves.toBe('new-access');
+            expect(host.getVaultTokens()).toMatchObject({ accessToken: 'new-access', refreshToken: 'new-refresh' });
+        });
+
+        it('is not reported as a failure when Spotify refuses the old account’s refresh', async () => {
+            const { strategy, waiting, answerRefresh } = await withRefreshHeldOpen();
+
+            await signIn(strategy);
+            answerRefresh(new Response('{"error":"invalid_grant"}', { status: 400 }));
+
+            await expect(waiting).resolves.toBe('new-access');
+        });
+
+        it('does not hang when the new token is itself about to expire', async () => {
+            const { strategy, waiting, answerRefresh } = await withRefreshHeldOpen('{"access_token":"brief","refresh_token":"r","expires_in":1}');
+
+            await signIn(strategy);
+            answerRefresh(new Response('{"access_token":"old-again","expires_in":3600}', { status: 200 }));
+
+            await expect(waiting).resolves.toBe('brief');
+        });
+
+        it('is what the vault holds when a refresh was already being saved', async () => {
+            const { host, strategy, waiting, answerRefresh } = await withRefreshHeldOpen();
+            const save = vi.mocked(host.oauth.saveTokens).getMockImplementation()!;
+            let finishOldSave: () => void = () => {};
+            vi.mocked(host.oauth.saveTokens).mockImplementationOnce(async tokens => {
+                await new Promise<void>(resolve => (finishOldSave = resolve));
+                await save(tokens);
+            });
+            answerRefresh(new Response('{"access_token":"old-again","refresh_token":"old-rotated","expires_in":3600}', { status: 200 }));
+            await vi.waitFor(() => expect(host.oauth.saveTokens).toHaveBeenCalledTimes(1));
+
+            const signedIn = signIn(strategy);
+            await vi.waitFor(() => expect(host.fetch).toHaveBeenCalledTimes(2));
+            // Long enough for a sign-in that did not wait its turn to have saved already.
+            await new Promise(resolve => setTimeout(resolve, 10));
+            finishOldSave();
+            await Promise.all([signedIn, waiting]);
+
+            expect(host.getVaultTokens()).toMatchObject({ accessToken: 'new-access' });
+        });
+
+        it('is not replaced in memory by a vault read that started before it', async () => {
+            const host = createFakePluginHost();
+            host.setFetchImpl(async () => new Response(NEW_TOKENS, { status: 200 }));
+            let answerRead: (tokens: Record<string, string>) => void = () => {};
+            vi.mocked(host.oauth.getTokens).mockImplementationOnce(() => new Promise(resolve => (answerRead = resolve)));
+            const strategy = new HostVaultAuthStrategy(host, CLIENT_ID, REDIRECT_URI);
+            const waiting = strategy.getBearer();
+
+            await signIn(strategy);
+            answerRead({ accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: String(Date.now() + 60 * 60 * 1000) });
+
+            await expect(waiting).resolves.toBe('new-access');
+            await expect(strategy.getBearer()).resolves.toBe('new-access');
+        });
+
+        it('still saves the refresh after a save that failed', async () => {
+            const host = createFakePluginHost();
+            host.setFetchImpl(async () => new Response(NEW_TOKENS, { status: 200 }));
+            host.seedTokens({ accessToken: 'old-access', refreshToken: 'old-refresh', expiresAt: String(Date.now() - 1000) });
+            vi.mocked(host.oauth.saveTokens).mockRejectedValueOnce(new Error('database away'));
+            const strategy = new HostVaultAuthStrategy(host, CLIENT_ID, REDIRECT_URI);
+
+            await expect(strategy.getBearer()).rejects.toThrow('database away');
+            await strategy.forceRefresh();
+
+            expect(host.getVaultTokens()).toMatchObject({ accessToken: 'new-access' });
+        });
+    });
 });

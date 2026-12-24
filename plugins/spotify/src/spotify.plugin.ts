@@ -58,6 +58,42 @@ const DEVICE_ID_CACHE_TTL_MS = 60_000;
 /** Surfaced when a steer call 404s and there is no device left to fall back on. */
 const NO_ACTIVE_DEVICE_MESSAGE = 'no active Spotify device; open Spotify or start the go-librespot bridge';
 
+/**
+ * What the plugin remembers about one connected account.
+ *
+ * One object, replaced whole when an account is connected, because a reconnect does not reload a
+ * plugin that is working and none of this is true of the next account. Kept past one, playlists went
+ * on being judged by who the old account was and by what Spotify had refused it.
+ *
+ * Whatever fills it takes hold of the object before its first `await`, so a lookup that was in flight
+ * across the reconnect writes its answer into the memory being thrown away rather than the new one.
+ */
+class AccountMemory {
+    deviceId?: { id: string; expiresAt: number };
+
+    /**
+     * The account's own id, needed to tell an owned playlist from a
+     * merely-followed one. Kept for the life of the connection rather than
+     * per call: it cannot change without a reconnect, and `listPlaylists`
+     * would otherwise spend a second round trip on every listing.
+     */
+    userId?: string;
+
+    /**
+     * Playlists this account was refused the items of, so the walk that follows asks the station's
+     * fetcher directly.
+     *
+     * A 2142-track playlist is 43 pages, and without this each one spends a 403 to learn what the
+     * first page already established. Remembered for the life of the connection, like the account
+     * id above: what the Web API will hand over changes when the account does.
+     *
+     * Keyed to Spotify's own refusal rather than a flag, because that refusal is the one piece of
+     * evidence about WHY the Web API said no, and the later pages never see a 403 of their own. A
+     * fetcher that then fails as well is reported with it, and a station with no fetcher answers it.
+     */
+    readonly refusedPlaylists = new Map<string, SpotifyRequestError>();
+}
+
 /** Maps a batch of Spotify items to `ProviderTrack`s, dropping the ones `mapTrack` can't use (nulls, episodes). */
 function toProviderTracks(tracks: Parameters<typeof mapTrack>[0][]): ProviderTrack[] {
     const mapped: ProviderTrack[] = [];
@@ -91,29 +127,8 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
     /** Built lazily: `clientId` may be unset until the operator fills in the settings card. */
     private api?: SpotifyApi;
 
-    private deviceIdCache?: { id: string; expiresAt: number };
-
-    /**
-     * The connected account's own id, needed to tell an owned playlist from a
-     * merely-followed one. Cached for the life of the connection rather than
-     * per call: it cannot change without a reconnect, and `listPlaylists`
-     * would otherwise spend a second round trip on every listing.
-     */
-    private currentUserIdCache?: string;
-
-    /**
-     * Playlists this account was refused the items of, so the walk that follows asks the station's
-     * fetcher directly.
-     *
-     * A 2142-track playlist is 43 pages, and without this each one spends a 403 to learn what the
-     * first page already established. Remembered for the life of the connection, like the account
-     * id above: what the Web API will hand over changes when the account does.
-     *
-     * Keyed to Spotify's own refusal rather than a flag, because that refusal is the one piece of
-     * evidence about WHY the Web API said no, and the later pages never see a 403 of their own. A
-     * fetcher that then fails as well is reported with it, and a station with no fetcher answers it.
-     */
-    private readonly refusedPlaylists = new Map<string, SpotifyRequestError>();
+    /** What has been learned about the connected account. Replaced whole on a reconnect: see {@link AccountMemory}. */
+    private account = new AccountMemory();
 
     protected async onLoad(): Promise<void> {
         const config = await this.host.config.get();
@@ -141,9 +156,7 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         this.deviceName = undefined;
         this.auth = undefined;
         this.api = undefined;
-        this.currentUserIdCache = undefined;
-        this.deviceIdCache = undefined;
-        this.refusedPlaylists.clear();
+        this.account = new AccountMemory();
     }
 
     async testConnection(): Promise<PluginConnectionResult> {
@@ -177,7 +190,9 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
     }
 
     async handleCallback(params: Record<string, string>): Promise<void> {
-        return this.requireAuth().handleCallback(params);
+        await this.requireAuth().handleCallback(params);
+        // It may be a different account, and the host does not reload a plugin that was working.
+        this.account = new AccountMemory();
     }
 
     // --- catalog -----------------------------------------------------------
@@ -283,6 +298,7 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         // Captured before the first await: `this.host` is a getter that throws once the instance is
         // disposed, and an operator saving the config mid-walk is exactly when that happens.
         const host = this.host;
+        const account = this.account;
         const limit = clampLimit(options?.limit);
 
         // Ahead of everything below, which is about real playlists: the station's fetcher has never
@@ -291,7 +307,7 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         if (topRange !== undefined) return this.topTracks(topRange, options?.offset, limit);
         if (playlistId === SPOTIFY_SAVED_TRACKS_ID) return this.savedTracks(options?.offset, limit);
 
-        const refusal = this.refusedPlaylists.get(playlistId);
+        const refusal = account.refusedPlaylists.get(playlistId);
         if (refusal !== undefined) return this.tracksAfterRefusal(host, playlistId, refusal, options?.offset, limit);
 
         const query = new URLSearchParams();
@@ -313,7 +329,7 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
             // Spotify refusing a playlist this account neither owns nor collaborates on, which is
             // most of what `GET /me/playlists` returns. The station's own fetcher holds the
             // streaming client's session and is not bound by that rule, so it is asked next.
-            this.refusedPlaylists.set(playlistId, error);
+            account.refusedPlaylists.set(playlistId, error);
             // Spotify's own words, once per playlist per connection. This line used to be at debug
             // and carry no reason at all, so an operator whose fetcher then failed too had no way to
             // learn why the Web API refused a playlist they believed was theirs.
@@ -468,14 +484,15 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
      */
     private async getCurrentUserId(): Promise<string | undefined> {
         const host = this.host;
+        const account = this.account;
 
-        if (this.currentUserIdCache !== undefined) return this.currentUserIdCache;
+        if (account.userId !== undefined) return account.userId;
 
         try {
             const profile = await this.getApi().currentUser.profile();
-            this.currentUserIdCache = profile.id;
+            account.userId = profile.id;
             // Once per connection, which is what the cache above already buys: this is reached on
-            // the first listing or the first fetch and not again until a reload. An operator who
+            // the first listing or the first fetch and not again until a reload or a reconnect. An operator who
             // never opens the settings card still gets told, in the plugin's own log.
             const advisory = explicitFilterNotice(profile);
             if (advisory !== undefined) host.logger.warn(advisory);
@@ -586,8 +603,9 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
     private async resolveDeviceId(forceRefresh: boolean): Promise<string> {
         if (!this.deviceName) return '';
 
-        if (!forceRefresh && this.deviceIdCache && this.deviceIdCache.expiresAt > Date.now()) {
-            return this.deviceIdCache.id;
+        const account = this.account;
+        if (!forceRefresh && account.deviceId && account.deviceId.expiresAt > Date.now()) {
+            return account.deviceId.id;
         }
 
         const deviceName = this.deviceName;
@@ -595,7 +613,7 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         const match = devices.find(device => device.id && device.name.toLowerCase() === deviceName.toLowerCase());
         if (!match?.id) throw new PluginError(NO_ACTIVE_DEVICE_MESSAGE).withCode('unavailable');
 
-        this.deviceIdCache = { id: match.id, expiresAt: Date.now() + DEVICE_ID_CACHE_TTL_MS };
+        account.deviceId = { id: match.id, expiresAt: Date.now() + DEVICE_ID_CACHE_TTL_MS };
         return match.id;
     }
 

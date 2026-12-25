@@ -19,7 +19,8 @@ off for something.
   server, Jellyfin, Emby, or Plex. Have the server's address to hand, and an account on it (Navidrome),
   an API key and a user name (Jellyfin and Emby) or your Plex token (Plex). YouTube Music, Pandora and
   Apple Music work too, as [the library](../features/library.md) describes. The station holds no music
-  of its own.
+  of its own. Do not buy Spotify Premium only for this: Spotify
+  [refuses the audio to some accounts](../help.md#spotify-says-keys-refused), reportedly new ones above all.
 - **Internet access on the first boot**, for the image itself and for the speech model's weights.
   The weights are downloaded the first time the station speaks, not when the image is pulled.
 

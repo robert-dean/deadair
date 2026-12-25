@@ -124,6 +124,8 @@ of a port carries the station too.
 that looks perfect and plays nothing: on Spotify there are **two** authorizations and you need both.
 The connection lets the plugin read your library; the playback authorization below it lets the
 station fetch audio. With only the first, your playlists list correctly and every record is dropped.
+Spotify also refuses the audio to some Premium accounts, reportedly new ones above all, whatever you
+authorize, so [do not buy Premium only for this](https://deadair.radio/docs/help#spotify-says-keys-refused).
 
 ### On Unraid
 

@@ -56,6 +56,7 @@ describe('StreamAuthorizationCard', () => {
         render(<StreamAuthorizationCard plugin={spotify} />);
 
         expect(await screen.findByText('Spotify is refusing this account the audio')).toBeInTheDocument();
+        expect(screen.getByText(/last 12 records.*add another music source instead/)).toBeInTheDocument();
         expect(screen.getByText('Keys refused')).toBeInTheDocument();
         expect(screen.queryByText('Authorized')).not.toBeInTheDocument();
     });

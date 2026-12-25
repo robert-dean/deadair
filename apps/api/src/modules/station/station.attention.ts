@@ -324,6 +324,8 @@ function supply(facts: AttentionFacts): AttentionItem[] {
     // A `failure` for the same reason as the one above, and with nothing to fix on this station: two
     // independent clients get the same refusal on the same login. Saying so is the whole of it, since
     // the alternative is an operator changing bitrates and networks over a fault that is not there.
+    // It must not read as advice to get another account either: Spotify is reported to be phasing this
+    // access out, new accounts first, so a subscription bought for the purpose is likely money lost.
     if (facts.refusedFetcher) {
         const { pluginId, pluginName, refused } = facts.refusedFetcher;
         items.push({
@@ -333,7 +335,8 @@ function supply(facts: AttentionFacts): AttentionItem[] {
             detail:
                 `The track fetcher is signed in, but ${pluginName} refused the key for the last ${refused} records it asked for, ` +
                 'so each one is dropped for want of audio. This is a refusal of the account rather than a fault in the station, ' +
-                'and neither a bitrate nor a network changes it. The one thing to try here is authorizing a different account on the plugin page.',
+                'and neither a bitrate, a network nor authorizing the same account again changes it. Another account you already have may still work, ' +
+                'but do not buy one for this: other accounts are being refused too. Another music source is what gets records playing.',
             route: `/plugins/${pluginId}`,
             count: refused,
         });

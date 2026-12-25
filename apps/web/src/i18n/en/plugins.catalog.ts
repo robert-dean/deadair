@@ -153,9 +153,9 @@ export const plugins = {
         keysRefused: {
             title: 'Spotify is refusing this account the audio',
             body_one:
-                'The login is fine, and Spotify refused the audio key for the last record the station asked for. Bitrate and network make no difference to this. Authorizing a different account is the one thing to try from here.',
+                'The login is fine, and Spotify refused the audio key for the last record the station asked for. Bitrate, network and authorizing the same account again make no difference. Spotify appears to be withdrawing this access from some accounts, Premium included. Another account you already have may still work, but do not buy one for this: add another music source instead.',
             body_other:
-                'The login is fine, and Spotify refused the audio keys for the last {{count}} records the station asked for. Bitrate and network make no difference to this. Authorizing a different account is the one thing to try from here.',
+                'The login is fine, and Spotify refused the audio keys for the last {{count}} records the station asked for. Bitrate, network and authorizing the same account again make no difference. Spotify appears to be withdrawing this access from some accounts, Premium included. Another account you already have may still work, but do not buy one for this: add another music source instead.',
         },
         lastLoginFailure: 'Last login failure',
         startError: {

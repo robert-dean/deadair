@@ -41,7 +41,8 @@ app.plex.tv, and your **Plex token**.
 **Spotify**: **Client ID** and **Redirect URI** from your app on Spotify's developer dashboard, then
 both authorizations on the plugin's page, exactly as [Your first hour on air](./first-hour.md)
 describes. The audio needs Spotify Premium, and so does the app: an app in development mode stops
-working if its owner's Premium lapses.
+working if its owner's Premium lapses. Some accounts are refused the audio even with Premium, so
+[do not buy it only for this](../help.md#spotify-says-keys-refused).
 
 **YouTube Music**: the **Cookie** header copied from a browser signed in to music.youtube.com (the
 field's help says where to find it). Leave **Audio resolver URL** as it is in the station image. If
@@ -140,7 +141,9 @@ and **Explicit content**, with each record from whichever source has a copy.
   not own yet** under **Settings → Rotation** is off. Turn it on, then press **Look up missing
   records** on the playlist's page.
 - **Records from the new source are listed and skipped.** Its audio is missing a piece: Spotify's
-  playback authorization, Pandora or Spotify Premium, or the `-apple` image for Apple Music.
+  playback authorization, Pandora or Spotify Premium, or the `-apple` image for Apple Music. If
+  Spotify's playback card says **Keys refused**, [the account is being
+  refused](../help.md#spotify-says-keys-refused) and nothing is missing.
 
 ## Next
 

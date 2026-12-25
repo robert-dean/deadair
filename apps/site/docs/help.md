@@ -47,6 +47,27 @@ The page Spotify sends your browser to will not load, and that is expected rathe
 failing: it is an address on the station itself. Copy it out of the address bar and paste it back
 into the console, which finishes the job.
 
+If both are done and the playback card says **Keys refused**, see the next section.
+
+## Spotify says "Keys refused"
+
+Spotify accepted the station's login and then refused to hand over the key that unlocks each record's
+audio. Your playlists still list, and every record the station has not already downloaded is dropped.
+Nothing in the station's settings changes it: bitrate, network and authorizing the same account again
+all make no difference.
+
+It happens to some Premium accounts and not to others. Spotify has not announced it, but users of
+other players report being told that this kind of access is being phased out, with new accounts
+refused first, and some older accounts have since been refused too. So:
+
+- **Add another music source.** Navidrome, Jellyfin, Emby and Plex play files you own. YouTube Music,
+  Pandora and Apple Music are bundled as well, and [the library](./features/library.md) says what each
+  needs. [Add another music source](./tutorials/another-music-source.md) walks through it. Then put a
+  playlist from that source on air, because Spotify records the station does not already hold
+  go on being skipped.
+- **Do not buy a second subscription for this.** Another account you already have may work, and may
+  stop working later.
+
 ## A block did not start, and the last show kept playing
 
 Look at the activity feed around the time the block should have begun.

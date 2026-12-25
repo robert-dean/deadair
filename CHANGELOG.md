@@ -9,6 +9,11 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.115.2] — 2026-12-25
+
+- hono, which the MCP endpoint's library brings in, moves to 4.13.27 for a security advisory. Its AWS Lambda adapters could build a wrong request URL from a crafted Host header. The station does not run on Lambda and never uses those adapters, so it was not exposed.
+- When Spotify refuses an account its audio, the console no longer suggests authorizing a different account as the thing to try. It says that authorizing the same account again will not help, warns against buying another subscription for it, and points at adding another music source.
+
 ## [0.115.1] — 2026-12-24
 
 - Spotify can be connected again when the station has already marked it Failed. A Spotify plugin with no account yet was asked for its playlists, failed, and was then blocked from everything, signing in included, so a new station could get stuck before it was ever connected. Connecting now works on a plugin marked Failed for having no account or a refused sign-in, and puts it back to work as soon as the sign-in completes, and a sign-in that expires or is refused no longer takes a working plugin off the station. The same goes for Last.fm and any other plugin you sign in to.
@@ -2247,7 +2252,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.115.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.115.2...HEAD
+[0.115.2]: https://github.com/robert-dean/deadair/compare/v0.115.1...v0.115.2
 [0.115.1]: https://github.com/robert-dean/deadair/compare/v0.115.0...v0.115.1
 [0.115.0]: https://github.com/robert-dean/deadair/compare/v0.114.1...v0.115.0
 [0.114.1]: https://github.com/robert-dean/deadair/compare/v0.114.0...v0.114.1

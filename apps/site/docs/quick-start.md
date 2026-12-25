@@ -17,6 +17,11 @@ Spotify account (Premium, because the station fetches audio) or a media server o
 or another Subsonic server, Jellyfin, Emby, or Plex. YouTube Music, Pandora and Apple Music are
 plugins too, and [the library](./features/library.md) says what each needs.
 
+If you are choosing, choose the media server. Spotify refuses the audio to some Premium accounts,
+reportedly new ones above all, and
+[nothing in the station can change that](./help.md#spotify-says-keys-refused). Do not buy Premium only
+for this.
+
 ## 1. Start it
 
 Make a directory, put this in `docker-compose.yml`, and fill in the address:

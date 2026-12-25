@@ -169,7 +169,10 @@ describe('attention', () => {
         );
 
         expect(items[0]).toMatchObject({ code: 'fetcherKeysRefused', severity: 'failure', route: '/plugins/deadair.spotify', count: 12 });
-        expect(items[0]?.detail).toContain('different account');
+        expect(items[0]?.detail).toContain('authorizing the same account again');
+        // A second subscription is likely to be refused as well, so the way out is another source.
+        expect(items[0]?.detail).toContain('do not buy one for this');
+        expect(items[0]?.detail).toContain('Another music source');
     });
 
     it('says nothing about a fetcher on a station that has no fact about one', () => {

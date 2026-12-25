@@ -61,6 +61,9 @@ library, so a library with no playlists is still a complete setup.
    on the station that your browser cannot reach. Copy the whole address out of the address bar, paste
    it into **The address you were sent to** on the card.
 
+If the card later says **Keys refused**, Spotify is refusing this account the audio, and
+[another music source](../help.md#spotify-says-keys-refused) is the way forward.
+
 Then let the library sync. **You should see** your records under **Library** before going on. Nothing
 can be programmed until there are records.
 
@@ -120,7 +123,7 @@ stream starts it.
 ## If it goes wrong
 
 - **Records are listed but every one is skipped.** On Spotify, the playback authorization in step 1 is
-  missing.
+  missing, or its card says [**Keys refused**](../help.md#spotify-says-keys-refused).
 - **Spotify worked for months and then every call is refused.** Check that the owner of the app on
   Spotify's developer dashboard still has Premium. An app in development mode stops working when it
   lapses.

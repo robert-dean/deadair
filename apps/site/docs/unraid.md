@@ -155,6 +155,9 @@ The page Spotify sends your browser to **will not load**, and that is expected r
 failing: it is an address on the station itself, which your browser cannot reach. Copy it out of the
 address bar and paste it back into the console, which finishes the job.
 
+If the card then says **Keys refused**, Spotify is refusing the account rather than waiting on you:
+see [Help](./help.md#spotify-says-keys-refused).
+
 ## Finding speakers
 
 The template runs the container on Unraid's bridge network, which does not carry the multicast the

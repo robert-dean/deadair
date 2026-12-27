@@ -6,8 +6,8 @@ import { refinesGenre } from './genre.match.js';
  * What a `holiday` never-play rule asks (`block.rules.ts`). A `genre` rule against `christmas` reads
  * tags alone, and a record nobody tagged falls under nothing: on the live station, 2026-12-27, the
  * day such a rule took over from the season, two Christmas records aired whose tags said only "heavy
- * metal", or nothing. Of 7793 records, 69 were tagged `christmas` and 20 more were Christmas records
- * nobody had tagged, and this finds those 20.
+ * metal", or nothing. Of 7793 records, 69 were tagged `christmas`, and this finds 20 more Christmas
+ * records nobody had tagged. It still misses a few that name only the season, such as "Sleigh Ride".
  *
  * Any one piece of evidence is enough:
  *

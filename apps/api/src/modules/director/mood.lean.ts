@@ -37,7 +37,7 @@ export const MOOD_BOOST = 2;
  * time is not good enough to keep a record off the air, so an avoided mood makes a record LESS likely
  * and never impossible: a morning show steering away from sadness still airs the sad record a model
  * misjudged, and still airs a sad one when the library has little else. A refusal is a never-play
- * rule's job, and those read a provider's tags rather than a model's reading of the lyrics.
+ * rule's job, and those read a provider's tags rather than a model's judgement of a mood.
  */
 export const MOOD_AVOID = 0.5;
 

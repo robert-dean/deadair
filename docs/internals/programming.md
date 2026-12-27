@@ -257,7 +257,8 @@ never-play rule.** `SetInputs.avoidMoods` stamps `moodAvoid` on a sampled record
 `MOOD_FIT_SHARE`, and `weightOf` multiplies it by `MOOD_AVOID`, a half: the inverse of the boost, so a record
 in both the mood leant into and an avoided one weighs what it did. Never zero. A judgement right about half
 the time would refuse as many records wrongly as rightly, with nothing on air to say so, and a refusal is
-`block_rules`' job, which reads a provider's tags rather than a model's reading of the lyrics. One read of
+`block_rules`' job, which reads a provider's tags rather than a model's judgement of a mood (a `holiday` rule
+reads the subject a model wrote, and says why under "Never-play rules"). One read of
 the labels serves both halves.
 
 **A show's energy is a third lean on the draw, measured from the audio rather than judged, and it is ranked
@@ -582,10 +583,27 @@ because "Live Wire", "Live And Let Die" and *Long Live The Kane* are studio reco
 station, 2026-10-14: no record of 5485 was TAGGED live, and the reader flags 35, every one a live recording.
 It reads text rather than tags, so `NeverPlay` reads titles and albums (`CandidatesRepository.namesFor`)
 only when a version rule holds, the draw's SQL is given only the tag rules' targets, and the model's search
-judges a provider row by its title and album where a genre rule cannot judge it at all. Scopes are a season of `MM-DD` days wrapping the year end, a window of hours wrapping midnight,
+judges a provider row by its title and album where a genre rule cannot judge it at all. A `holiday` rule
+refuses a holiday's records whether or not anybody tagged them, and is described below. Scopes are a season of `MM-DD` days wrapping the year end, a window of hours wrapping midnight,
 station modes, schedule slots and an expiry, each optional and absent meaning always. Rows live in
 `deadair.block_rules` (0069). **Exclude only, and absolute**: no "only these genres", and no relaxing when the
-station runs short, including for a listener request. A record nobody tagged falls under nothing.
+station runs short, including for a listener request. A record nobody tagged falls under no `genre` or `tag`
+rule.
+
+**A `holiday` rule takes any evidence there is, because the tags are the evidence that is missing.**
+`christmas` is the only one, and `holiday.match.ts` reads four things, any of which is enough: a tag a genre
+rule would match, the title or the album naming the holiday as whole words, and the subject the station wrote
+from the lyric (`lyrics/lyric.subject.ts`). Measured on the live station, 2026-12-27, the day a genre rule
+against `christmas` took over from the season and two untagged Christmas records aired: of 7793 records 69 were
+tagged and 21 more matched, of which 20 were Christmas records and one was not ("Everything She Wants", on the
+album *Last Christmas*). The album is kept despite that, being the only evidence for five of the twenty, and
+"sleigh", "winter" and "merry" are left out because they name other things. **This is the one refusal that reads
+a model's words, and it is not the mood argument over again**: a mood is a judgement right about half the time,
+where a subject that names Santa Claus is a fact about the lyric, and all four records it alone caught were
+Christmas records. A subject takes a while to arrive (a median of 23 minutes, and 24 of 163 records aired before
+theirs), so for a record the station has just met the title and album are all there is, and an oddly named one
+can still air once. `EVIDENCE` in `block.rules.ts` says what each kind of rule reads, so a pass fetches only
+that and the model's search knows which rules can judge a provider's row.
 
 **Enforced where a dislike is, never beside it.** `NeverPlay` (`never.play.ts`) narrows the rules once per
 call and reads tags only when one holds, through `CandidatesRepository.tagsFor`, the one place the tag union

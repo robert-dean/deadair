@@ -6,8 +6,8 @@
 -- A fourth field rather than a looser genre rule, because a genre rule reads tags and nothing else, and
 -- that is what it promises. On the live station, 2026-12-27, the first day a rule against the genre
 -- `christmas` took over from the season, "Merry Blah Blah Blah" aired tagged heavy metal and "Santa
--- Claws Is Coming To Town" aired tagged nothing. Twenty Christmas records in 7793 were untagged, and
--- their titles, albums and stored lyric subjects said so in every case. `director/holiday.match.ts` is
+-- Claws Is Coming To Town" aired tagged nothing. Beside the 69 records tagged `christmas`, 20 more gave
+-- themselves away by a title, an album or a stored lyric subject. `director/holiday.match.ts` is
 -- the reader. The value is checked here as well as in the API, because a holiday this station cannot
 -- recognise would be a rule that silently refuses nothing.
 alter table deadair.block_rules drop constraint block_rules_field_check;

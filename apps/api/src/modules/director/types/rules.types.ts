@@ -15,11 +15,17 @@ const _ZodDatetime = z.preprocess(
 export const BlockRule = z.strictObject({
     id: z.uuid(),
     field: z
-        .enum(['genre', 'tag', 'version'])
+        .enum(['genre', 'tag', 'version', 'holiday'])
         .describe(
-            '`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire")',
+            '`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas`',
         ),
-    value: z.string().min(1).max(200).describe('The genre or tag, as you would write it. For a `version` rule, the version: `live` is the only one'),
+    value: z
+        .string()
+        .min(1)
+        .max(200)
+        .describe(
+            'The genre or tag, as you would write it. For a `version` rule, the version: `live` is the only one. For a `holiday` rule, the holiday: `christmas` is the only one',
+        ),
     seasonFrom: z
         .string()
         .min(5)
@@ -49,11 +55,17 @@ export type BlockRule = z.infer<typeof BlockRule>;
 
 export const BlockRuleInput = z.strictObject({
     field: z
-        .enum(['genre', 'tag', 'version'])
+        .enum(['genre', 'tag', 'version', 'holiday'])
         .describe(
-            '`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire")',
+            '`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas`',
         ),
-    value: z.string().min(1).max(200).describe('The genre or tag, as you would write it. For a `version` rule, the version: `live` is the only one'),
+    value: z
+        .string()
+        .min(1)
+        .max(200)
+        .describe(
+            'The genre or tag, as you would write it. For a `version` rule, the version: `live` is the only one. For a `holiday` rule, the holiday: `christmas` is the only one',
+        ),
     seasonFrom: z
         .string()
         .min(5)

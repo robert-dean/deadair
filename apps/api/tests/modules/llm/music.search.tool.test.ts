@@ -702,6 +702,23 @@ describe('MusicSearchTool under a version rule', () => {
     });
 });
 
+describe('MusicSearchTool under a holiday rule', () => {
+    it('shows the model nothing a provider found that names the holiday', async () => {
+        const { tool } = build({
+            reached: [
+                found('Merry Christmas', 'Ed Sheeran'),
+                found('Silent Night', 'Mac Wiseman', { album: 'Christmas On The Mountain' }),
+                found('Roads', 'Portishead', { album: 'Dummy' }),
+            ],
+            neverPlay: { rules: [{ id: 'no-christmas', field: 'holiday', value: 'christmas', target: 'christmas' }], blockedTitles: [] },
+        });
+
+        const { tracks } = await run(tool, { query: 'night', limit: 10 });
+
+        expect(tracks.map(track => track.title)).toEqual(['Roads']);
+    });
+});
+
 describe('MusicSearchTool searching by what a record is about', () => {
     const on = { [LYRIC_SUBJECT_KEYS.enabled]: 'true' };
     const parameters = async (tool: MusicSearchTool) =>

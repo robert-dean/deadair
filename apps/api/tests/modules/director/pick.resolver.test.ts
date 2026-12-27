@@ -142,6 +142,7 @@ function build(options: Options = {}) {
     const blockRules = { list: vi.fn(async () => options.blockRules ?? []) } as never;
     const candidates = {
         knownActs: vi.fn(async (acts: readonly string[]) => new Set(acts.filter(act => (options.knownActs ?? []).includes(act)))),
+        namesFor: vi.fn(async () => new Map<string, { title: string; album?: string }>()),
         tagsFor: vi.fn(async (trackIds: readonly string[]) => new Map(trackIds.flatMap(id => (options.tags?.[id] ? [[id, options.tags[id]!]] : [])))),
         // The first of a track's tags stands in for its band's main genre.
         mainGenresFor: vi.fn(
@@ -1614,6 +1615,27 @@ describe('never-play rules', () => {
         ]);
 
         expect(resolved.map(track => track.trackId)).toEqual(['track-2', 'track-3']);
+    });
+
+    it('refuse a holiday’s record nobody tagged, by what its lyric is about', async () => {
+        // The live station on 2026-12-27: tagged heavy metal, so a genre rule against christmas let it air.
+        const christmas: BlockRule = { id: 'no-christmas', field: 'holiday', value: 'christmas' };
+        const { resolver } = build({
+            blockRules: [christmas],
+            tags: { 'track-1': ['heavy metal'], 'track-2': ['heavy metal'] },
+            subjects: new Map([
+                ['track-1', 'Santa Claus fulfills wishes for vengeance and violence instead of traditional holiday gifts.'],
+                ['track-2', 'A drummer keeps time for the damned.'],
+            ]),
+            bindings: { 'track-1': binding('track-1'), 'track-2': binding('track-2') },
+        });
+
+        const resolved = await resolve(resolver, [
+            { title: 'Merry Blah Blah Blah', artist: 'Lordi', trackId: 'track-1' },
+            { title: 'Two', artist: 'B', trackId: 'track-2' },
+        ]);
+
+        expect(resolved.map(track => track.trackId)).toEqual(['track-2']);
     });
 
     it('hold over a playlist exactly as a dislike does', async () => {

@@ -560,7 +560,7 @@ export const schedule = {
             writeFailed: 'The rules could not be changed',
             addFailed: 'The rule could not be added.',
             removeFailed: 'The rule could not be removed.',
-            field: { genre: 'Genre', tag: 'Tag', version: 'Version' },
+            field: { genre: 'Genre', tag: 'Tag', version: 'Version', holiday: 'Holiday' },
             versionLive: 'Live recordings',
             valueGenre: 'Genre',
             valueTag: 'Tag',

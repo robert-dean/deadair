@@ -28,7 +28,8 @@ export interface PickBroadcast {
  *
  * The rules are read and narrowed once per call and the tags only when some rule holds, so a station
  * with no rules pays one cheap read and nothing else. A record with no tags is forbidden by no genre or
- * tag rule; a `version` rule reads its title and album instead.
+ * tag rule; a `version` rule reads its title and album instead, and a `holiday` rule reads
+ * those and what the record is about.
  */
 @Injectable()
 export class NeverPlay {

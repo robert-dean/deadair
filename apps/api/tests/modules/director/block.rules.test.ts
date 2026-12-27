@@ -101,5 +101,6 @@ describe('a version rule', () => {
 
     it('drops a version the station cannot tell apart, rather than refusing everything or nothing', () => {
         expect(compileRules([rule({ field: 'version', value: 'acoustic' })])).toEqual([]);
+        expect(compileRules([rule({ field: 'holiday', value: 'easter' })])).toEqual([]);
     });
 });

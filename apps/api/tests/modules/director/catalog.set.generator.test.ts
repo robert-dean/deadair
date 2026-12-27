@@ -968,6 +968,24 @@ describe('CatalogSetGenerator under a never-play rule', () => {
         expect(candidates.tagsFor).not.toHaveBeenCalledWith(expect.anything());
     });
 
+    it('draws round a holiday’s records, by tag in the SQL and by title or subject after it', async () => {
+        const library = Array.from({ length: 40 }, (_, index) =>
+            candidate(index % 4 === 0 ? `Christmas ${index}` : `Song ${index}`, `Artist ${index}`),
+        );
+        const about = library.filter((_, index) => index % 4 === 1).map(track => track.trackId);
+        const { generator, candidates } = build({
+            library,
+            subjects: new Map(about.map(id => [id, 'Waiting for Santa Claus.'])),
+            neverPlay: [{ id: 'no-christmas', field: 'holiday', value: 'christmas' }],
+        });
+
+        const picks = await generator.generate({ count: 10, rules: { ...rotation, artistCooldownMinutes: 0, repeatWindowDays: 0 } });
+
+        expect(picks.length).toBeGreaterThan(0);
+        expect(picks.some(pick => pick.title.startsWith('Christmas') || about.includes(pick.trackId!))).toBe(false);
+        expect(vi.mocked(candidates.sample).mock.calls[0]![5]).toEqual({ refusedTags: ['christmas'], trackIds: [] });
+    });
+
     it('asks the SQL to leave out what is tagged exactly the rule, and never what was drawn already', async () => {
         const { library, tags } = mostlyCountry(2000);
         const { generator, candidates } = build({ library, tags, neverPlay: [country] });

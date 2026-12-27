@@ -48,6 +48,19 @@ describe('NeverPlay.blockedUnder', () => {
         expect(candidates.namesFor).not.toHaveBeenCalled();
     });
 
+    it('reads tags, names and subjects for a holiday rule, and any one of them is enough', async () => {
+        const { neverPlay, candidates, labels } = build();
+        vi.mocked(candidates.tagsFor).mockResolvedValue(new Map([['jolene', ['Christmas']]]));
+        vi.mocked(candidates.namesFor).mockResolvedValue(new Map([['war-pigs', { title: 'War Pigs', album: 'A Metal Xmas' }]]));
+        vi.mocked(labels.subjectsForTracks).mockResolvedValue(new Map([['live-wire', 'Santa Claus takes requests.']]));
+
+        const blocked = await neverPlay.blockedUnder(rules({ id: 'no-christmas', field: 'holiday', value: 'christmas' }), [...ids, 'roads']);
+
+        expect([...blocked.keys()]).toEqual(ids);
+        // Unfiltered: an explicit record's subject is withheld from a writer, never from a rule.
+        expect(labels.subjectsForTracks).toHaveBeenCalledWith([...ids, 'roads']);
+    });
+
     it('reads both when both kinds hold, and names the rule each record fell under', async () => {
         const { neverPlay, labels } = build();
 

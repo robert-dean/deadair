@@ -31,7 +31,7 @@ import { TrackSkipsRepository } from './track.skips.repository.js';
 import { historyDaysForLeans, isDeepCut, mayBeDeepCut, quietMinutesFor, resolveArtistReturn, resolveDeepCuts } from './rediscover.js';
 import { trackLengthBounds } from './track.length.js';
 import { STEER_LEAN, steered } from './genre.steer.js';
-import { readsTags, type CompiledRule } from './block.rules.js';
+import { reads, type CompiledRule } from './block.rules.js';
 import { NeverPlay } from './never.play.js';
 import { SteerInForce } from './steer.in.force.js';
 import type { TrackLengthBounds } from './track.length.js';
@@ -369,7 +369,7 @@ export class CatalogSetGenerator extends SetGenerator {
 
         const wanted = sampleSize(count);
         // Tag-reading rules only: a version rule's target is a version, not a tag, and is judged below.
-        const refusedTags = refusing.filter(readsTags).map(rule => rule.target);
+        const refusedTags = refusing.filter(rule => reads(rule, 'tags')).map(rule => rule.target);
         const kept: CandidateTrack[] = [];
         const drawnIds: string[] = [];
         // The first draw is the ordinary size. Each one after it is sized from how much of the

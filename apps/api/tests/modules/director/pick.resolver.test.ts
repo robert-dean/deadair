@@ -14,6 +14,7 @@ import type { Logger } from '@maroonedsoftware/logger';
 import type { ActivityRecorder } from '../../../src/modules/activity/activity.recorder.js';
 
 import type { BlockRule } from '../../../src/modules/director/block.rules.js';
+import type { LyricLabelsRepository } from '../../../src/modules/lyrics/lyric.labels.repository.js';
 import { NeverPlay } from '../../../src/modules/director/never.play.js';
 import { ADVISORY_KEY } from '../../../src/modules/director/advisory.policy.js';
 import { discoveryCap, DISCOVER_KEY, MAX_DISCOVERIES, MIN_DISCOVERIES, PickResolver } from '../../../src/modules/director/pick.resolver.js';
@@ -55,6 +56,8 @@ interface Options {
     energies?: Record<string, number>;
     /** The station's never-play rules, as the repository answers them. None unless a case says so. */
     blockRules?: BlockRule[];
+    /** What each track is about, as `subjectsForTracks` answers it. */
+    subjects?: Map<string, string>;
     /** Each track's genres, as `tagsFor` answers them. */
     tags?: Record<string, string[]>;
     bindings?: Record<string, TrackBinding>;
@@ -260,12 +263,14 @@ function build(options: Options = {}) {
             })),
     } as unknown as PluginRegistry;
 
+    const labels = { subjectsForTracks: vi.fn(async () => options.subjects ?? new Map<string, string>()) } as unknown as LyricLabelsRepository;
+
     const repeatWatch = { gaveWay: vi.fn(), clear: vi.fn() } as unknown as RepeatWatch;
 
     return {
         resolver: new PickResolver(
             candidates,
-            new NeverPlay(blockRules, candidates, config),
+            new NeverPlay(blockRules, candidates, config, labels),
             tracks,
             analysis,
             history,

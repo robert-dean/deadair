@@ -59,6 +59,8 @@ interface Options {
     settings?: Record<string, unknown>;
     /** A genre steer in force, and the extra sample its loose draw finds. */
     steer?: { genres: string[]; leaning: CandidateTrack[] };
+    /** What each track is about, as `subjectsForTracks` answers it. */
+    subjects?: Map<string, string>;
     /** Each track's genres, as `tagsFor` answers them. */
     tags?: Record<string, string[]>;
     /** What mood a model judged each record to be in, keyed by track id. */
@@ -146,6 +148,9 @@ function build(options: Options = {}) {
             if (options.moodsFail) throw new Error('the labels table is gone');
             return options.moods ?? new Map();
         }),
+        subjectsForTracks: vi.fn(
+            async (ids: readonly string[]) => new Map([...(options.subjects ?? new Map<string, string>())].filter(([id]) => ids.includes(id))),
+        ),
     } as unknown as LyricLabelsRepository;
     const analysis = {
         energiesFor: vi.fn(async (ids: readonly string[]) => {
@@ -164,7 +169,7 @@ function build(options: Options = {}) {
             watch,
             eraWatch,
             labels,
-            new NeverPlay(rules, candidates, config),
+            new NeverPlay(rules, candidates, config, labels),
             skips,
             analysis,
         ),

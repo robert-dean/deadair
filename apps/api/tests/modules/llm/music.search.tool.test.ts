@@ -675,7 +675,7 @@ describe('MusicSearchTool', () => {
                 { trackId: 'Jolene', title: 'Jolene', artistName: 'Dolly Parton', year: 1973, genre: 'country' },
                 { trackId: 'Roads', title: 'Roads', artistName: 'Portishead', year: 1994, genre: 'trip hop' },
             ] as never,
-            neverPlay: { rules: [{ id: 'no-country' }], blockedTitles: ['Jolene'] },
+            neverPlay: { rules: [{ id: 'no-country', field: 'genre', value: 'Country', target: 'Country' }], blockedTitles: ['Jolene'] },
         });
 
         const { tracks } = await run(tool, { query: 'night', limit: 10 });

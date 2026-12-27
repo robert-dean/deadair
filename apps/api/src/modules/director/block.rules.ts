@@ -35,14 +35,29 @@ export const RULE_VERSIONS = ['live'] as const;
 
 export type RuleVersion = (typeof RULE_VERSIONS)[number];
 
+/** Something known about a record that a rule can be judged by: its tags, its title and album, or its subject. */
+export type RuleEvidence = 'tags' | 'names' | 'subject';
+
 /**
- * What a rule is judged against for one record: its tags, and for a `version` rule its title and its
- * album's name. Each is read only when a rule holding needs it.
+ * What each field of rule reads, so a judging pass fetches only what a rule holding needs, and a
+ * caller that has only some of it (a provider's row has names and no tags) knows which rules it can judge.
  */
+const EVIDENCE: Record<RuleField, readonly RuleEvidence[]> = {
+    genre: ['tags'],
+    tag: ['tags'],
+    version: ['names'],
+};
+
+/** Whether a rule is judged by this kind of evidence. */
+export const reads = (rule: BlockRule, evidence: RuleEvidence): boolean => EVIDENCE[rule.field].includes(evidence);
+
+/** What a rule is judged against for one record. Each part is read only when a rule holding needs it. */
 export interface RuleRecord {
     tags: readonly string[];
     title?: string;
     album?: string;
+    /** What the record is about, in the station's own words (`lyrics/lyric.subject.ts`). */
+    subject?: string;
 }
 
 /** One rule as it is stored. Every scope is optional, and an absent scope means "always". */
@@ -69,9 +84,6 @@ export interface BlockRule {
 export interface CompiledRule extends BlockRule {
     readonly target: string;
 }
-
-/** Whether a rule reads the record's tags, rather than its title and album. */
-export const readsTags = (rule: BlockRule): boolean => rule.field !== 'version';
 
 /** What a rule is judged against, read once per judging pass. */
 export interface RuleContext {

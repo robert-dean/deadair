@@ -7,6 +7,7 @@ import type { AppConfig } from '@maroonedsoftware/appconfig';
 import { compileRules, type BlockRule } from '../../../src/modules/director/block.rules.js';
 import type { BlockRulesRepository } from '../../../src/modules/director/block.rules.repository.js';
 import type { CandidatesRepository } from '../../../src/modules/director/candidates.repository.js';
+import type { LyricLabelsRepository } from '../../../src/modules/lyrics/lyric.labels.repository.js';
 import { NeverPlay } from '../../../src/modules/director/never.play.js';
 
 function build() {
@@ -20,8 +21,9 @@ function build() {
                 ]),
         ),
     } as unknown as CandidatesRepository;
-    const neverPlay = new NeverPlay({ list: vi.fn(async () => []) } as unknown as BlockRulesRepository, candidates, {} as AppConfig);
-    return { neverPlay, candidates };
+    const labels = { subjectsForTracks: vi.fn(async () => new Map<string, string>()) } as unknown as LyricLabelsRepository;
+    const neverPlay = new NeverPlay({ list: vi.fn(async () => []) } as unknown as BlockRulesRepository, candidates, {} as AppConfig, labels);
+    return { neverPlay, candidates, labels };
 }
 
 const rules = (...list: BlockRule[]) => compileRules(list);
@@ -47,7 +49,7 @@ describe('NeverPlay.blockedUnder', () => {
     });
 
     it('reads both when both kinds hold, and names the rule each record fell under', async () => {
-        const { neverPlay } = build();
+        const { neverPlay, labels } = build();
 
         const blocked = await neverPlay.blockedUnder(
             rules({ id: 'no-country', field: 'genre', value: 'Country' }, { id: 'no-live', field: 'version', value: 'live' }),
@@ -55,5 +57,7 @@ describe('NeverPlay.blockedUnder', () => {
         );
 
         expect(Object.fromEntries([...blocked].map(([id, rule]) => [id, rule.id]))).toEqual({ jolene: 'no-country', 'war-pigs': 'no-live' });
+        // Neither kind reads what a record is about.
+        expect(labels.subjectsForTracks).not.toHaveBeenCalled();
     });
 });

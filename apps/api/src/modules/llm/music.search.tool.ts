@@ -11,7 +11,7 @@ import { RefillEnergy, type EnergyBand } from '#modules/shared/refill.energy.js'
 import { SearchedRecords } from '#modules/shared/searched.records.js';
 import { settingIsOn } from '#modules/shared/setting.flags.js';
 import { NeverPlay } from '#modules/director/never.play.js';
-import { blockedBy, readsTags, type CompiledRule } from '#modules/director/block.rules.js';
+import { blockedBy, reads, type CompiledRule } from '#modules/director/block.rules.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { LYRIC_SUBJECT_KEYS, LYRIC_SUBJECTS_DEFAULT } from '#modules/lyrics/lyrics.keys.js';
 import { ProviderSearch, type FoundTrack } from './provider.search.js';
@@ -366,20 +366,20 @@ export class MusicSearchTool implements ToolSource {
         // The conversation's signal goes with it, so a model the gate takes back mid-search stops the
         // provider calls too rather than only the registry's wait on them. See `ProviderSearch.search`.
         const searched = reaching ? (await this.providers.search(query, filters, MAX_RESULTS, signal === undefined ? {} : { signal })).tracks : [];
-        // A provider row has a title and an album though no tags, so a version rule can judge it here
-        // where a genre rule cannot: a model is not offered a live recording the station will refuse.
-        const versionRules = rules.filter(rule => !readsTags(rule));
+        // A provider row has a title and an album though no tags, so a rule that reads those can judge it
+        // here where a genre rule cannot: a model is not offered a live recording the station will refuse.
+        const nameRules = rules.filter(rule => reads(rule, 'names'));
         const reached =
-            versionRules.length === 0
+            nameRules.length === 0
                 ? searched
                 : searched.filter(
                       track =>
-                          blockedBy(versionRules, { tags: [], title: track.title, ...(track.album === undefined ? {} : { album: track.album }) }) ===
+                          blockedBy(nameRules, { tags: [], title: track.title, ...(track.album === undefined ? {} : { album: track.album }) }) ===
                           undefined,
                   );
 
         // Never with `about`, for the reason the providers are not reached with it.
-        const fromTags = tags.length > 0 && about === undefined ? await this.fromTags(tags, filters, versionRules, owned) : [];
+        const fromTags = tags.length > 0 && about === undefined ? await this.fromTags(tags, filters, nameRules, owned) : [];
         const shownByTags = new Set(fromTags.map(row => keyOf(row.title, row.artist)));
         const fromProviders = (await this.fromProviders(reached, owned)).filter(row => !shownByTags.has(keyOf(row.title, row.artist)));
         const shownOwned = owned.slice(0, ownedAllowance(limit, fromTags.length + fromProviders.length));
@@ -435,7 +435,7 @@ export class MusicSearchTool implements ToolSource {
      * rule scoped to a mode or a block is not judged here; `PickResolver` judges every pick against
      * the broadcast it is for, and this only keeps the model from being offered what the station
      * will refuse anyway. Provider rows the catalog has never seen carry no tags and are judged there,
-     * save by a version rule, which reads their title and album in `search`.
+     * save by a rule that reads a title and an album, which `search` holds them to.
      */
     private async ownedAllowed(
         rules: readonly CompiledRule[],
@@ -493,7 +493,7 @@ export class MusicSearchTool implements ToolSource {
     private async fromTags(
         tags: readonly string[],
         filters: { yearFrom?: number; yearTo?: number },
-        versionRules: readonly CompiledRule[],
+        nameRules: readonly CompiledRule[],
         owned: readonly { title: string; artistName: string }[],
     ): Promise<MusicTrack[]> {
         const named = await this.similarity.tracksForTags(tags, 'any', TAGGED_ASK).catch((error: unknown) => {
@@ -509,11 +509,11 @@ export class MusicSearchTool implements ToolSource {
                     (filters.yearTo === undefined || track.year <= filters.yearTo)),
         );
         const allowed =
-            versionRules.length === 0
+            nameRules.length === 0
                 ? inPeriod
                 : inPeriod.filter(
                       track =>
-                          blockedBy(versionRules, { tags: [], title: track.title, ...(track.album === undefined ? {} : { album: track.album }) }) ===
+                          blockedBy(nameRules, { tags: [], title: track.title, ...(track.album === undefined ? {} : { album: track.album }) }) ===
                           undefined,
                   );
 

@@ -11,7 +11,7 @@ import { RefillEnergy, type EnergyBand } from '#modules/shared/refill.energy.js'
 import { SearchedRecords } from '#modules/shared/searched.records.js';
 import { settingIsOn } from '#modules/shared/setting.flags.js';
 import { NeverPlay } from '#modules/director/never.play.js';
-import { blockedBy, reads, type CompiledRule } from '#modules/director/block.rules.js';
+import { blockedByName, type CompiledRule } from '#modules/director/block.rules.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { LYRIC_SUBJECT_KEYS, LYRIC_SUBJECTS_DEFAULT } from '#modules/lyrics/lyrics.keys.js';
 import { ProviderSearch, type FoundTrack } from './provider.search.js';
@@ -368,18 +368,10 @@ export class MusicSearchTool implements ToolSource {
         const searched = reaching ? (await this.providers.search(query, filters, MAX_RESULTS, signal === undefined ? {} : { signal })).tracks : [];
         // A provider row has a title and an album though no tags, so a rule that reads those can judge it
         // here where a genre rule cannot: a model is not offered a live recording the station will refuse.
-        const nameRules = rules.filter(rule => reads(rule, 'names'));
-        const reached =
-            nameRules.length === 0
-                ? searched
-                : searched.filter(
-                      track =>
-                          blockedBy(nameRules, { tags: [], title: track.title, ...(track.album === undefined ? {} : { album: track.album }) }) ===
-                          undefined,
-                  );
+        const reached = searched.filter(track => blockedByName(rules, track) === undefined);
 
         // Never with `about`, for the reason the providers are not reached with it.
-        const fromTags = tags.length > 0 && about === undefined ? await this.fromTags(tags, filters, nameRules, owned) : [];
+        const fromTags = tags.length > 0 && about === undefined ? await this.fromTags(tags, filters, rules, owned) : [];
         const shownByTags = new Set(fromTags.map(row => keyOf(row.title, row.artist)));
         const fromProviders = (await this.fromProviders(reached, owned)).filter(row => !shownByTags.has(keyOf(row.title, row.artist)));
         const shownOwned = owned.slice(0, ownedAllowance(limit, fromTags.length + fromProviders.length));
@@ -493,7 +485,7 @@ export class MusicSearchTool implements ToolSource {
     private async fromTags(
         tags: readonly string[],
         filters: { yearFrom?: number; yearTo?: number },
-        nameRules: readonly CompiledRule[],
+        rules: readonly CompiledRule[],
         owned: readonly { title: string; artistName: string }[],
     ): Promise<MusicTrack[]> {
         const named = await this.similarity.tracksForTags(tags, 'any', TAGGED_ASK).catch((error: unknown) => {
@@ -508,14 +500,7 @@ export class MusicSearchTool implements ToolSource {
                 ((filters.yearFrom === undefined || track.year >= filters.yearFrom) &&
                     (filters.yearTo === undefined || track.year <= filters.yearTo)),
         );
-        const allowed =
-            nameRules.length === 0
-                ? inPeriod
-                : inPeriod.filter(
-                      track =>
-                          blockedBy(nameRules, { tags: [], title: track.title, ...(track.album === undefined ? {} : { album: track.album }) }) ===
-                          undefined,
-                  );
+        const allowed = inPeriod.filter(track => blockedByName(rules, track) === undefined);
 
         const rows = await this.fromProviders(allowed, owned);
         const ownedRows = rows.filter(row => row.owned);

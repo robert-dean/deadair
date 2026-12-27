@@ -1,7 +1,9 @@
 import { Injectable } from 'injectkit';
 import { AppConfig } from '@maroonedsoftware/appconfig';
+import { Logger } from '@maroonedsoftware/logger';
 import { activeRules, blockedBy, compileRules, reads, type CompiledRule, type RuleEvidence } from './block.rules.js';
 import { BlockRulesRepository } from './block.rules.repository.js';
+import { errorText } from '#modules/shared/error.text.js';
 import { LyricLabelsRepository } from '#modules/lyrics/lyric.labels.repository.js';
 import { CandidatesRepository } from './candidates.repository.js';
 import { readClock } from './clock.bands.js';
@@ -38,6 +40,7 @@ export class NeverPlay {
         private readonly candidates: CandidatesRepository,
         private readonly config: AppConfig,
         private readonly labels: LyricLabelsRepository,
+        private readonly logger: Logger,
     ) {}
 
     /** The rules holding right now for this broadcast. Empty is the ordinary answer: a station with no rules. */
@@ -67,7 +70,7 @@ export class NeverPlay {
         const [tags, names, subjects] = await Promise.all([
             needs('tags') ? this.candidates.tagsFor(trackIds) : Promise.resolve(new Map<string, string[]>()),
             needs('names') ? this.candidates.namesFor(trackIds) : Promise.resolve(new Map<string, { title: string; album?: string }>()),
-            needs('subject') ? this.labels.subjectsForTracks(trackIds) : Promise.resolve(new Map<string, string>()),
+            needs('subject') ? this.subjectsFor(trackIds) : Promise.resolve(new Map<string, string>()),
         ]);
         for (const trackId of trackIds) {
             const subject = subjects.get(trackId);
@@ -79,5 +82,21 @@ export class NeverPlay {
             if (rule !== undefined) blocked.set(trackId, rule);
         }
         return blocked;
+    }
+
+    /**
+     * What each record is about, or nothing when that cannot be read. A subject is evidence most records
+     * may not have yet, so losing the read costs what it would have added and never the batch: the tags
+     * and the names still judge.
+     */
+    private async subjectsFor(trackIds: readonly string[]): Promise<Map<string, string>> {
+        try {
+            return await this.labels.subjectsForTracks(trackIds);
+        } catch (error) {
+            this.logger.warn(
+                `director: could not read what records are about, so a holiday rule judges by tags and names alone (${errorText(error)})`,
+            );
+            return new Map();
+        }
     }
 }

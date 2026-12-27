@@ -271,7 +271,7 @@ function build(options: Options = {}) {
     return {
         resolver: new PickResolver(
             candidates,
-            new NeverPlay(blockRules, candidates, config, labels),
+            new NeverPlay(blockRules, candidates, config, labels, logger),
             tracks,
             analysis,
             history,
@@ -1416,6 +1416,23 @@ describe('PickResolver.vet', () => {
         expect(vetted).toEqual(tracks);
     });
 
+    it('holds a track the catalog has not taken in to the rules its title and album can answer', async () => {
+        const { resolver } = build({
+            blockRules: [
+                { id: 'no-christmas', field: 'holiday', value: 'christmas' },
+                { id: 'no-country', field: 'genre', value: 'Country' },
+            ],
+        });
+        const uncatalogued = (title: string, album: string) => ({ ...track({ externalId: title, title, album }), trackId: undefined });
+
+        const vetted = await resolver.vet(
+            [uncatalogued('Merry Christmas', 'Singles'), uncatalogued('Silent Night', 'A Bluegrass Christmas'), uncatalogued('Roads', 'Dummy')],
+            {},
+        );
+
+        expect(vetted.map(t => t.title)).toEqual(['Roads']);
+    });
+
     it('drops a suspended record from a playlist put on air', async () => {
         const { resolver } = build({
             bindings: { 'track-1': binding('track-1'), 'track-2': binding('track-2') },
@@ -1824,6 +1841,21 @@ describe('PickResolver.screen', () => {
         );
 
         expect(kept.map(record => record.title)).toEqual(['South of Heaven', 'Deathcrush']);
+    });
+
+    it('leaves out a named record whose title a never-play rule can judge', async () => {
+        const { resolver } = build({ blockRules: [{ id: 'no-christmas', field: 'holiday', value: 'christmas' }] });
+
+        const kept = await resolver.screen(
+            [
+                { title: 'Christmas for Everyone', artist: 'Rob Halford' },
+                { title: 'Deathcrush', artist: 'Mayhem' },
+            ],
+            windows(),
+            { want: 1 },
+        );
+
+        expect(kept.map(record => record.title)).toEqual(['Deathcrush']);
     });
 
     it("caps nothing, since which of an act's records make the batch is the model's choice", async () => {

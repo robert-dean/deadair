@@ -582,9 +582,11 @@ Live", "(Live)", an album named "Live in Nottingham" or ending on "Live"), never
 because "Live Wire", "Live And Let Die" and *Long Live The Kane* are studio records. Measured on the live
 station, 2026-10-14: no record of 5485 was TAGGED live, and the reader flags 35, every one a live recording.
 It reads text rather than tags, so `NeverPlay` reads titles and albums (`CandidatesRepository.namesFor`)
-only when a version rule holds, the draw's SQL is given only the tag rules' targets, and the model's search
+only when a `version` or `holiday` rule holds, the draw's SQL is given only the targets of the rules that
+read tags (`genre`, `tag` and `holiday`), and the model's search
 judges a provider row by its title and album where a genre rule cannot judge it at all. A `holiday` rule
-refuses a holiday's records whether or not anybody tagged them, and is described below. Scopes are a season of `MM-DD` days wrapping the year end, a window of hours wrapping midnight,
+refuses a holiday's records whether or not anybody tagged them, and is described below. Scopes are a season
+of `MM-DD` days wrapping the year end, a window of hours wrapping midnight,
 station modes, schedule slots and an expiry, each optional and absent meaning always. Rows live in
 `deadair.block_rules` (0069). **Exclude only, and absolute**: no "only these genres", and no relaxing when the
 station runs short, including for a listener request. A record nobody tagged falls under no `genre` or `tag`
@@ -599,11 +601,13 @@ tagged and 21 more matched, of which 20 were Christmas records and one was not (
 album *Last Christmas*). The album is kept despite that, being the only evidence for five of the twenty, and
 "sleigh", "winter" and "merry" are left out because they name other things. **This is the one refusal that reads
 a model's words, and it is not the mood argument over again**: a mood is a judgement right about half the time,
-where a subject that names Santa Claus is a fact about the lyric, and all four records it alone caught were
-Christmas records. A subject takes a while to arrive (a median of 23 minutes, and 24 of 163 records aired before
+where a subject naming Christmas or Santa rarely does so by accident, and all four records it alone caught were
+Christmas records. A failed read of the subjects costs that evidence and never the batch. A subject takes a while to arrive (a median of 23 minutes, and 24 of 163 records aired before
 theirs), so for a record the station has just met the title and album are all there is, and an oddly named one
-can still air once. `EVIDENCE` in `block.rules.ts` says what each kind of rule reads, so a pass fetches only
-that and the model's search knows which rules can judge a provider's row.
+can still air once. Subjects are written only while `lyrics.subjects` is on, which it is not by default: with
+it off the rule reads the ones already stored and otherwise goes by tags, title and album. `EVIDENCE` in `block.rules.ts` says what each kind of rule reads, so a pass fetches only
+that, and `blockedByName` judges a record with no catalog row yet (a provider's, or a playlist's track not taken
+in) by the rules that read a title and an album.
 
 **Enforced where a dislike is, never beside it.** `NeverPlay` (`never.play.ts`) narrows the rules once per
 call and reads tags only when one holds, through `CandidatesRepository.tagsFor`, the one place the tag union

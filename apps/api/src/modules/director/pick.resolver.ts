@@ -12,6 +12,7 @@ import { streamCapableIds } from '#modules/plugins/plugin.capabilities.js';
 import { CatalogResolverService } from '#modules/catalog/ingest/catalog.resolver.service.js';
 import { TracksRepository } from '#modules/catalog/tracks.repository.js';
 import type { RundownTrack } from '#modules/playout/rundown.js';
+import { blockedByName } from './block.rules.js';
 import { advisoryPolicy, demandsClean } from './advisory.policy.js';
 import { CandidatesRepository, bindsAnything, withinPeriod, type EraWindow } from './candidates.repository.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
@@ -524,7 +525,8 @@ export class PickResolver {
      * No rules argument: a playlist gets `NO_RULES` regardless, so the repeat window, the artist
      * cooldown and the per-artist cap have nothing to apply here.
      *
-     * A track with no `trackId` — not yet catalogued — passes through UNLESS the policy
+     * A track with no `trackId` — not yet catalogued — is held to the never-play rules that read a
+     * title and an album, and otherwise passes through UNLESS the policy
      * `demandsClean`, in which case it drops with everything else the advisory rejects: silence is
      * not consent, and an uncatalogued copy has said nothing about its own advisory. See
      * `advisory.policy.ts:80-88`.
@@ -540,8 +542,9 @@ export class PickResolver {
         const bounds = trackLengthBounds(this.config);
         const trackIds = tracks.flatMap(track => (track.trackId === undefined ? [] : [track.trackId]));
 
+        const holding = await this.neverPlay.holding(broadcast);
         const [blocked, standings, years, bindings] = await Promise.all([
-            this.neverPlay.blocked(trackIds, broadcast),
+            this.neverPlay.blockedUnder(holding, trackIds),
             this.candidates.standingsFor(trackIds),
             bindsAnything(era) ? this.candidates.yearsFor(trackIds) : Promise.resolve(new Map<string, number>()),
             this.candidates.bindingsFor(trackIds, preference, policy, streamCapableIds(this.plugins.list())),
@@ -570,7 +573,8 @@ export class PickResolver {
             // A playlist is a generator this station never asked its rules about, so a never-play
             // rule holds over it exactly as a dislike does. Named, since one rule can empty a
             // playlist and the operator needs to know which.
-            const rule = track.trackId === undefined ? undefined : blocked.get(track.trackId);
+            // A track the catalog has not taken in has a title and an album, which is enough for some.
+            const rule = track.trackId === undefined ? blockedByName(holding, track) : blocked.get(track.trackId);
             if (rule !== undefined) {
                 this.logger.info('director: a never-play rule kept a chosen track off air', {
                     track: `${track.artist} — ${track.title}`,
@@ -639,8 +643,8 @@ export class PickResolver {
      *   an artist's records make the batch is the model's choice to make; `resolve` caps what it chose.
      * - **A record only a similarity source has named is judged by its keys**, since it has no catalog
      *   row yet: the windows, an artist the operator disliked or suspended, and the period by the year
-     *   the source gave (an unknown year is eligible, as it is in the draw). A never-play rule cannot be
-     *   judged without its tags, so `resolve` judges it once the pick is taken in.
+     *   the source gave (an unknown year is eligible, as it is in the draw). A never-play rule
+     *   that reads a title is judged here, and one that needs its tags by `resolve`, once the pick is taken in.
      * - **`RepeatWatch` is not told** when the window gives way. Nothing has aired, so nothing gave way.
      *
      * The give-way rules run as they do at the resolver: a queued artist is let back in when holding
@@ -684,12 +688,18 @@ export class PickResolver {
 
         const owned = keyed.flatMap(entry => (entry.candidate.trackId === undefined ? [] : [{ ...entry, trackId: entry.candidate.trackId }]));
         const named = keyed.filter(entry => entry.candidate.trackId === undefined);
-        const [ownedLeft, disliked, recent] = await Promise.all([
+        const [ownedLeft, disliked, recent, holding] = await Promise.all([
             this.standingsAndPeriod(owned, era, broadcast),
             named.length === 0 ? Promise.resolve(new Set<string>()) : this.tracks.dislikedArtistKeys(named.map(entry => entry.candidate.artist)),
             this.recentlyAired(rules, avoidArtistKeys),
+            named.length === 0 ? Promise.resolve([]) : this.neverPlay.holding(broadcast),
         ]);
-        const namedLeft = named.filter(entry => !disliked.has(entry.artistKey) && (!bindsAnything(era) || withinPeriod(entry.candidate.year, era)));
+        const namedLeft = named.filter(
+            entry =>
+                !disliked.has(entry.artistKey) &&
+                (!bindsAnything(era) || withinPeriod(entry.candidate.year, era)) &&
+                blockedByName(holding, { title: entry.candidate.title }) === undefined,
+        );
 
         const offered = [...ownedLeft, ...namedLeft].sort((left, right) => left.index - right.index);
         const uncapped = { ...rules, maxPerArtist: 0, maxPerAlbum: 0 };

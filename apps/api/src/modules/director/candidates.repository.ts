@@ -459,7 +459,7 @@ export class CandidatesRepository extends DataRepository {
      * which on most libraries is most of them. Never the promoted `tracks.genre` scalar: it is the
      * first of these arrays, and the array is the data (Ideas #22).
      *
-     * A track with no tags answers with nothing, which the rules read as "falls under no rule".
+     * A track with no tags answers with nothing, which a `genre` or `tag` rule reads as "falls under no rule".
      */
     async tagsFor(trackIds: readonly string[]): Promise<Map<string, string[]>> {
         const tags = new Map<string, string[]>();
@@ -584,7 +584,8 @@ export class CandidatesRepository extends DataRepository {
 
     /**
      * A batch of records' titles and their albums' names, for a `version` never-play rule
-     * (`live.version.ts`), which reads the version markers a provider wrote there. A record with no
+     * (`live.version.ts`), which reads the version markers a provider wrote there, and a `holiday` rule
+     * (`holiday.match.ts`), which reads whether they name the holiday. A record with no
      * album answers with its title alone.
      */
     async namesFor(trackIds: readonly string[]): Promise<Map<string, { title: string; album?: string }>> {

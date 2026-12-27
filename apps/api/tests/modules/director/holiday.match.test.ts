@@ -52,6 +52,7 @@ describe('belongsToHoliday', () => {
         { title: 'In Summer - From "Frozen"/Soundtrack Version', subject: 'A snowman dreams about experiencing the heat and warmth of summer.' },
         { title: 'A song', subject: 'Watching the sun go down over Santa Monica with an old friend.' },
         { title: 'A song', subject: 'A drifter hitching home from Santa Fe.' },
+        { title: 'Más Fuerte', album: 'Generación X: Más Fuerte' },
         {},
     ])('lets $title through', evidence => {
         expect(christmas(evidence)).toBe(false);

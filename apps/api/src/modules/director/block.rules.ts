@@ -182,6 +182,18 @@ export function blockedBy(rules: readonly CompiledRule[], record: RuleRecord): C
     return rules.find(rule => ruleMatches(rule, record));
 }
 
+/**
+ * The first rule a record known only by name falls under: a provider's row, or a playlist's track the
+ * catalog has not taken in. Judged by the rules that read a title and an album, since those are all it
+ * has; one that needs its tags or its subject is judged once it has a catalog row.
+ */
+export function blockedByName(rules: readonly CompiledRule[], { title, album }: { title: string; album?: string }): CompiledRule | undefined {
+    return blockedBy(
+        rules.filter(rule => reads(rule, 'names')),
+        { tags: [], title, ...(album === undefined ? {} : { album }) },
+    );
+}
+
 /** `MM-DD` as `month * 100 + day`, or `undefined` for anything that is not a real calendar day. */
 function dayKey(value: string | undefined): number | undefined {
     const match = /^(\d{2})-(\d{2})$/.exec(value ?? '');

@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class BlockRule(
     val id: Uuid,
-    /** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas` */
+    /** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and, where `lyrics.subjects` is on, what its lyric is about: `christmas` refuses "Merry Christmas" with no tags at all, and "Santa Baby" once the station has written what it is about */
     val field: BlockRuleField,
     /** The genre or tag, as you would write it. For a `version` rule, the version: `live` is the only one. For a `holiday` rule, the holiday: `christmas` is the only one */
     val value: String,
@@ -46,7 +46,7 @@ data class BlockRule(
  */
 @Serializable
 data class BlockRuleInput(
-    /** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas` */
+    /** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and, where `lyrics.subjects` is on, what its lyric is about: `christmas` refuses "Merry Christmas" with no tags at all, and "Santa Baby" once the station has written what it is about */
     val field: BlockRuleField,
     /** The genre or tag, as you would write it. For a `version` rule, the version: `live` is the only one. For a `holiday` rule, the holiday: `christmas` is the only one */
     val value: String,
@@ -164,7 +164,7 @@ data class GenreSeasonListInput(
     val seasons: List<GenreSeasonInput>,
 )
 
-/** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas` */
+/** `genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and, where `lyrics.subjects` is on, what its lyric is about: `christmas` refuses "Merry Christmas" with no tags at all, and "Santa Baby" once the station has written what it is about */
 @Serializable(with = BlockRuleFieldSerializer::class)
 enum class BlockRuleField {
     GENRE,

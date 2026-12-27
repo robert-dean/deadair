@@ -9,6 +9,7 @@ import type { Energy } from '../../../src/modules/analysis/energy.rank.js';
 import { ENERGY_BOOST } from '../../../src/modules/director/energy.lean.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '@maroonedsoftware/appconfig';
+import type { Logger } from '@maroonedsoftware/logger';
 import { DateTime } from 'luxon';
 
 import type { AdvisoryWatch } from '../../../src/modules/director/advisory.watch.js';
@@ -169,7 +170,7 @@ function build(options: Options = {}) {
             watch,
             eraWatch,
             labels,
-            new NeverPlay(rules, candidates, config, labels),
+            new NeverPlay(rules, candidates, config, labels, { warn: vi.fn() } as unknown as Logger),
             skips,
             analysis,
         ),

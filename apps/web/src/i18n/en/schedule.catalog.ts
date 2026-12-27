@@ -571,7 +571,7 @@ export const schedule = {
             liveHint:
                 'Refuses a record its title or album marks as live, like “War Pigs - Live” or anything from “Live in Nottingham”. A title that only says the word, like “Live Wire”, still plays, and so does a live album that never says it is one.',
             christmasHint:
-                'Refuses a Christmas record even when nobody tagged it one, going by its tags, its title, its album and what its lyric is about. An ordinary song on a record named for Christmas is refused as well. Give it the days it should hold, like 12-27 to 11-30.',
+                'Refuses a Christmas record even when nobody tagged it one, going by its tags, its title and its album, and by what its lyric is about if the station has a model say what each record is about (a setting, off by default). An ordinary song on a record named for Christmas is refused as well. Give it the days it should hold, like 12-27 to 11-30.',
             seasonFrom: 'From (MM-DD)',
             seasonTo: 'To (MM-DD)',
             fromHour: 'From hour',

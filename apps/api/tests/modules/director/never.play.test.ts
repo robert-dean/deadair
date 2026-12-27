@@ -1,8 +1,10 @@
-// What a judging pass reads. A genre or tag rule reads the tags and a version rule reads the title and
-// album, each only when a rule holding needs it, so a station with one kind of rule pays for one read.
+// What a judging pass reads. A genre or tag rule reads the tags, a version rule reads the title and
+// album, and a holiday rule reads all of those and the subject, each only when a rule holding needs it,
+// so a station with one kind of rule pays for one read.
 
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '@maroonedsoftware/appconfig';
+import type { Logger } from '@maroonedsoftware/logger';
 
 import { compileRules, type BlockRule } from '../../../src/modules/director/block.rules.js';
 import type { BlockRulesRepository } from '../../../src/modules/director/block.rules.repository.js';
@@ -22,8 +24,9 @@ function build() {
         ),
     } as unknown as CandidatesRepository;
     const labels = { subjectsForTracks: vi.fn(async () => new Map<string, string>()) } as unknown as LyricLabelsRepository;
-    const neverPlay = new NeverPlay({ list: vi.fn(async () => []) } as unknown as BlockRulesRepository, candidates, {} as AppConfig, labels);
-    return { neverPlay, candidates, labels };
+    const logger = { warn: vi.fn() } as unknown as Logger;
+    const neverPlay = new NeverPlay({ list: vi.fn(async () => []) } as unknown as BlockRulesRepository, candidates, {} as AppConfig, labels, logger);
+    return { neverPlay, candidates, labels, logger };
 }
 
 const rules = (...list: BlockRule[]) => compileRules(list);
@@ -59,6 +62,17 @@ describe('NeverPlay.blockedUnder', () => {
         expect([...blocked.keys()]).toEqual(ids);
         // Unfiltered: an explicit record's subject is withheld from a writer, never from a rule.
         expect(labels.subjectsForTracks).toHaveBeenCalledWith([...ids, 'roads']);
+    });
+
+    it('still judges by tags and names when what records are about cannot be read', async () => {
+        const { neverPlay, candidates, labels, logger } = build();
+        vi.mocked(candidates.tagsFor).mockResolvedValue(new Map([['jolene', ['Christmas']]]));
+        vi.mocked(labels.subjectsForTracks).mockRejectedValue(new Error('the labels table is gone'));
+
+        const blocked = await neverPlay.blockedUnder(rules({ id: 'no-christmas', field: 'holiday', value: 'christmas' }), ids);
+
+        expect([...blocked.keys()]).toEqual(['jolene']);
+        expect(logger.warn).toHaveBeenCalledOnce();
     });
 
     it('reads both when both kinds hold, and names the rule each record fell under', async () => {

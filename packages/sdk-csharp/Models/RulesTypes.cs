@@ -21,7 +21,7 @@ public sealed record BlockRule
     [JsonPropertyName("id")]
     public required Guid Id { get; init; }
 
-    /// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas`</summary>
+    /// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and, where `lyrics.subjects` is on, what its lyric is about: `christmas` refuses "Merry Christmas" with no tags at all, and "Santa Baby" once the station has written what it is about</summary>
     [JsonPropertyName("field")]
     public required BlockRuleField Field { get; init; }
 
@@ -76,7 +76,7 @@ public sealed record BlockRule
 /// </summary>
 public sealed record BlockRuleInput
 {
-    /// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas`</summary>
+    /// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and, where `lyrics.subjects` is on, what its lyric is about: `christmas` refuses "Merry Christmas" with no tags at all, and "Santa Baby" once the station has written what it is about</summary>
     [JsonPropertyName("field")]
     public required BlockRuleField Field { get; init; }
 
@@ -258,7 +258,7 @@ public sealed record GenreSeasonListInput
     public required List<GenreSeasonInput> Seasons { get; init; }
 }
 
-/// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and what its lyric is about: `christmas` refuses "Santa Baby" as well as anything tagged `christmas`</summary>
+/// <summary>`genre` refuses any record tagged with this genre or a kind of it (`Punk Rock` under `Punk`, never `Pop` under `Pop Punk`, never `Trap` under `Rap`). `tag` refuses a record carrying exactly this tag. `version` refuses a version of a record, read from the markers on its title and album: `live` refuses a live recording ("War Pigs - Live", anything from "Live in Nottingham"), and never a title that merely says the word ("Live Wire"). `holiday` refuses a record that belongs to a holiday whether or not anybody tagged it, read from its tags, its title, its album and, where `lyrics.subjects` is on, what its lyric is about: `christmas` refuses "Merry Christmas" with no tags at all, and "Santa Baby" once the station has written what it is about</summary>
 [JsonConverter(typeof(BlockRuleFieldConverter))]
 public enum BlockRuleField
 {

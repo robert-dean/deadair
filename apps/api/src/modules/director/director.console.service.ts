@@ -825,7 +825,8 @@ export class DirectorConsoleService {
             // overruled. The wording names the veto rather than the playlist, because the playlist
             // is fine and the station's own rules are what emptied it.
             throw httpError(422).withDetails({
-                message: 'every record on that playlist is one this station will not play: a dislike, the period, the advisory policy, or its length',
+                message:
+                    'every record on that playlist is one this station will not play: a never-play rule, a dislike, the period, the advisory policy, or its length',
             });
         }
         if (catalogRead && !vetted.some(track => track.trackId !== undefined)) {
@@ -1032,7 +1033,7 @@ export class DirectorConsoleService {
         const vetted = await this.resolver.vet(tracks, { era, broadcast });
         if (vetted.length === 0) {
             throw httpError(422).withDetails({
-                message: `every record on ${source} is one this station will not play: a dislike, the period, the advisory policy, or its length`,
+                message: `every record on ${source} is one this station will not play: a never-play rule, a dislike, the period, the advisory policy, or its length`,
             });
         }
         return vetted;
@@ -1737,7 +1738,7 @@ export class DirectorConsoleService {
         });
         if (vetted.length === 0) {
             throw httpError(422).withDetails({
-                message: 'this station will not play that record: a dislike, the period, the advisory policy, or its length',
+                message: 'this station will not play that record: a never-play rule, a dislike, the period, the advisory policy, or its length',
             });
         }
 

@@ -45,7 +45,8 @@ export const LYRIC_SUBJECT_KEYS = {
     /**
      * Whether the station has a model say, in a sentence, what each record is about. OFF, for the
      * mood walk's reason, and because what it writes is shown to a break writer once
-     * `breaks.aboutTheRecord` is on too.
+     * `breaks.aboutTheRecord` is on too. A `holiday` never-play rule reads it either way
+     * (`director/holiday.match.ts`).
      */
     enabled: 'lyrics.subjects',
     /** Which model writes them, `provider:model`. Empty for the plugin's default. */

@@ -51,7 +51,8 @@ a never-play rule.
    - **Version: Live recordings** refuses a record whose title or album says it is live, such as
      "War Pigs - Live" or anything from "Live in Nottingham". "Live Wire" still plays.
    - **Christmas records** refuses a Christmas record whether or not it is tagged as one. It goes by
-     the record's tags, title and album, and by what its lyric is about.
+     the record's tags, title and album. With **Let a model say what each record is about** switched on
+     (Settings, off by default), it goes by what the lyric is about as well.
 3. Leave the limits empty for a rule that always holds. Or limit it:
    - **From (MM-DD)** and **To (MM-DD)** for a season. `12-01` to `01-06` runs over the new year.
    - **From hour** and **Until hour** for a window of the day. `22` to `6` runs over midnight.
@@ -72,7 +73,8 @@ be disliked.
 Add a **Never play** rule for **Christmas records**, from `12-27` to `11-30`. It holds for most of
 the year, running over the new year, and lifts for December. Use this rather than a rule for the genre
 `Christmas`, which misses every Christmas record nobody tagged. A record the station has only just found
-may air once before its lyric has been read, unless its title or album gives it away. **Leans and rules** shows it as **Not
+may air before its lyric has been read, and with **Let a model say what each record is about**
+switched off no lyric is, so one whose tags, title and album all keep quiet still plays. **Leans and rules** shows it as **Not
 now** while it is lifted.
 
 Pair it with a [special](../features/programme.md#specials) in December if you want a Christmas show

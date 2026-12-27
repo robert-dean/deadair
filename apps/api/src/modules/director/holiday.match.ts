@@ -19,9 +19,10 @@ import { refinesGenre } from './genre.match.js';
  *
  * **The lists are short on purpose.** A miss airs a carol in March, and a false hit refuses a record
  * all year with nothing on air to say why. "Sleigh", "winter", "snow" and "merry" are left out: they
- * also name *Merry Go Round* and a snowman dreaming of summer. The false hit this accepts is an
- * ordinary song on a record named for the holiday, "Everything She Wants" on *Last Christmas*, because
- * the album is the only evidence for five of the twenty.
+ * also name *Merry Go Round* and a snowman dreaming of summer. The false hits this accepts are an
+ * ordinary song on a record named for the holiday ("Everything She Wants" on *Last Christmas*, the one
+ * measured, kept because the album is the only evidence for five of the twenty), a song whose subject
+ * only mentions the holiday, and, as under a genre rule, any record by an act tagged with it.
  */
 
 /** The holidays a rule can name. Closed, because each one is its own word lists rather than a word to match. */
@@ -41,13 +42,17 @@ export interface HolidayEvidence {
 interface HolidayWords {
     /** What a title or an album says, compared as whole words after the catalog's own folding. */
     names: readonly string[];
+    /** A name whose punctuation is what tells it apart, so it is read before the folding. */
+    written: RegExp;
     /** What a subject says beyond those, matched against the sentence as it was written. */
     subject: RegExp;
 }
 
 const HOLIDAYS: Record<RuleHoliday, HolidayWords> = {
     christmas: {
-        names: ['christmas', 'christmastime', 'xmas', 'x-mas', 'santa claus'],
+        names: ['christmas', 'christmastime', 'xmas', 'santa claus'],
+        // Folded it would be the words "x mas", which "Generación X: Más Fuerte" also says.
+        written: /\bx-mas\b/i,
         // Santa by himself, which a subject says as often as "Santa Claus", and never a place: "Santa
         // Monica" and "Santa Fe" are followed by a capital, which "helps Santa navigate" is not.
         subject: /\bSanta\b(?!\s+\p{Lu})/u,
@@ -59,8 +64,8 @@ export const isRuleHoliday = (value: string): value is RuleHoliday => (RULE_HOLI
 
 /** Whether anything known about a record says it belongs to this holiday. */
 export function belongsToHoliday(holiday: RuleHoliday, { tags = [], title, album, subject }: HolidayEvidence): boolean {
-    const { names, subject: inSubject } = HOLIDAYS[holiday];
-    const named = (text: string | undefined): boolean => text !== undefined && names.some(name => refinesGenre(text, name));
+    const { names, written, subject: inSubject } = HOLIDAYS[holiday];
+    const named = (text: string | undefined): boolean => text !== undefined && (written.test(text) || names.some(name => refinesGenre(text, name)));
 
     return (
         tags.some(tag => refinesGenre(tag, holiday)) ||

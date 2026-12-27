@@ -266,7 +266,7 @@ export interface DeadairAsRun {
 export interface DeadairBlockRules {
   createdAt: Generated<DateTime>;
   endsAt: DateTime | null;
-  field: "genre" | "tag" | "version";
+  field: "genre" | "tag" | "version" | "holiday";
   fromHour: number | null;
   id: Generated<string>;
   modes: Generated<string[]>;

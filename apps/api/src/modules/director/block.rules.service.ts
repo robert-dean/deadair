@@ -2,6 +2,7 @@ import { Injectable } from 'injectkit';
 import { AppConfig } from '@maroonedsoftware/appconfig';
 import { httpError } from '@maroonedsoftware/errors';
 import { DateTime } from 'luxon';
+import { RULE_HOLIDAYS, isRuleHoliday } from './holiday.match.js';
 import { RULE_VERSIONS, ruleActive, type BlockRule as Rule, type RuleContext } from './block.rules.js';
 import { BlockRulesRepository, type BlockRuleDraft, type GenreSeasonDraft, type GenreSteerRow } from './block.rules.repository.js';
 import { readClock } from './clock.bands.js';
@@ -143,9 +144,16 @@ function draftOf(body: BlockRuleInput): BlockRuleDraft {
         });
     }
 
+    if (body.field === 'holiday' && !isRuleHoliday(body.value.trim().toLowerCase())) {
+        throw httpError(400).withDetails({
+            message: `"${body.value.trim()}" is not a holiday the station can recognise; ${RULE_HOLIDAYS.join(', ')} is`,
+        });
+    }
+
     return {
         field: body.field,
-        value: body.field === 'version' ? body.value.trim().toLowerCase() : body.value.trim(),
+        // A version and a holiday are names from a closed list, kept as the list spells them.
+        value: body.field === 'version' || body.field === 'holiday' ? body.value.trim().toLowerCase() : body.value.trim(),
         ...(body.seasonFrom === undefined ? {} : { seasonFrom: body.seasonFrom }),
         ...(body.seasonTo === undefined ? {} : { seasonTo: body.seasonTo }),
         ...(body.fromHour === undefined ? {} : { fromHour: body.fromHour }),

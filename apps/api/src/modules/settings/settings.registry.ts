@@ -2170,7 +2170,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
         label: 'Let a model say what each record is about',
         type: 'boolean',
         default: LYRIC_SUBJECTS_DEFAULT,
-        help: 'A model reads each record’s lyrics, and where the station can search the web, what is written about it, and sums up what the record is about in one sentence of its own. A sentence that repeats a run of the lyrics is thrown away rather than kept, because the presenter may say it. On its own this only stores the sentences; switch on telling the presenter under Breaks to use them. It runs in the background at the lowest priority.',
+        help: 'A model reads each record’s lyrics, and where the station can search the web, what is written about it, and sums up what the record is about in one sentence of its own. A sentence that repeats a run of the lyrics is thrown away rather than kept, because the presenter may say it. On its own this stores the sentences, which a Christmas never-play rule reads; switch on telling the presenter under Breaks to have them mentioned. It runs in the background at the lowest priority.',
     },
     {
         group: 'llm',

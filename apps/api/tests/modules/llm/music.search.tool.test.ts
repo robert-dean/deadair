@@ -675,7 +675,7 @@ describe('MusicSearchTool', () => {
                 { trackId: 'Jolene', title: 'Jolene', artistName: 'Dolly Parton', year: 1973, genre: 'country' },
                 { trackId: 'Roads', title: 'Roads', artistName: 'Portishead', year: 1994, genre: 'trip hop' },
             ] as never,
-            neverPlay: { rules: [{ id: 'no-country' }], blockedTitles: ['Jolene'] },
+            neverPlay: { rules: [{ id: 'no-country', field: 'genre', value: 'Country', target: 'Country' }], blockedTitles: ['Jolene'] },
         });
 
         const { tracks } = await run(tool, { query: 'night', limit: 10 });
@@ -699,6 +699,23 @@ describe('MusicSearchTool under a version rule', () => {
         const { tracks } = await run(tool, { query: 'rock', limit: 10 });
 
         expect(tracks.map(track => track.title)).toEqual(['Live Wire']);
+    });
+});
+
+describe('MusicSearchTool under a holiday rule', () => {
+    it('shows the model nothing a provider found that names the holiday', async () => {
+        const { tool } = build({
+            reached: [
+                found('Merry Christmas', 'Ed Sheeran'),
+                found('Silent Night', 'Mac Wiseman', { album: 'Christmas On The Mountain' }),
+                found('Roads', 'Portishead', { album: 'Dummy' }),
+            ],
+            neverPlay: { rules: [{ id: 'no-christmas', field: 'holiday', value: 'christmas', target: 'christmas' }], blockedTitles: [] },
+        });
+
+        const { tracks } = await run(tool, { query: 'night', limit: 10 });
+
+        expect(tracks.map(track => track.title)).toEqual(['Roads']);
     });
 });
 

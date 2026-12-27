@@ -188,7 +188,7 @@ function seasonColumnsOf(draft: GenreSeasonDraft) {
 
 type RuleRow = {
     id: string;
-    field: 'genre' | 'tag' | 'version';
+    field: 'genre' | 'tag' | 'version' | 'holiday';
     value: string;
     seasonFrom: string | null;
     seasonTo: string | null;

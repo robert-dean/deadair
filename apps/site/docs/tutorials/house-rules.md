@@ -1,12 +1,12 @@
 ---
 title: Keep records off the air
-description: Dislike a record, an album or an artist, refuse a whole genre or live recordings, keep the station clean, and limit a rule to a season or the hours you choose.
+description: Dislike a record, an album or an artist, refuse a whole genre, live recordings or Christmas records, keep the station clean, and limit a rule to a season or the hours you choose.
 ---
 
 # Keep records off the air
 
 By the end of this page the station never plays what you do not want it to: one record, everything by
-one artist, a whole genre, live recordings, or anything explicit. Each of these is absolute. No
+one artist, a whole genre, live recordings, Christmas records, or anything explicit. Each of these is absolute. No
 playlist, chart, album or listener's request gets round it.
 
 [The programme](../features/programme.md#your-opinion-and-the-rules-nothing-gets-round) explains the
@@ -19,7 +19,7 @@ There are three tools, from the narrowest to the widest:
 | To keep off the air | Use |
 | --- | --- |
 | One record, one album, or everything by one artist | A dislike |
-| A whole kind of record: a genre, a tag, live recordings | A never-play rule |
+| A whole kind of record: a genre, a tag, live recordings, Christmas records | A never-play rule |
 | Explicit records | The explicit-content setting |
 
 ## 1. Dislike what you never want to hear
@@ -50,6 +50,9 @@ a never-play rule.
    - **Tag** refuses a record carrying exactly that tag.
    - **Version: Live recordings** refuses a record whose title or album says it is live, such as
      "War Pigs - Live" or anything from "Live in Nottingham". "Live Wire" still plays.
+   - **Christmas records** refuses a Christmas record whether or not it is tagged as one. It goes by
+     the record's tags, title and album. With **Let a model say what each record is about** switched on
+     (Settings, off by default), it goes by what the lyric is about as well.
 3. Leave the limits empty for a rule that always holds. Or limit it:
    - **From (MM-DD)** and **To (MM-DD)** for a season. `12-01` to `01-06` runs over the new year.
    - **From hour** and **Until hour** for a window of the day. `22` to `6` runs over midnight.
@@ -61,14 +64,17 @@ The rule applies from the next record the station chooses. Records already queue
 ![Leans and rules: a lean toward some genres, and the never-play rules with the form for a new one](/img/console/schedule.rules.webp)
 *Fig. 1. **Programme → Leans and rules**, with one rule already in force: no live recordings.*
 
-**A record nobody tagged is never refused by a rule.** A rule matches the genres and tags the station
-holds for a record, so it is only as good as those. A record that slips through can still
+**A record nobody tagged is never refused by a genre or tag rule.** Those match the genres and tags the
+station holds for a record, so they are only as good as those. A record that slips through can still
 be disliked.
 
 ### A worked example: Christmas, but only in December
 
-Add a **Never play** rule for the genre `Christmas`, from `12-27` to `11-30`. It holds for most of
-the year, running over the new year, and lifts for December. **Leans and rules** shows it as **Not
+Add a **Never play** rule for **Christmas records**, from `12-27` to `11-30`. It holds for most of
+the year, running over the new year, and lifts for December. Use this rather than a rule for the genre
+`Christmas`, which misses every Christmas record nobody tagged. A record the station has only just found
+may air before its lyric has been read, and with **Let a model say what each record is about**
+switched off no lyric is, so one whose tags, title and album all keep quiet still plays. **Leans and rules** shows it as **Not
 now** while it is lifted.
 
 Pair it with a [special](../features/programme.md#specials) in December if you want a Christmas show

@@ -14,6 +14,7 @@ import type { Logger } from '@maroonedsoftware/logger';
 import type { ActivityRecorder } from '../../../src/modules/activity/activity.recorder.js';
 
 import type { BlockRule } from '../../../src/modules/director/block.rules.js';
+import type { LyricLabelsRepository } from '../../../src/modules/lyrics/lyric.labels.repository.js';
 import { NeverPlay } from '../../../src/modules/director/never.play.js';
 import { ADVISORY_KEY } from '../../../src/modules/director/advisory.policy.js';
 import { discoveryCap, DISCOVER_KEY, MAX_DISCOVERIES, MIN_DISCOVERIES, PickResolver } from '../../../src/modules/director/pick.resolver.js';
@@ -55,6 +56,8 @@ interface Options {
     energies?: Record<string, number>;
     /** The station's never-play rules, as the repository answers them. None unless a case says so. */
     blockRules?: BlockRule[];
+    /** What each track is about, as `subjectsForTracks` answers it. */
+    subjects?: Map<string, string>;
     /** Each track's genres, as `tagsFor` answers them. */
     tags?: Record<string, string[]>;
     bindings?: Record<string, TrackBinding>;
@@ -139,6 +142,7 @@ function build(options: Options = {}) {
     const blockRules = { list: vi.fn(async () => options.blockRules ?? []) } as never;
     const candidates = {
         knownActs: vi.fn(async (acts: readonly string[]) => new Set(acts.filter(act => (options.knownActs ?? []).includes(act)))),
+        namesFor: vi.fn(async () => new Map<string, { title: string; album?: string }>()),
         tagsFor: vi.fn(async (trackIds: readonly string[]) => new Map(trackIds.flatMap(id => (options.tags?.[id] ? [[id, options.tags[id]!]] : [])))),
         // The first of a track's tags stands in for its band's main genre.
         mainGenresFor: vi.fn(
@@ -260,12 +264,14 @@ function build(options: Options = {}) {
             })),
     } as unknown as PluginRegistry;
 
+    const labels = { subjectsForTracks: vi.fn(async () => options.subjects ?? new Map<string, string>()) } as unknown as LyricLabelsRepository;
+
     const repeatWatch = { gaveWay: vi.fn(), clear: vi.fn() } as unknown as RepeatWatch;
 
     return {
         resolver: new PickResolver(
             candidates,
-            new NeverPlay(blockRules, candidates, config),
+            new NeverPlay(blockRules, candidates, config, labels, logger),
             tracks,
             analysis,
             history,
@@ -1410,6 +1416,23 @@ describe('PickResolver.vet', () => {
         expect(vetted).toEqual(tracks);
     });
 
+    it('holds a track the catalog has not taken in to the rules its title and album can answer', async () => {
+        const { resolver } = build({
+            blockRules: [
+                { id: 'no-christmas', field: 'holiday', value: 'christmas' },
+                { id: 'no-country', field: 'genre', value: 'Country' },
+            ],
+        });
+        const uncatalogued = (title: string, album: string) => ({ ...track({ externalId: title, title, album }), trackId: undefined });
+
+        const vetted = await resolver.vet(
+            [uncatalogued('Merry Christmas', 'Singles'), uncatalogued('Silent Night', 'A Bluegrass Christmas'), uncatalogued('Roads', 'Dummy')],
+            {},
+        );
+
+        expect(vetted.map(t => t.title)).toEqual(['Roads']);
+    });
+
     it('drops a suspended record from a playlist put on air', async () => {
         const { resolver } = build({
             bindings: { 'track-1': binding('track-1'), 'track-2': binding('track-2') },
@@ -1611,6 +1634,27 @@ describe('never-play rules', () => {
         expect(resolved.map(track => track.trackId)).toEqual(['track-2', 'track-3']);
     });
 
+    it('refuse a holiday’s record nobody tagged, by what its lyric is about', async () => {
+        // The live station on 2026-12-27: tagged heavy metal, so a genre rule against christmas let it air.
+        const christmas: BlockRule = { id: 'no-christmas', field: 'holiday', value: 'christmas' };
+        const { resolver } = build({
+            blockRules: [christmas],
+            tags: { 'track-1': ['heavy metal'], 'track-2': ['heavy metal'] },
+            subjects: new Map([
+                ['track-1', 'Santa Claus fulfills wishes for vengeance and violence instead of traditional holiday gifts.'],
+                ['track-2', 'A drummer keeps time for the damned.'],
+            ]),
+            bindings: { 'track-1': binding('track-1'), 'track-2': binding('track-2') },
+        });
+
+        const resolved = await resolve(resolver, [
+            { title: 'Merry Blah Blah Blah', artist: 'Lordi', trackId: 'track-1' },
+            { title: 'Two', artist: 'B', trackId: 'track-2' },
+        ]);
+
+        expect(resolved.map(track => track.trackId)).toEqual(['track-2']);
+    });
+
     it('hold over a playlist exactly as a dislike does', async () => {
         const { resolver } = build({
             blockRules: [country],
@@ -1797,6 +1841,21 @@ describe('PickResolver.screen', () => {
         );
 
         expect(kept.map(record => record.title)).toEqual(['South of Heaven', 'Deathcrush']);
+    });
+
+    it('leaves out a named record whose title a never-play rule can judge', async () => {
+        const { resolver } = build({ blockRules: [{ id: 'no-christmas', field: 'holiday', value: 'christmas' }] });
+
+        const kept = await resolver.screen(
+            [
+                { title: 'Christmas for Everyone', artist: 'Rob Halford' },
+                { title: 'Deathcrush', artist: 'Mayhem' },
+            ],
+            windows(),
+            { want: 1 },
+        );
+
+        expect(kept.map(record => record.title)).toEqual(['Deathcrush']);
     });
 
     it("caps nothing, since which of an act's records make the batch is the model's choice", async () => {

@@ -9,6 +9,7 @@ import type { Energy } from '../../../src/modules/analysis/energy.rank.js';
 import { ENERGY_BOOST } from '../../../src/modules/director/energy.lean.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '@maroonedsoftware/appconfig';
+import type { Logger } from '@maroonedsoftware/logger';
 import { DateTime } from 'luxon';
 
 import type { AdvisoryWatch } from '../../../src/modules/director/advisory.watch.js';
@@ -59,6 +60,8 @@ interface Options {
     settings?: Record<string, unknown>;
     /** A genre steer in force, and the extra sample its loose draw finds. */
     steer?: { genres: string[]; leaning: CandidateTrack[] };
+    /** What each track is about, as `subjectsForTracks` answers it. */
+    subjects?: Map<string, string>;
     /** Each track's genres, as `tagsFor` answers them. */
     tags?: Record<string, string[]>;
     /** What mood a model judged each record to be in, keyed by track id. */
@@ -146,6 +149,9 @@ function build(options: Options = {}) {
             if (options.moodsFail) throw new Error('the labels table is gone');
             return options.moods ?? new Map();
         }),
+        subjectsForTracks: vi.fn(
+            async (ids: readonly string[]) => new Map([...(options.subjects ?? new Map<string, string>())].filter(([id]) => ids.includes(id))),
+        ),
     } as unknown as LyricLabelsRepository;
     const analysis = {
         energiesFor: vi.fn(async (ids: readonly string[]) => {
@@ -164,7 +170,7 @@ function build(options: Options = {}) {
             watch,
             eraWatch,
             labels,
-            new NeverPlay(rules, candidates, config),
+            new NeverPlay(rules, candidates, config, labels, { warn: vi.fn() } as unknown as Logger),
             skips,
             analysis,
         ),
@@ -961,6 +967,24 @@ describe('CatalogSetGenerator under a never-play rule', () => {
         expect(picks.some(pick => pick.title.endsWith('- Live'))).toBe(false);
         expect(vi.mocked(candidates.sample).mock.calls[0]![5]).toEqual({ refusedTags: [], trackIds: [] });
         expect(candidates.tagsFor).not.toHaveBeenCalledWith(expect.anything());
+    });
+
+    it('draws round a holiday’s records, by tag in the SQL and by title or subject after it', async () => {
+        const library = Array.from({ length: 40 }, (_, index) =>
+            candidate(index % 4 === 0 ? `Christmas ${index}` : `Song ${index}`, `Artist ${index}`),
+        );
+        const about = library.filter((_, index) => index % 4 === 1).map(track => track.trackId);
+        const { generator, candidates } = build({
+            library,
+            subjects: new Map(about.map(id => [id, 'Waiting for Santa Claus.'])),
+            neverPlay: [{ id: 'no-christmas', field: 'holiday', value: 'christmas' }],
+        });
+
+        const picks = await generator.generate({ count: 10, rules: { ...rotation, artistCooldownMinutes: 0, repeatWindowDays: 0 } });
+
+        expect(picks.length).toBeGreaterThan(0);
+        expect(picks.some(pick => pick.title.startsWith('Christmas') || about.includes(pick.trackId!))).toBe(false);
+        expect(vi.mocked(candidates.sample).mock.calls[0]![5]).toEqual({ refusedTags: ['christmas'], trackIds: [] });
     });
 
     it('asks the SQL to leave out what is tagged exactly the rule, and never what was drawn already', async () => {

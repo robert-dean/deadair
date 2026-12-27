@@ -103,7 +103,7 @@ shows **On today** while it holds and **Not today** for the rest of the year. Sw
 year without losing it.
 
 A season leans and never refuses. To keep Christmas records off the air for the rest of the year as
-well, add a **Never play** rule for the same genre on the same tab, from `12-27` to `11-30`
+well, add a **Never play** rule for **Christmas records** on the same tab, from `12-27` to `11-30`
 ([House rules](./house-rules.md) walks through rules limited to a season). A **Lean toward** you set
 by hand wins while it lasts, and two seasons on the same day add their genres together.
 

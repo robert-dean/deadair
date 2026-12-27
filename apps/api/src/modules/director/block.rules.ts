@@ -1,4 +1,5 @@
 import type { StationClock } from './clock.bands.js';
+import { belongsToHoliday, isRuleHoliday, type RuleHoliday } from './holiday.match.js';
 import { refinesGenre, sameTag, words } from './genre.match.js';
 import { isLiveRecording } from './live.version.js';
 import type { StationMode } from './types/director.types.js';
@@ -22,9 +23,10 @@ import type { StationMode } from './types/director.types.js';
 /**
  * What a rule reads. `genre` matches a refinement of the target (`genre.match.ts`); `tag` is exact;
  * `version` reads the version markers a provider wrote on the record's title and album, and its value
- * names one of {@link RULE_VERSIONS}.
+ * names one of {@link RULE_VERSIONS}; `holiday` asks whether anything known about the record says it
+ * belongs to one of `RULE_HOLIDAYS` (`holiday.match.ts`).
  */
-export type RuleField = 'genre' | 'tag' | 'version';
+export type RuleField = 'genre' | 'tag' | 'version' | 'holiday';
 
 /**
  * The versions a `version` rule can refuse. Only `live` so far (`live.version.ts`), and a closed list
@@ -35,14 +37,30 @@ export const RULE_VERSIONS = ['live'] as const;
 
 export type RuleVersion = (typeof RULE_VERSIONS)[number];
 
+/** Something known about a record that a rule can be judged by: its tags, its title and album, or its subject. */
+export type RuleEvidence = 'tags' | 'names' | 'subject';
+
 /**
- * What a rule is judged against for one record: its tags, and for a `version` rule its title and its
- * album's name. Each is read only when a rule holding needs it.
+ * What each field of rule reads, so a judging pass fetches only what a rule holding needs, and a
+ * caller that has only some of it (a provider's row has names and no tags) knows which rules it can judge.
  */
+const EVIDENCE: Record<RuleField, readonly RuleEvidence[]> = {
+    genre: ['tags'],
+    tag: ['tags'],
+    version: ['names'],
+    holiday: ['tags', 'names', 'subject'],
+};
+
+/** Whether a rule is judged by this kind of evidence. */
+export const reads = (rule: BlockRule, evidence: RuleEvidence): boolean => EVIDENCE[rule.field].includes(evidence);
+
+/** What a rule is judged against for one record. Each part is read only when a rule holding needs it. */
 export interface RuleRecord {
     tags: readonly string[];
     title?: string;
     album?: string;
+    /** What the record is about, in the station's own words (`lyrics/lyric.subject.ts`). */
+    subject?: string;
 }
 
 /** One rule as it is stored. Every scope is optional, and an absent scope means "always". */
@@ -70,9 +88,6 @@ export interface CompiledRule extends BlockRule {
     readonly target: string;
 }
 
-/** Whether a rule reads the record's tags, rather than its title and album. */
-export const readsTags = (rule: BlockRule): boolean => rule.field !== 'version';
-
 /** What a rule is judged against, read once per judging pass. */
 export interface RuleContext {
     /** The station's own clock, from `readClock`. */
@@ -85,13 +100,17 @@ export interface RuleContext {
 
 /**
  * Rules ready to judge with. A rule whose value folds to nothing names no genre and is dropped rather
- * than matching everything, and so is a `version` rule naming a version this station cannot read.
+ * than matching everything, and so is a `version` or `holiday` rule naming one this station cannot read.
  */
 export function compileRules(rules: readonly BlockRule[]): CompiledRule[] {
     return rules.flatMap(rule => {
         if (rule.field === 'version') {
             const version = rule.value.trim().toLowerCase();
             return (RULE_VERSIONS as readonly string[]).includes(version) ? [{ ...rule, target: version }] : [];
+        }
+        if (rule.field === 'holiday') {
+            const holiday = rule.value.trim().toLowerCase();
+            return isRuleHoliday(holiday) ? [{ ...rule, target: holiday }] : [];
         }
         return words(rule.value).length === 0 ? [] : [{ ...rule, target: rule.value.trim() }];
     });
@@ -137,7 +156,8 @@ export function activeRules(rules: readonly CompiledRule[], context: RuleContext
  *
  * A record with no tags falls under no `genre` or `tag` rule: a record nobody described is not
  * evidence it is the genre a rule was written for. A `version` rule reads the title instead, which
- * every record has, and a record whose title and album carry no marker falls under nothing.
+ * every record has, and a record whose title and album carry no marker falls under nothing. A `holiday`
+ * rule takes any evidence there is, which is how it refuses a record nobody tagged.
  */
 export function ruleMatches(rule: CompiledRule, record: RuleRecord): boolean {
     switch (rule.field) {
@@ -147,6 +167,9 @@ export function ruleMatches(rule: CompiledRule, record: RuleRecord): boolean {
             return record.tags.some(tag => refinesGenre(tag, rule.target));
         case 'tag':
             return record.tags.some(tag => sameTag(tag, rule.target));
+        case 'holiday':
+            // `compileRules` keeps only a holiday it can read, folded, as the target.
+            return belongsToHoliday(rule.target as RuleHoliday, record);
     }
 }
 
@@ -157,6 +180,18 @@ export function ruleMatches(rule: CompiledRule, record: RuleRecord): boolean {
  */
 export function blockedBy(rules: readonly CompiledRule[], record: RuleRecord): CompiledRule | undefined {
     return rules.find(rule => ruleMatches(rule, record));
+}
+
+/**
+ * The first rule a record known only by name falls under: a provider's row, or a playlist's track the
+ * catalog has not taken in. Judged by the rules that read a title and an album, since those are all it
+ * has; one that needs its tags or its subject is judged once it has a catalog row.
+ */
+export function blockedByName(rules: readonly CompiledRule[], { title, album }: { title: string; album?: string }): CompiledRule | undefined {
+    return blockedBy(
+        rules.filter(rule => reads(rule, 'names')),
+        { tags: [], title, ...(album === undefined ? {} : { album }) },
+    );
 }
 
 /** `MM-DD` as `month * 100 + day`, or `undefined` for anything that is not a real calendar day. */

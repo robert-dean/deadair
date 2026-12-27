@@ -383,16 +383,26 @@ function DirectionCard() {
     );
 }
 
-/** What a never-play rule reads: a genre, an exact tag, or a version of a record (live recordings). */
+/** What a never-play rule reads: a genre, an exact tag, a version of a record (live recordings), or a holiday (Christmas). */
 type RuleField = BlockRule['field'];
+
+/** The kinds of rule with one value to choose, which the form sends rather than asking for it. */
+const FIXED_VALUES: Partial<Record<RuleField, string>> = { version: 'live', holiday: 'christmas' };
+
+/** The sentence under the form for each kind of rule. */
+const FIELD_HINTS = { genre: 'genreHint', tag: 'tagHint', version: 'liveHint', holiday: 'christmasHint' } as const satisfies Record<
+    RuleField,
+    string
+>;
 
 function NeverPlayCard() {
     const { t } = useTranslation('schedule');
     const rules = useNeverPlayRules();
     const add = useAddNeverPlayRule();
     const remove = useRemoveNeverPlayRule();
-    // `version` is the live-recordings rule: its value is the version, so there is nothing to type.
     const [field, setField] = useState<RuleField>('genre');
+    // The live-recordings and Christmas rules carry the one value there is, so there is nothing to type.
+    const fixed = FIXED_VALUES[field];
     const [value, setValue] = useState('');
     const [seasonFrom, setSeasonFrom] = useState('');
     const [seasonTo, setSeasonTo] = useState('');
@@ -415,7 +425,7 @@ function NeverPlayCard() {
         add.mutate(
             {
                 field,
-                value: field === 'version' ? 'live' : value.trim(),
+                value: fixed ?? value.trim(),
                 ...(seasonFrom.trim() === '' || seasonTo.trim() === '' ? {} : { seasonFrom: seasonFrom.trim(), seasonTo: seasonTo.trim() }),
                 ...(typeof fromHour === 'number' && typeof untilHour === 'number' ? { fromHour, untilHour } : {}),
                 // Sent only when something was chosen: an empty list means "every one" to the API as
@@ -456,7 +466,11 @@ function NeverPlayCard() {
                                     {t(`rules.never.field.${rule.field}`)}
                                 </Badge>
                                 <Text size="sm" fw={500}>
-                                    {rule.field === 'version' ? t('rules.never.versionLive') : rule.value}
+                                    {rule.field === 'version'
+                                        ? t('rules.never.versionLive')
+                                        : rule.field === 'holiday'
+                                          ? t('rules.never.holidayChristmas')
+                                          : rule.value}
                                 </Text>
                                 <Badge size="sm" variant="light" color={rule.inForce ? 'red' : 'gray'}>
                                     {rule.inForce ? t('rules.never.inForce') : t('rules.never.notNow')}
@@ -476,14 +490,15 @@ function NeverPlayCard() {
                     <Group align="flex-end" gap="sm" wrap="wrap">
                         <SegmentedControl
                             value={field}
-                            onChange={next => setField(next === 'tag' || next === 'version' ? next : 'genre')}
+                            onChange={next => setField(next === 'tag' || next === 'version' || next === 'holiday' ? next : 'genre')}
                             data={[
                                 { value: 'genre', label: t('rules.never.field.genre') },
                                 { value: 'tag', label: t('rules.never.field.tag') },
                                 { value: 'version', label: t('rules.never.versionLive') },
+                                { value: 'holiday', label: t('rules.never.holidayChristmas') },
                             ]}
                         />
-                        {field === 'version' ? undefined : (
+                        {fixed !== undefined ? undefined : (
                             <TextInput
                                 label={field === 'genre' ? t('rules.never.valueGenre') : t('rules.never.valueTag')}
                                 value={value}
@@ -493,7 +508,7 @@ function NeverPlayCard() {
                         )}
                     </Group>
                     <Text size="xs" c="dimmed">
-                        {field === 'genre' ? t('rules.never.genreHint') : field === 'tag' ? t('rules.never.tagHint') : t('rules.never.liveHint')}
+                        {t(`rules.never.${FIELD_HINTS[field]}`)}
                     </Text>
                     <Group align="flex-end" gap="sm" wrap="wrap">
                         <TextInput
@@ -550,7 +565,7 @@ function NeverPlayCard() {
                             clearable
                             style={{ flex: 1, minWidth: 200 }}
                         />
-                        <Button disabled={field !== 'version' && value.trim() === ''} loading={add.isPending} onClick={submit}>
+                        <Button disabled={fixed === undefined && value.trim() === ''} loading={add.isPending} onClick={submit}>
                             {t('rules.never.add')}
                         </Button>
                     </Group>

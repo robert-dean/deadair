@@ -153,6 +153,18 @@ export interface ProviderPlaylist {
      * playlist after it with it. Report it and let the host decide.
      */
     madeByProvider?: boolean;
+    /**
+     * The source's own mark for this version of the playlist's CONTENTS, when the listing carries one:
+     * Spotify's `snapshot_id`. Opaque to the host, which only asks whether it is the same string as
+     * last time, and leaves the playlist's tracks unread when it is.
+     *
+     * So it must change whenever a track is added, removed or replaced. One that changes for no reason
+     * costs a read that was not needed; one that stays put when the tracks moved hides the change from
+     * the station for days. Leave it out rather than build one from something weaker, such as the track
+     * count, which swapping one record for another does not move. Absent means the playlist is read
+     * on every walk.
+     */
+    revision?: string;
 }
 
 /**

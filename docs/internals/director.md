@@ -829,7 +829,7 @@ vitest.
 **Four consecutive failures write off the copy** — `TracksRepository.markBindingMissing` sets
 `track_sources.missing_at`, which every reader already excludes on, so one statement takes the binding out of
 rotation, binding selection, measurement and the running order. It is a BENCH, not a ban: `upsertTrackSource`
-clears the mark on every re-sighting, so the hourly `catalog.sync` un-benches a copy the provider still lists
+clears the mark on every re-sighting (`resightTrackSources` for a playlist that has not changed), so the hourly `catalog.sync` un-benches a copy the provider still lists
 and it gets one more attempt. That is why the column is `missing_at` and not `playable`, which nothing clears
 and which would bench a record for good over an outage. A benched copy is a separate question from an evicted
 one: eviction reclaims disk from a record that is still perfectly playable, and the sweep is careful never to

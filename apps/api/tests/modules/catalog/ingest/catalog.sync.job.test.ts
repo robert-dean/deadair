@@ -31,6 +31,7 @@ const stubLogger = (): Logger => ({
 const summary = (overrides: Partial<PluginSyncSummary> = {}): PluginSyncSummary => ({
     pluginId: SPOTIFY_ID,
     playlists: 1,
+    unchanged: 0,
     items: 2,
     created: 0,
     bound: 2,
@@ -160,8 +161,8 @@ describe('CatalogSyncJob', () => {
             await narrowed.run({ pluginId: SPOTIFY_ID });
             await everything.run({ requestedBy: 'operator' });
 
-            expect(narrowed.sync.syncAll).toHaveBeenCalledWith(SPOTIFY_ID, undefined);
-            expect(everything.sync.syncAll).toHaveBeenCalledWith(undefined, undefined);
+            expect(narrowed.sync.syncAll).toHaveBeenCalledWith(SPOTIFY_ID, undefined, { reread: false });
+            expect(everything.sync.syncAll).toHaveBeenCalledWith(undefined, undefined, { reread: true });
         });
     });
 
@@ -177,11 +178,19 @@ describe('CatalogSyncJob', () => {
 
         expect(one.sync.syncPlaylist).toHaveBeenCalledWith(SPOTIFY_ID, 'p1', undefined);
         expect(one.sync.syncAll).not.toHaveBeenCalled();
-        expect(plugin.sync.syncAll).toHaveBeenCalledWith(SPOTIFY_ID, undefined);
-        expect(orphan.sync.syncAll).toHaveBeenCalledWith(undefined, undefined);
+        expect(plugin.sync.syncAll).toHaveBeenCalledWith(SPOTIFY_ID, undefined, { reread: false });
+        expect(orphan.sync.syncAll).toHaveBeenCalledWith(undefined, undefined, { reread: false });
     });
 
     describe('a refresh an operator asked for', () => {
+        it('reads every playlist again, changed or not', async () => {
+            const { sync, run } = build([summary()]);
+
+            await run({ requestedBy: 'operator' });
+
+            expect(sync.syncAll).toHaveBeenCalledWith(undefined, undefined, { reread: true });
+        });
+
         it('puts one entry on the feed with the counts', async () => {
             const { recorded, run } = build([summary({ created: 3, bound: 10 }), summary({ pluginId: 'deadair.navidrome', created: 1, bound: 4 })]);
 

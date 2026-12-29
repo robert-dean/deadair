@@ -15,7 +15,7 @@ import { PluginError } from '@deadair/plugin-sdk';
 
 import { CatalogSyncService } from '../../../../src/modules/catalog/ingest/catalog.sync.service.js';
 import { hiddenPlaylistKey, type HiddenPlaylistsRepository } from '../../../../src/modules/catalog/hidden.playlists.repository.js';
-import type { ProviderPlaylistsRepository } from '../../../../src/modules/catalog/provider.playlists.repository.js';
+import type { ProviderPlaylistRead, ProviderPlaylistsRepository } from '../../../../src/modules/catalog/provider.playlists.repository.js';
 import type { CatalogResolverService, IngestResult } from '../../../../src/modules/catalog/ingest/catalog.resolver.service.js';
 import { DEFAULT_SWEEP_MAX_PERCENT, SWEEP_MAX_PERCENT_KEY, type SweepOutcome } from '../../../../src/modules/catalog/ingest/catalog.sweep.guard.js';
 import type { JobBroker } from '@maroonedsoftware/jobbroker';
@@ -125,6 +125,7 @@ function fakeResolver(
                 swept.push({ pluginId, seen: [...seen], maxPercent });
                 return outcome(seen);
             }),
+            resightTracks: vi.fn(async () => true),
         } as unknown as CatalogResolverService,
     };
 }
@@ -152,11 +153,24 @@ const stubConfig = (settings: Record<string, string> = {}): AppConfig =>
 const hiddenPlaylists = (keys: string[] = []) => ({ keys: vi.fn(async () => new Set(keys)) }) as unknown as HiddenPlaylistsRepository;
 
 /** Records every listing the walk kept, and can be told to refuse. */
-function fakeListings(options: { failing?: boolean } = {}) {
+function fakeListings(options: { failing?: boolean; reads?: Record<string, ProviderPlaylistRead> } = {}) {
     const kept: { pluginId: string; playlists: string[] }[] = [];
+    const reads = new Map(Object.entries(options.reads ?? {}));
     return {
         kept,
+        reads,
         listings: {
+            reads: vi.fn(async () => {
+                if (options.failing) throw new Error('the database is unreachable');
+                return new Map(reads);
+            }),
+            putRead: vi.fn(async (_pluginId: string, playlistId: string, read: ProviderPlaylistRead) => {
+                if (options.failing) throw new Error('the database is unreachable');
+                reads.set(playlistId, read);
+            }),
+            pruneReads: vi.fn(async (_pluginId: string, listed: readonly string[]) => {
+                for (const id of [...reads.keys()]) if (!listed.includes(id)) reads.delete(id);
+            }),
             put: vi.fn(async (pluginId: string, playlists: readonly ProviderPlaylist[]) => {
                 if (options.failing) throw new Error('the database is unreachable');
                 kept.push({ pluginId, playlists: playlists.map(one => one.id) });
@@ -798,7 +812,7 @@ describe('CatalogSyncService.syncAll', () => {
 
         await service.syncAll();
 
-        expect(Object.keys(resolver)).toEqual(['ingestTrack', 'markMissing']);
+        expect(Object.keys(resolver)).toEqual(['ingestTrack', 'markMissing', 'resightTracks']);
     });
 });
 
@@ -818,7 +832,7 @@ describe('CatalogSyncService.syncPlaylist', () => {
 
         expect(provider.calls).toEqual(['getPlaylistTracks:p1:0']);
         expect(ingested).toEqual(['t1', 't2']);
-        expect(summaries).toEqual([{ pluginId: SPOTIFY_ID, playlists: 1, items: 3, created: 2, bound: 2, skipped: 0 }]);
+        expect(summaries).toEqual([{ pluginId: SPOTIFY_ID, playlists: 1, unchanged: 0, items: 3, created: 2, bound: 2, skipped: 0 }]);
     });
 
     it('never sweeps, because one playlist is not evidence about the rest of the library', async () => {
@@ -881,5 +895,156 @@ describe('CatalogSyncService.syncPlaylist', () => {
 
         expect(created.sent.map(job => job.name)).toEqual(['catalog.resolve_placeholders', 'catalog.enrich', 'catalog.cache_art']);
         expect(nothingNew.sent).toEqual([]);
+    });
+});
+
+describe('CatalogSyncService and playlists that have not changed', () => {
+    const run = (
+        provider: ReturnType<typeof fakeProvider>,
+        listings: ReturnType<typeof fakeListings>,
+        resolver: CatalogResolverService = fakeResolver().resolver,
+    ) => build([record(SPOTIFY_ID, { instance: provider.instance as never })], resolver, undefined, undefined, undefined, listings.listings).service;
+
+    it('asks for no tracks the second time, and still counts the records as seen', async () => {
+        const provider = fakeProvider({
+            playlists: [playlist('p1', { revision: 'a' }), playlist('p2', { revision: 'b' })],
+            tracks: { p1: [track('t1'), track('t2')], p2: [track('t2'), track('t3')] },
+        });
+        const listings = fakeListings();
+        const { resolver, swept, ingested } = fakeResolver();
+        const service = run(provider, listings, resolver);
+
+        await service.syncAll();
+        provider.calls.length = 0;
+        const [summary] = await service.syncAll();
+
+        expect(provider.calls).toEqual(['listPlaylists:0']);
+        expect(summary).toMatchObject({ playlists: 2, unchanged: 2, items: 0 });
+        expect(ingested).toEqual(['t1', 't2', 't3']);
+        // The half with teeth: a skipped playlist missing from this would have its records retired.
+        expect(swept[1]?.seen).toEqual(['t1', 't2', 't3']);
+        // `t2` was ingested from p1, and p2 still has to list it once p1 is gone.
+        expect(listings.reads.get('p2')).toEqual({ revision: 'b', externalIds: ['t2', 't3'] });
+    });
+
+    it('reads a playlist whose revision moved', async () => {
+        const provider = fakeProvider({ playlists: [playlist('p1', { revision: 'new' })], tracks: { p1: [track('t9')] } });
+        const listings = fakeListings({ reads: { p1: { revision: 'old', externalIds: ['t1'] } } });
+
+        await run(provider, listings).syncAll();
+
+        expect(provider.calls).toContain('getPlaylistTracks:p1:0');
+        expect(listings.reads.get('p1')).toEqual({ revision: 'new', externalIds: ['t9'] });
+    });
+
+    it('reads a playlist with no revision every time, and keeps nothing for it', async () => {
+        const provider = fakeProvider();
+        const listings = fakeListings();
+        const service = run(provider, listings);
+
+        await service.syncAll();
+        await service.syncAll();
+
+        expect(provider.calls.filter(call => call.startsWith('getPlaylistTracks'))).toHaveLength(2);
+        expect(listings.reads.size).toBe(0);
+    });
+
+    it('reads an unchanged playlist when an operator asked for a refresh', async () => {
+        const provider = fakeProvider({ playlists: [playlist('p1', { revision: 'a' })] });
+        const listings = fakeListings({ reads: { p1: { revision: 'a', externalIds: ['t1'] } } });
+
+        await run(provider, listings).syncAll(undefined, undefined, { reread: true });
+
+        expect(provider.calls).toContain('getPlaylistTracks:p1:0');
+    });
+
+    it('reads an unchanged playlist when the station has lost one of its records', async () => {
+        const provider = fakeProvider({ playlists: [playlist('p1', { revision: 'a' })] });
+        const listings = fakeListings({ reads: { p1: { revision: 'a', externalIds: ['t1'] } } });
+        const { resolver, ingested } = fakeResolver();
+        vi.mocked(resolver.resightTracks).mockResolvedValue(false);
+
+        await run(provider, listings, resolver).syncAll();
+
+        expect(ingested).toEqual(['t1']);
+    });
+
+    // A provider's bad minute can hand a bound record back with no artist. Kept without it, the read
+    // would leave it out of every later walk's evidence and the sweep would retire it.
+    it('does not keep a read holding an item that could not be bound, in any playlist it is on', async () => {
+        const provider = fakeProvider({
+            playlists: [playlist('p1', { revision: 'a' }), playlist('p2', { revision: 'b' })],
+            tracks: { p1: [track('t1'), track('bad')], p2: [track('bad')] },
+        });
+        const listings = fakeListings();
+        const { resolver, swept } = fakeResolver(one =>
+            one.id === 'bad' ? { status: 'skipped', reason: 'no-artist' } : { status: 'ingested', trackId: 'track-1', created: true },
+        );
+        const service = run(provider, listings, resolver);
+
+        await service.syncAll();
+        await service.syncAll();
+
+        expect(listings.reads.size).toBe(0);
+        expect(swept[1]?.seen).toContain('bad');
+    });
+
+    it('reads the playlists it can keep before the ones it has to read every time', async () => {
+        const provider = fakeProvider({
+            playlists: [playlist('saved'), playlist('p1', { revision: 'a' }), playlist('p2', { revision: 'b' })],
+            tracks: {},
+        });
+
+        await run(provider, fakeListings()).syncAll();
+
+        expect(provider.calls.slice(1)).toEqual(['getPlaylistTracks:p1:0', 'getPlaylistTracks:p2:0', 'getPlaylistTracks:saved:0']);
+    });
+
+    // A walk that spends the allowance half way has to leave the next one less to do.
+    it('keeps what it read before a failure, and nothing for the playlist that failed', async () => {
+        const provider = fakeProvider({
+            playlists: [playlist('p1', { revision: 'a' }), playlist('p2', { revision: 'b' })],
+            tracks: { p1: [track('t1')], p2: Array.from({ length: PAGE_SIZE + 1 }, (_, index) => track(`x${index}`)) },
+        });
+        const serve = provider.instance.getPlaylistTracks.getMockImplementation()!;
+        provider.instance.getPlaylistTracks.mockImplementation(async (id, options) => {
+            if (id === 'p2' && options?.offset) throw new PluginError('quota exhausted').withCode('rate_limited');
+            return serve(id, options);
+        });
+        const listings = fakeListings();
+        const { resolver, swept } = fakeResolver();
+
+        const [summary] = await run(provider, listings, resolver).syncAll();
+
+        expect(summary?.error).toContain('quota exhausted');
+        expect([...listings.reads.keys()]).toEqual(['p1']);
+        expect(swept).toEqual([]);
+    });
+
+    it('keeps nothing for a playlist it was cancelled in the middle of', async () => {
+        const provider = fakeProvider({
+            playlists: [playlist('p1', { revision: 'a' })],
+            tracks: { p1: Array.from({ length: PAGE_SIZE + 1 }, (_, index) => track(`x${index}`)) },
+        });
+        const abort = new AbortController();
+        const serve = provider.instance.getPlaylistTracks.getMockImplementation()!;
+        provider.instance.getPlaylistTracks.mockImplementation(async (id, options) => {
+            abort.abort();
+            return serve(id, options);
+        });
+        const listings = fakeListings();
+
+        await run(provider, listings).syncAll(undefined, abort.signal);
+
+        expect(listings.reads.size).toBe(0);
+    });
+
+    it('reads everything when what it kept cannot be looked up', async () => {
+        const provider = fakeProvider({ playlists: [playlist('p1', { revision: 'a' })] });
+
+        const [summary] = await run(provider, fakeListings({ failing: true })).syncAll();
+
+        expect(summary).toMatchObject({ items: 1, unchanged: 0 });
+        expect(summary?.error).toBeUndefined();
     });
 });

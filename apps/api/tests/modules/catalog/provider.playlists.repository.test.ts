@@ -7,7 +7,7 @@ import type { DatabaseConnection, Dialect, Driver, QueryResult } from 'kysely';
 import { KyselyDefaultPlugins } from '@maroonedsoftware/kysely';
 import { describe, expect, it } from 'vitest';
 
-import { ProviderPlaylistsRepository } from '../../../src/modules/catalog/provider.playlists.repository.js';
+import { PLAYLIST_READ_MAX_AGE_DAYS, ProviderPlaylistsRepository } from '../../../src/modules/catalog/provider.playlists.repository.js';
 import type { DB } from '../../../src/modules/data/db.js';
 import { StationIdentity } from '../../../src/modules/shared/station.identity.js';
 
@@ -119,5 +119,44 @@ describe('ProviderPlaylistsRepository', () => {
         const [query] = captured.queries;
         expect(query?.sql).toContain('delete from "deadair"."provider_playlist_listings"');
         expect(query?.parameters).toEqual(['main', 'deadair.spotify']);
+    });
+
+    it('forgets the reads with the listing, since the next account may be somebody else', async () => {
+        const { repository, captured } = repositoryAnswering();
+
+        await repository.remove('deadair.spotify');
+
+        expect(captured.queries[1]?.sql).toContain('delete from "deadair"."provider_playlist_reads"');
+        expect(captured.queries[1]?.parameters).toEqual(['main', 'deadair.spotify']);
+    });
+
+    it('answers with reads by playlist, and only recent ones', async () => {
+        const { repository, captured } = repositoryAnswering([{ playlistId: 'p1', revision: 'a', externalIds: ['t1'] }]);
+
+        const reads = await repository.reads('deadair.spotify');
+
+        expect(reads.get('p1')).toEqual({ revision: 'a', externalIds: ['t1'] });
+        expect(captured.queries[0]?.sql).toContain('"read_at" > now() - make_interval(days =>');
+        expect(captured.queries[0]?.parameters).toEqual(['main', 'deadair.spotify', PLAYLIST_READ_MAX_AGE_DAYS]);
+    });
+
+    it('replaces one playlist read, and its time, with an upsert', async () => {
+        const { repository, captured } = repositoryAnswering();
+
+        await repository.putRead('deadair.spotify', 'p1', { revision: 'b', externalIds: ['t1'] });
+
+        expect(captured.queries[0]?.sql).toContain('on conflict ("station_key", "plugin_id", "playlist_id") do update set "revision" =');
+        expect(captured.queries[0]?.sql).toContain('"read_at" = now()');
+    });
+
+    it("prunes only this plugin's reads, and only the playlists no longer listed", async () => {
+        const { repository, captured } = repositoryAnswering();
+
+        await repository.pruneReads('deadair.spotify', ['p1', 'p2']);
+
+        const [query] = captured.queries;
+        expect(query?.sql).toContain('delete from "deadair"."provider_playlist_reads"');
+        expect(query?.sql).toContain('playlist_id <> all($3::text[])');
+        expect(query?.parameters).toEqual(['main', 'deadair.spotify', ['p1', 'p2']]);
     });
 });

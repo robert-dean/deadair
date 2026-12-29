@@ -405,6 +405,28 @@ export class CatalogResolverRepository extends DataRepository {
     }
 
     /**
+     * Records that a walk saw these copies again, without the provider having described them.
+     *
+     * For a playlist the provider says has not changed. It does what {@link upsertTrackSource} does
+     * for a sighting and nothing else: the stamp, the cleared `missing_at` that lets a benched copy be
+     * tried again, and the move into the sweep.
+     *
+     * @returns How many of them the station still has a binding for. Fewer than were asked about
+     *   means some have been deleted since, and only reading the playlist can bring those back.
+     */
+    async resightTrackSources(pluginId: string, externalIds: readonly string[]): Promise<number> {
+        if (externalIds.length === 0) return 0;
+
+        const result = await this.db
+            .updateTable('deadair.trackSources')
+            .set({ lastSeenAt: sql<never>`now()`, missingAt: null, origin: 'sync' })
+            .where('pluginId', '=', pluginId)
+            .where(sql<boolean>`external_id = any(${[...externalIds]}::text[])`)
+            .executeTakeFirst();
+        return Number(result.numUpdatedRows ?? 0);
+    }
+
+    /**
      * Writes one row per distinct credited artist, lead first at `position` 0.
      *
      * Every ingest calls this, not only the first: providers reorder credits and add or drop

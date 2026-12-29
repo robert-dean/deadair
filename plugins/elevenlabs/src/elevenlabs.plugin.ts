@@ -16,13 +16,15 @@ import {
     type SpeechRequest,
     type SpeechVoice,
 } from '@deadair/plugin-sdk';
-import { speakFailure } from './elevenlabs.errors.js';
+import { readRefusal, speakFailure } from './elevenlabs.errors.js';
 import {
     API_BASE,
     DEFAULT_OUTPUT_FORMAT,
     DEFAULT_VOICE,
     PROBE_TIMEOUT_MS,
     SPEAK_TIMEOUT_MS,
+    VOICE_CHECK_BUDGET_MS,
+    VOICE_CHECK_CONCURRENCY,
     elevenlabsManifest,
     isOutputFormat,
     type OutputFormat,
@@ -41,6 +43,15 @@ export { elevenlabsManifest };
  * way (`audio/mp3`), which the segment store has no extension for.
  */
 const MP3_MIME = 'audio/mpeg';
+
+/** The failures that say a voice will not be spoken, rather than that the service is having a bad moment. */
+const REFUSALS: ReadonlySet<string> = new Set(['not_found', 'forbidden', 'auth']);
+
+/**
+ * What `/v1/voices` calls a voice saved from the Voice Library. The account's own professional clones
+ * share it, so those are asked too, at a few characters a test.
+ */
+const LIBRARY_CATEGORY = 'professional';
 
 /**
  * Text to speech through ElevenLabs.
@@ -86,6 +97,11 @@ export class ElevenLabsPlugin extends Plugin implements SpeechPluginInstance {
      * since a key that works and a month that is spent fail the same way on air. It is read from a
      * second route that a restricted key may not be allowed, so failing to read it is said rather
      * than treated as a failed connection: the key that cannot read its own quota can still speak.
+     *
+     * A configured voice ElevenLabs refuses is named, since a retired one fails every line it is asked
+     * for while the key works perfectly. It fails the test only when every configured voice is refused,
+     * which is a station that cannot say anything. The breaker's recovery probe is this same
+     * call, so failing over one voice would keep a quarantined plugin off air for the voices that work.
      */
     async testConnection(): Promise<PluginConnectionResult> {
         const host = this.host;
@@ -105,9 +121,89 @@ export class ElevenLabsPlugin extends Plugin implements SpeechPluginInstance {
         }
 
         const voices = voicesIn(await tryJsonBody<unknown>(response).catch(() => undefined));
-        const quota = await readQuota(host, headers);
+        const [quota, { refused, unchecked }] = await Promise.all([readQuota(host, headers), this.checkVoices(host, voices)]);
 
-        return { ok: true, message: `Connected. ${voices.length} voices on this account. ${quota}` };
+        const mute = this.configuredVoices().every(voice => refused.some(refusal => refusal.voice === voice));
+        const notes = refused.map(({ voice, reason }) => `${this.roleOf(voice)} cannot be used: ${reason}.`);
+        if (unchecked > 0) notes.push(`${unchecked} of the voices you have set could not be checked this time.`);
+        return { ok: !mute, message: ['Connected.', `${voices.length} voices on this account.`, quota, ...notes].join(' ') };
+    }
+
+    /** Every ElevenLabs voice the station may ask for, once each, the default first. */
+    private configuredVoices(): string[] {
+        return [...new Set([this.defaultVoice, ...Object.values(this.voices).map(mapping => mapping.voice)])];
+    }
+
+    /**
+     * The configured voices ElevenLabs will not speak in, with its reason, and how many it could not
+     * be asked about.
+     *
+     * The account's list does not settle it either way. A paid plan speaks a Voice Library voice it
+     * never saved, and a free one can have saved a library voice it may not use over the API. So a
+     * voice is asked to say one short word, which is billed, unless the list shows it is the account's
+     * own or a stock one. Only a refusal about the voice, the plan or the key counts against it: a
+     * timeout, a busy service or a spent quota says nothing about the voice.
+     */
+    private async checkVoices(
+        host: PluginHost,
+        listed: readonly AccountVoice[],
+    ): Promise<{ refused: { voice: string; reason: string }[]; unchecked: number }> {
+        const known = new Set(listed.filter(voice => voice.category !== LIBRARY_CATEGORY).map(voice => voice.id));
+        const waiting = this.configuredVoices().filter(voice => !known.has(voice));
+        const deadline = Date.now() + VOICE_CHECK_BUDGET_MS;
+        const refused: { voice: string; reason: string }[] = [];
+        let unchecked = 0;
+
+        const work = async (): Promise<void> => {
+            for (let voice = waiting.shift(); voice !== undefined; voice = waiting.shift()) {
+                const timeoutMs = deadline - Date.now();
+                const answer = timeoutMs > 0 ? await this.tryVoice(host, voice, timeoutMs) : 'unchecked';
+                if (answer === 'unchecked') unchecked += 1;
+                else if (answer !== 'speaks') refused.push({ voice, reason: answer.reason });
+            }
+        };
+        await Promise.all(Array.from({ length: VOICE_CHECK_CONCURRENCY }, work));
+
+        return { refused, unchecked };
+    }
+
+    /** Ask one voice for one word. Never throws. */
+    private async tryVoice(host: PluginHost, voice: string, timeoutMs: number): Promise<'speaks' | 'unchecked' | { reason: string }> {
+        try {
+            const response = await host.fetch(this.speechUrl(voice), {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', accept: MP3_MIME, ...this.authHeaders() },
+                body: JSON.stringify({ text: 'Hi.', model_id: this.model }),
+                timeoutMs,
+            });
+            if (response.ok) {
+                await response.body?.cancel().catch(() => {});
+                return 'speaks';
+            }
+
+            const { error, quota } = await readRefusal(response, { voice, model: this.model });
+            return !quota && REFUSALS.has(error.code) ? { reason: error.message.replace(/\.$/, '') } : 'unchecked';
+        } catch (error) {
+            host.logger.debug('elevenlabs could not check a voice', { voice, error: errorText(error) });
+            return 'unchecked';
+        }
+    }
+
+    /** What a configured voice id is FOR, in the operator's words. */
+    private roleOf(voice: string): string {
+        const names = Object.entries(this.voices)
+            .filter(([, mapping]) => mapping.voice === voice)
+            .map(([name]) => `"${name}"`);
+        const roles = [
+            ...(voice === this.defaultVoice ? ['the default voice'] : []),
+            ...(names.length > 0 ? [`the voice for ${names.join(', ')}`] : []),
+        ];
+        const said = roles.join(' and ');
+        return said.charAt(0).toUpperCase() + said.slice(1);
+    }
+
+    private speechUrl(voice: string): string {
+        return `${API_BASE}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=${this.format}`;
     }
 
     /**
@@ -225,8 +321,7 @@ export class ElevenLabsPlugin extends Plugin implements SpeechPluginInstance {
         const mapping = this.resolveVoice(host, request.voice);
         const settings = this.sendable(mapping.settings);
 
-        const url = `${API_BASE}/v1/text-to-speech/${encodeURIComponent(mapping.voice)}?output_format=${this.format}`;
-        const response = await host.fetch(url, {
+        const response = await host.fetch(this.speechUrl(mapping.voice), {
             method: 'POST',
             headers: { 'content-type': 'application/json', accept: MP3_MIME, ...this.authHeaders() },
             body: JSON.stringify({

@@ -95,8 +95,17 @@ field quietly ignored.
 **`plugins/elevenlabs` is the one engine on somebody else's computer, and it ships no map for rhapsode's reason
 one step further.** A row names an ElevenLabs `voice_id`, and which voices an account holds is the account's
 business: a shipped id the account lacks is `voice_not_found` on every break. So unmapped voices read in
-`defaultVoice` (one of ElevenLabs' own defaults, on every account), and the voice column autocompletes from the
-account's `/v1/voices`. Three things are load-bearing.
+`defaultVoice`, and the voice column autocompletes from the account's `/v1/voices`. Four things are load-bearing.
+
+**No shipped default is on every account, so Test connection asks.** The default was George until ElevenLabs
+retired its Default voices on 2026-12-31, which accounts made since March 2026 never had. It is now Eldrin, a
+Voice Library voice ElevenLabs says will stay. The account's `/v1/voices` cannot say whether a library voice
+works: a paid plan speaks one it never saved, and a free plan may not use one it did. So a configured voice that
+is missing from the list, or is listed as `professional`, is asked to say one word, a few billed characters, two
+at a time inside one 2.5 second budget. A refused voice is named and one there was no time for is counted. A spent
+quota is not a refusal of the voice. The test fails only when every configured voice is refused, because the
+breaker's recovery probe is the same call and one retired voice must not keep the others quarantined. A plan that
+does not cover a voice answers 402, filed `forbidden` on the quota's argument below.
 
 **What a model can do is a TABLE, not a request** (`elevenlabs.models.ts`). `GET /v1/models` reports languages
 and a ceiling and says nothing about the two things that break a line: which `voice_settings` a model reads
@@ -111,10 +120,11 @@ v2.5, the one model documented to enforce one; the API refuses a code a model do
 is a lost break.
 
 **An empty quota is `forbidden`, not `upstream` and not `auth`.** ElevenLabs answers both a bad key and a spent
-month with a 401, so `elevenlabs.errors.ts` reads `detail.status` rather than the code. `upstream` is
-retryable, and three of them quarantine an engine whose key is fine; `auth` sends the operator to re-enter a
-key that is not wrong. Test connection reads `/v1/user/subscription` for the same reason, and a restricted key
-that may not read its own quota still passes, since it can still speak.
+month with a 401, so `elevenlabs.errors.ts` reads the reason in the body (`detail.status`, or `detail.code` as
+the current docs have it) rather than the HTTP status. `upstream` is retryable, and three of them quarantine an
+engine whose key is fine; `auth` sends the operator to re-enter a key that is not wrong. Test connection reads
+`/v1/user/subscription` for the same reason, and a restricted key that may not read its own quota still passes,
+since it can still speak.
 
 **The mime is fixed at `audio/mpeg`** rather than read off the response as rhapsode's is: every format this
 plugin asks for is MP3 (`pcm_*` has nowhere to go in `SEGMENT_CONTENT_TYPES`, on rhapsode's argument), so the

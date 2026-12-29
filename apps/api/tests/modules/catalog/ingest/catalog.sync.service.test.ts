@@ -927,6 +927,35 @@ describe('CatalogSyncService and playlists that have not changed', () => {
         expect(listings.reads.get('p2')).toEqual({ revision: 'b', externalIds: ['t2', 't3'] });
     });
 
+    // A read is trusted while the revision stands, so one kept from a page that only LOOKED like the last
+    // would hide the rest of the playlist for as long as nobody edits it.
+    it('keeps the whole of a playlist whose first page had rows the provider left out', async () => {
+        const provider = fakeProvider({ playlists: [playlist('p1', { revision: 'a' })] });
+        const rows = Array.from({ length: 70 }, (_, i) => (i === 3 ? undefined : track(`t${i}`)));
+        provider.instance.getPlaylistTracks.mockImplementation((async (playlistId: string, options?: { offset?: number }) => {
+            const offset = options?.offset ?? 0;
+            provider.calls.push(`getPlaylistTracks:${playlistId}:${offset}`);
+            return {
+                items: rows.slice(offset, offset + PAGE_SIZE).filter(row => row !== undefined),
+                hasMore: offset + PAGE_SIZE < rows.length,
+            };
+        }) as never);
+        const listings = fakeListings();
+        const { resolver, swept } = fakeResolver();
+        const service = run(provider, listings, resolver);
+        const whole = rows.flatMap(row => row?.id ?? []);
+
+        await service.syncAll();
+        expect(listings.reads.get('p1')).toEqual({ revision: 'a', externalIds: whole });
+
+        provider.calls.length = 0;
+        const [summary] = await service.syncAll();
+
+        expect(provider.calls).toEqual(['listPlaylists:0']);
+        expect(summary).toMatchObject({ unchanged: 1, items: 0 });
+        expect(swept[1]?.seen).toEqual(whole);
+    });
+
     it('reads a playlist whose revision moved', async () => {
         const provider = fakeProvider({ playlists: [playlist('p1', { revision: 'new' })], tracks: { p1: [track('t9')] } });
         const listings = fakeListings({ reads: { p1: { revision: 'old', externalIds: ['t1'] } } });

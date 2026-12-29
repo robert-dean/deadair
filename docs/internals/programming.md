@@ -366,7 +366,7 @@ console's playlist read keeps. It used to share that one, on the argument that 1
 library. A terabyte Navidrome library is ten times that, and an empty `search3` hands songs over
 alphabetically, so the station synced the records starting with a digit, an A or a B, and its shuffle
 sounded sequential. A provider that ignores `offset` was the cap's only reason for being low, and
-`pluginPages` now catches it at the first full page holding the same ids as the one before, which ends the walk as
+`pluginPages` now catches it at the first page holding the same ids as the one before, which ends the walk as
 truncated (no sweep, and neither a truncated list nor a truncated playlist's read is kept) at page two instead of page two hundred.
 
 **A playlist the provider says has not changed is not read again.** The walk read every page of every playlist
@@ -387,6 +387,14 @@ advisory mark or cover was edited in place. An operator's refresh reads everythi
 what the button says. A playlist with no revision (every other provider, and Spotify's top and saved tracks) is read on
 every walk, as before, and after the others, so an allowance that runs out inside a long one does not keep the walk
 from ever reaching the rest.
+
+**A page says whether more follow, because its length cannot.** The walk took any page under fifty for the last
+one, and the Spotify plugin leaves out rows it cannot use (a removed track, a local file), so one of those on
+page one ended a playlist at 49 records and looked like a complete read. A plugin that leaves rows out answers a
+`ProviderPage` with `hasMore`; a bare array still ends at a short page. Filling the page from the next one was
+the other fix, and it costs a second request per gap and reads those rows twice, since the host's next offset
+does not move. Reads kept before this could be short ones marked complete, so a migration forgets any that hold
+fewer records than the playlist's listing counts, and those playlists are read once more.
 
 **The Library page answers from the list the walk kept, and asks a provider live only for a source with nothing
 kept.** It used to ask every provider for its playlists on every visit, inside the plugin's call timeout, and a

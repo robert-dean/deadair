@@ -1,4 +1,4 @@
-// `pluginPages` terminates on a short page, on a full page repeated, and at the cap.
+// `pluginPages` terminates on a short page, on a page repeated, and at the cap.
 // The two that are not the end of the data are what is tested here, because for as long as this existed it was
 // reported at `warn` and nowhere a caller could reach: a walk that ran out of
 // pages returned exactly like one that ran out of data, and the catalog sweep
@@ -133,6 +133,36 @@ describe('pluginPages', () => {
         expect(items).toHaveLength(pages * PLUGIN_PAGE_SIZE + 1);
         expect(onTruncated).not.toHaveBeenCalled();
         expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('believes a page that says more follow, however short or empty it is', async () => {
+        // A plugin that leaves rows out answers fewer than were asked for on a page that is not the
+        // last. Two empty ones in a row, or two holding the same one record, are not a page served twice.
+        const { invoker, logger } = build();
+        const onTruncated = vi.fn();
+        const pages = [[1], [1], [], [], [2]];
+        const offsets: number[] = [];
+
+        const items = await drain(
+            pluginPages(invoker, logger, { pluginId: 'p', op: 'catalog.getPlaylistTracks', incomplete: 'its catalog', onTruncated }, async offset => {
+                offsets.push(offset);
+                const page = offset / PLUGIN_PAGE_SIZE;
+                return { items: pages[page] ?? [], hasMore: page < pages.length - 1 };
+            }),
+        );
+
+        expect(items).toEqual([1, 1, 2]);
+        expect(offsets).toEqual([0, 50, 100, 150, 200]);
+        expect(onTruncated).not.toHaveBeenCalled();
+    });
+
+    it('stops at a full page that says it is the last, without asking again', async () => {
+        const { invoker, logger } = build();
+        const fetch = vi.fn(async (offset: number) => ({ items: fullPage(offset), hasMore: false }));
+
+        await drain(pluginPages(invoker, logger, { pluginId: 'p', op: 'catalog.getPlaylistTracks', incomplete: 'its catalog' }, fetch));
+
+        expect(fetch).toHaveBeenCalledTimes(1);
     });
 
     it('still warns at the cap when no caller asked to be told', async () => {

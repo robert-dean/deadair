@@ -6,6 +6,7 @@ import {
     type ListPlaylistsOptions,
     type MusicProviderPluginInstance,
     type PluginConnectionResult,
+    type ProviderPage,
     type ProviderPlaylist,
     type ProviderStream,
     type ProviderTrack,
@@ -304,10 +305,13 @@ export class YtMusicPlugin extends Plugin implements MusicProviderPluginInstance
      * One page of a playlist, served off the memo so a sync's sequential offsets cost one walk, and
      * read only as far as this page so no single call pays for the whole of a long playlist.
      *
-     * A playlist id the upstream does not know does not raise: it answers an empty playlist, so `[]`
-     * is the honest answer here rather than an error invented to fill the silence.
+     * A playlist id the upstream does not know does not raise: it answers an empty playlist, so an
+     * empty last page is the honest answer here rather than an error invented to fill the silence.
+     *
+     * Rows with no id or title are left out (a deleted or private video), so whether more follow is
+     * read off the rows before that.
      */
-    async getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderTrack[]> {
+    async getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderPage<ProviderTrack>> {
         const client = this.require();
         const offset = options?.offset ?? 0;
         const limit = options?.limit;
@@ -320,7 +324,7 @@ export class YtMusicPlugin extends Plugin implements MusicProviderPluginInstance
         }
 
         const page = limit === undefined ? items.slice(offset) : items.slice(offset, offset + limit);
-        return mapTracks(page);
+        return { items: mapTracks(page), hasMore: limit !== undefined && page.length >= limit };
     }
 
     private cursorFor(client: YtMusicClient, playlistId: string): PageCursor {

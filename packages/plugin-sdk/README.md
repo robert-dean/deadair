@@ -1186,10 +1186,29 @@ ones it implements in `manifest.capabilities`:
     size: page internally if your upstream's own ceiling is lower, since a
     short answer is indistinguishable from a genuinely thin search.
 
-    `listPlaylists` follows the same rule from the other side: never leave a
-    playlist out of a page. The host reads a short page as the end of the list,
-    so one playlist dropped takes every playlist after it along. Report what you
-    know about each one instead (`permissions` for what the source will let the
+    **`listPlaylists` and `getPlaylistTracks` are paged, and a page may say
+    whether it is the last.** The host asks for `limit` rows at `offset`, then at
+    `offset + limit`, and so on. Answer a plain array and a short one is the end
+    of the list, which is right as long as every upstream row is in it. If you
+    leave any out (a removed track, a file local to one computer), answer a
+    `ProviderPage` instead, or one row missing from a full page takes the rest of
+    the list with it:
+
+    ```ts
+    const page = await this.read(playlistId, { limit, offset });
+    return { items: page.rows.flatMap(row => mapTrack(row) ?? []), hasMore: page.next !== null };
+    ```
+
+    `hasMore` is about the upstream's rows, before you left any out. Never fill
+    the gap from the next page, because the host asks for that page too. It also
+    saves a request: a list that ends on a full page says so, where an array of
+    `limit` rows costs one more call to learn there is nothing after it.
+
+    A station at `0.116.0` or older reads only a plain array, so a plugin that
+    answers a `ProviderPage` needs a newer one. Say so in its peer range.
+
+    Leave out only what you cannot hand over. Report what you
+    know about each real playlist instead (`permissions` for what the source will let the
     account do, `madeByProvider` for a playlist the service made itself, such as
     an editorial list or Discover Weekly) and the host decides what to show.
 

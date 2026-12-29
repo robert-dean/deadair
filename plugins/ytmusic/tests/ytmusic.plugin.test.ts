@@ -336,15 +336,23 @@ describe('getPlaylistTracks', () => {
         // YouTube pages by continuation token, so honouring an arbitrary offset means walking from
         // the start. Without the memo a sync over one playlist is quadratic in its length.
         expect(client.playlistPage).toHaveBeenCalledTimes(1);
-        expect(first.map(t => t.id)).toEqual(['a', 'b']);
-        expect(second.map(t => t.id)).toEqual(['c']);
+        expect(first.items.map(t => t.id)).toEqual(['a', 'b']);
+        expect(second.items.map(t => t.id)).toEqual(['c']);
+    });
+
+    it('says more follow a full page with a deleted video on it', async () => {
+        const { plugin } = await build();
+        client.playlistPage.mockResolvedValue({ items: [song('a', 'A'), { ...song('b', 'B'), id: undefined }, song('c', 'C')] });
+
+        await expect(plugin.getPlaylistTracks('VLPLabc', { limit: 2, offset: 0 })).resolves.toMatchObject({ items: [{ id: 'a' }], hasMore: true });
+        await expect(plugin.getPlaylistTracks('VLPLabc', { limit: 2, offset: 2 })).resolves.toMatchObject({ items: [{ id: 'c' }], hasMore: false });
     });
 
     it('answers an empty page past the end rather than erroring', async () => {
         const { plugin } = await build();
         client.playlistPage.mockResolvedValue({ items: [song('a', 'A')] });
 
-        await expect(plugin.getPlaylistTracks('VLPLabc', { offset: 50 })).resolves.toEqual([]);
+        await expect(plugin.getPlaylistTracks('VLPLabc', { offset: 50 })).resolves.toEqual({ items: [], hasMore: false });
     });
 
     it('answers the first page without reading the rest of a long playlist', async () => {
@@ -363,12 +371,12 @@ describe('getPlaylistTracks', () => {
         client.playlistPage.mockResolvedValue(upstream(0));
 
         const first = await plugin.getPlaylistTracks('VLPLabc', { limit: 50, offset: 0 });
-        expect(first).toHaveLength(50);
+        expect(first.items).toHaveLength(50);
         expect(continuations).not.toHaveBeenCalled();
 
         // And each later page costs what it needs and nothing more: rows 100-149 are one more page.
         const third = await plugin.getPlaylistTracks('VLPLabc', { limit: 50, offset: 100 });
-        expect(third[0]?.id).toBe('s100');
+        expect(third.items[0]?.id).toBe('s100');
         expect(continuations).toHaveBeenCalledTimes(1);
     });
 

@@ -148,9 +148,9 @@ export interface ProviderPlaylist {
      *
      * `true` or absent, never `false`: absent means the provider did not say,
      * and most have no such concept. It is a fact about the playlist and never a
-     * reason to leave it out of `listPlaylists`, because the host reads a short
-     * page as the end of the list and a playlist dropped from one takes every
-     * playlist after it with it. Report it and let the host decide.
+     * reason to leave it out of `listPlaylists`, because a playlist nobody was
+     * told about is one the operator cannot find. Report it and let the host
+     * decide.
      */
     madeByProvider?: boolean;
     /**
@@ -246,6 +246,28 @@ export interface GetPlaylistTracksOptions {
     offset?: number;
 }
 
+/**
+ * One page of a longer list, saying for itself whether there is more after it.
+ *
+ * A bare array says it by its LENGTH: one shorter than the `limit` asked for is the end of the list.
+ * That holds only while every row the upstream sent is in the answer, and some cannot be: a removed
+ * track with nothing behind it, a file local to one computer, a video in a music playlist. Leaving one
+ * out of a full page made it a row short, the host stopped there, and the rest of the playlist was
+ * silently never read. Answer with this instead whenever a row may be left out.
+ */
+export interface ProviderPage<T> {
+    /** What this page holds that the station can use. May be empty with more still to come. */
+    items: T[];
+    /**
+     * Whether the UPSTREAM has rows past this page, counted before anything was left out.
+     *
+     * The host's next `offset` is the last one plus `limit`, whatever `items` holds, so an offset
+     * counts upstream rows. Never fill the gap from the next page: the host will ask for that page too,
+     * and read those rows twice.
+     */
+    hasMore: boolean;
+}
+
 /** Search and browse. */
 export interface MusicProviderCatalog {
     /**
@@ -267,9 +289,11 @@ export interface MusicProviderCatalog {
     /** Resolves to `undefined` when the id is unknown to the provider. */
     getTrack(trackId: string): Promise<ProviderTrack | undefined>;
 
-    listPlaylists(options?: ListPlaylistsOptions): Promise<ProviderPlaylist[]>;
+    /** One page. Answer a {@link ProviderPage} if a row may be left out, since a short bare array ends the walk. */
+    listPlaylists(options?: ListPlaylistsOptions): Promise<ProviderPlaylist[] | ProviderPage<ProviderPlaylist>>;
 
-    getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderTrack[]>;
+    /** One page, on the same terms as {@link listPlaylists}. */
+    getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderTrack[] | ProviderPage<ProviderTrack>>;
 
     /**
      * The playlist id a link names, when it is a link to one of YOUR playlists, else `undefined`.

@@ -78,6 +78,8 @@ interface SpotifyPlaylist {
     tracks?: { total?: number };
     owner?: { id?: string };
     collaborative?: boolean;
+    /** Spotify's id for this version of the playlist, new whenever its items change. On the listing's rows too. */
+    snapshot_id?: string;
 }
 
 /**
@@ -198,6 +200,9 @@ export function mapPlaylist(playlist: SpotifyPlaylist | null | undefined, curren
         // Only when it is true. The SDK reads absent as "did not say", and a `false` on every
         // playlist a person made would be a claim this mapping has no better grounds for.
         ...(playlist.owner?.id === SPOTIFY_EDITORIAL_OWNER_ID ? { madeByProvider: true } : {}),
+        // What lets the library sync leave an unchanged playlist alone instead of reading all of it
+        // every hour, which is what spends an app's whole allowance.
+        ...(playlist.snapshot_id ? { revision: playlist.snapshot_id } : {}),
     };
 }
 

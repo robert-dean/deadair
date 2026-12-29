@@ -757,7 +757,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
         label: 'Read the playlists again automatically',
         type: 'boolean',
         default: CATALOG_SYNC_DEFAULTS.auto,
-        help: "The station learns what records it can play by reading every playlist on every music source. With this on it does so on the schedule below, and picks up whatever was added or taken away. Turn it off if reading them is expensive for your account. Refresh on the Playlists page still works either way, and so does saving a source's settings.",
+        help: "The station learns what records it can play from the playlists on every music source. With this on it checks them on the schedule below, and picks up whatever was added or taken away. A playlist its source says has not changed is read again only once a week. Turn it off if checking them is still expensive for your account. Refresh on the Playlists page reads everything either way, and saving a source's settings still checks that source.",
     },
     {
         group: 'housekeeping',

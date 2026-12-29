@@ -403,3 +403,17 @@ describe('CatalogResolverRepository.upsertTrackArtists', () => {
         expect(inserted()[0]).toMatchObject({ trackId: 'track-1', position: 0 });
     });
 });
+
+describe('CatalogResolverService.resightTracks', () => {
+    // One short means a binding was deleted since, and only reading the playlist brings it back.
+    it.each([
+        [2, true],
+        [1, false],
+    ])('answers whether every copy was still there: %i of 2', async (found, all) => {
+        const resightTrackSources = vi.fn(async () => found);
+        const service = new CatalogResolverService({} as Kysely<DB>, { resightTrackSources } as unknown as CatalogResolverRepository);
+
+        await expect(service.resightTracks('deadair.spotify', ['t1', 't2'])).resolves.toBe(all);
+        expect(resightTrackSources).toHaveBeenCalledWith('deadair.spotify', ['t1', 't2']);
+    });
+});

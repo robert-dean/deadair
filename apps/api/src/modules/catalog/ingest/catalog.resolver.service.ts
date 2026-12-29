@@ -105,6 +105,17 @@ export class CatalogResolverService {
     }
 
     /**
+     * Counts every one of these copies as seen by this walk, without reading them from the provider.
+     *
+     * @param externalIds - Distinct provider ids, as an earlier walk bound them.
+     * @returns Whether the station still holds all of them. `false` means the playlist they came from
+     *   has to be read after all.
+     */
+    async resightTracks(pluginId: string, externalIds: readonly string[]): Promise<boolean> {
+        return (await this.resolver.resightTrackSources(pluginId, externalIds)) === externalIds.length;
+    }
+
+    /**
      * Marks every binding this plugin no longer offers, having just been told
      * everything it does.
      *

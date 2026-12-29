@@ -16,6 +16,9 @@
 
 import { PluginError, tryJsonBody, type PluginErrorCode } from '@deadair/plugin-sdk';
 
+/** ElevenLabs' reason for a period whose characters are spent. */
+const QUOTA_EXCEEDED = 'quota_exceeded';
+
 /**
  * What the station should do about each of ElevenLabs' reasons.
  *
@@ -26,12 +29,15 @@ import { PluginError, tryJsonBody, type PluginErrorCode } from '@deadair/plugin-
 const CODES: Readonly<Record<string, PluginErrorCode>> = {
     invalid_api_key: 'auth',
     missing_permissions: 'auth',
-    quota_exceeded: 'forbidden',
+    [QUOTA_EXCEEDED]: 'forbidden',
     // A voice the row names and the account does not have. The voices table is what is wrong, so the
     // operator should hear about it rather than the station retrying a typo.
     voice_not_found: 'not_found',
     // A plan-limited voice or format: a professional clone, or `mp3_44100_192` on a free tier.
     voice_not_allowed: 'forbidden',
+    voice_access_denied: 'forbidden',
+    feature_not_available: 'forbidden',
+    subscription_required: 'forbidden',
     detected_unusual_activity: 'forbidden',
     too_many_concurrent_requests: 'rate_limited',
     system_busy: 'rate_limited',
@@ -40,6 +46,9 @@ const CODES: Readonly<Record<string, PluginErrorCode>> = {
 /** What to make of a refusal with no reason in it. */
 const codeForStatus = (status: number): PluginErrorCode => {
     if (status === 401 || status === 403) return 'auth';
+    // The plan does not cover it, as a free one does not cover a Voice Library voice. Not `upstream`,
+    // for the reason a spent quota is not.
+    if (status === 402) return 'forbidden';
     if (status === 404) return 'not_found';
     if (status === 429) return 'rate_limited';
     if (status === 503) return 'unavailable';
@@ -60,12 +69,21 @@ export interface SpeakAttempt {
  * account of the problem with a parse failure.
  */
 export async function speakFailure(response: Response, attempt: SpeakAttempt): Promise<PluginError> {
+    return (await readRefusal(response, attempt)).error;
+}
+
+/**
+ * {@link speakFailure}, and whether the refusal was only the month's characters running out, which is
+ * `forbidden` like a voice the plan does not cover and says nothing about the voice.
+ */
+export async function readRefusal(response: Response, attempt: SpeakAttempt): Promise<{ error: PluginError; quota: boolean }> {
     const detail = detailOf(await tryJsonBody<unknown>(response).catch(() => undefined));
     const said = detail?.message === undefined ? '' : `: ${detail.message}`;
 
-    return new PluginError(`elevenlabs answered HTTP ${response.status} for voice "${attempt.voice}" on ${attempt.model}${said}`)
-        .withCode(codeFor(detail?.status) ?? codeForStatus(response.status))
+    const error = new PluginError(`elevenlabs answered HTTP ${response.status} for voice "${attempt.voice}" on ${attempt.model}${said}`)
+        .withCode(codeFor(detail?.status) ?? codeFor(detail?.code) ?? codeForStatus(response.status))
         .withUpstreamStatus(response.status);
+    return { error, quota: detail?.status === QUOTA_EXCEEDED || detail?.code === QUOTA_EXCEEDED };
 }
 
 const codeFor = (status: string | undefined): PluginErrorCode | undefined =>
@@ -76,9 +94,9 @@ const codeFor = (status: string | undefined): PluginErrorCode | undefined =>
  *
  * `detail` is an object on a refusal the service shaped and an ARRAY on a 422 from its request
  * validator, which names the field rather than a reason; that one keeps its first message and
- * classifies by status.
+ * classifies by status. The reason is in `status`, and in `code` as the current docs have it.
  */
-function detailOf(body: unknown): { status?: string; message?: string } | undefined {
+function detailOf(body: unknown): { status?: string; code?: string; message?: string } | undefined {
     if (body === null || typeof body !== 'object') return undefined;
 
     const detail: unknown = (body as { detail?: unknown }).detail;
@@ -90,9 +108,10 @@ function detailOf(body: unknown): { status?: string; message?: string } | undefi
     }
     if (detail === null || typeof detail !== 'object') return undefined;
 
-    const { status, message } = detail as { status?: unknown; message?: unknown };
+    const { status, code, message } = detail as { status?: unknown; code?: unknown; message?: unknown };
     return {
         ...(typeof status === 'string' ? { status } : {}),
+        ...(typeof code === 'string' ? { code } : {}),
         ...(typeof message === 'string' && message.trim().length > 0 ? { message: message.trim() } : {}),
     };
 }

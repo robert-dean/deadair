@@ -1050,6 +1050,15 @@ export interface DeadairProviderPlaylistListings {
   stationKey: Generated<string>;
 }
 
+export interface DeadairProviderPlaylistReads {
+  externalIds: string[];
+  playlistId: string;
+  pluginId: string;
+  readAt: Generated<DateTime>;
+  revision: string;
+  stationKey: Generated<string>;
+}
+
 export interface DeadairScheduleLiveArms {
   armed: boolean;
   armedAt: Generated<DateTime>;
@@ -1599,6 +1608,7 @@ export interface DB {
   "deadair.productions": DeadairProductions;
   "deadair.pronunciations": DeadairPronunciations;
   "deadair.providerPlaylistListings": DeadairProviderPlaylistListings;
+  "deadair.providerPlaylistReads": DeadairProviderPlaylistReads;
   "deadair.scheduleLiveArms": DeadairScheduleLiveArms;
   "deadair.schedulePlaylistPositions": DeadairSchedulePlaylistPositions;
   "deadair.schedulePreparedSets": DeadairSchedulePreparedSets;

@@ -28,6 +28,8 @@ interface FakeHostOptions {
     apiKey?: string | undefined;
     chunks?: Uint8Array[];
     speakStatus?: number;
+    /** Throw from `host.fetch` for speech, as a timeout does. */
+    speakThrow?: boolean;
     /** The refusal body a non-2xx speech call answers with. */
     speakError?: unknown;
     voicesStatus?: number;
@@ -46,6 +48,7 @@ function fakeHost(options: FakeHostOptions = {}) {
 
     host.setFetchImpl(async (url: string): Promise<Response> => {
         if (url.includes('/v1/text-to-speech/')) {
+            if (options.speakThrow) throw new PluginError('timed out').withCode('timeout');
             const status = options.speakStatus ?? 200;
             const ok = status >= 200 && status < 300;
             const body = ok
@@ -275,7 +278,7 @@ describe('ElevenLabsPlugin.listVoices', () => {
 
 describe('ElevenLabsPlugin.testConnection', () => {
     it('reports the number of voices on the account and the quota', async () => {
-        const { plugin, calls } = await started();
+        const { plugin, calls } = await started({ config: { defaultVoice: 'a' } });
 
         expect(await plugin.testConnection()).toEqual({
             ok: true,
@@ -315,6 +318,106 @@ describe('ElevenLabsPlugin.testConnection', () => {
 
         expect(result.ok).toBe(false);
         expect(result.message).toContain('Invalid API key');
+    });
+
+    const missing = { detail: { status: 'voice_not_found', message: 'A voice with that ID was not found.' } };
+
+    it('fails when the default voice is refused and nothing is mapped, and says why', async () => {
+        const { plugin } = await started({ speakStatus: 404, speakError: missing });
+
+        const result = await plugin.testConnection();
+
+        expect(result.ok).toBe(false);
+        expect(result.message).toContain('The default voice cannot be used: ');
+        expect(result.message).toContain('A voice with that ID was not found.');
+        expect(result.message).not.toContain('..');
+    });
+
+    it('passes a default that is not on the account but can be spoken, as a library voice can', async () => {
+        const { plugin, calls } = await started();
+
+        const result = await plugin.testConnection();
+
+        expect(result.ok).toBe(true);
+        expect(result.message).not.toContain('cannot be used');
+        expect(speechCall(calls).url).toContain(DEFAULT_VOICE);
+    });
+
+    it('names a refused voice without failing when other voices are mapped', async () => {
+        const config = { defaultVoice: 'gone', voices: voiceRows({ name: 'host', voice: 'a' }, { name: 'newsreader', voice: 'gone' }) };
+        const { plugin, calls } = await started({ config, speakStatus: 404, speakError: missing });
+
+        const result = await plugin.testConnection();
+
+        expect(result.ok).toBe(true);
+        expect(result.message).toContain('The default voice and the voice for "newsreader" cannot be used: ');
+        expect(calls.filter(c => c.url.includes('/v1/text-to-speech/'))).toHaveLength(1);
+    });
+
+    it('fails when every mapped voice is refused along with the default', async () => {
+        const config = { voices: voiceRows({ name: 'host', voice: 'gone' }) };
+        const { plugin } = await started({ config, speakStatus: 404, speakError: missing });
+
+        expect((await plugin.testConnection()).ok).toBe(false);
+    });
+
+    it('asks a saved library voice, which a free plan lists and may not use', async () => {
+        const { plugin } = await started({
+            config: { defaultVoice: 'lib' },
+            voicesBody: { voices: [{ voice_id: 'lib', name: 'Lib', category: 'professional' }] },
+            speakStatus: 402,
+            speakError: { detail: { type: 'payment_required', message: 'Library voices need a paid plan.' } },
+        });
+
+        const result = await plugin.testConnection();
+
+        expect(result.ok).toBe(false);
+        expect(result.message).toContain('Library voices need a paid plan.');
+    });
+
+    it('tries every voice, two at a time', async () => {
+        const rows = Array.from({ length: 7 }, (_, index) => ({ name: `n${index}`, voice: `lib${index}` }));
+        const { plugin, host } = await started({ config: { defaultVoice: 'a', voices: voiceRows(...rows) } });
+        let open = 0;
+        let most = 0;
+        const asked: string[] = [];
+        host.setFetchImpl(async (url: string) => {
+            if (!url.includes('/v1/text-to-speech/')) return new Response(JSON.stringify({ voices: [{ voice_id: 'a' }] }));
+            asked.push(url);
+            open += 1;
+            most = Math.max(most, open);
+            await new Promise(resolve => setTimeout(resolve, 5));
+            open -= 1;
+            return new Response('audio');
+        });
+
+        const result = await plugin.testConnection();
+
+        expect(asked).toHaveLength(7);
+        expect(most).toBe(2);
+        expect(result.message).not.toContain('could not be checked');
+    });
+
+    it('spends nothing when every voice is on the account', async () => {
+        const { plugin, calls } = await started({ config: { defaultVoice: 'a', voices: voiceRows({ name: 'host', voice: 'b' }) } });
+
+        await plugin.testConnection();
+
+        expect(calls.some(c => c.url.includes('/v1/text-to-speech/'))).toBe(false);
+    });
+
+    it.each([
+        ['a busy service', { speakStatus: 503 }],
+        ['a timeout', { speakThrow: true }],
+        ['a spent quota', { speakStatus: 401, speakError: { detail: { status: 'quota_exceeded', message: 'quota' } } }],
+    ])('does not blame the voice for %s', async (_, options) => {
+        const { plugin } = await started(options);
+
+        const result = await plugin.testConnection();
+
+        expect(result.ok).toBe(true);
+        expect(result.message).not.toContain('cannot be used');
+        expect(result.message).toContain('1 of the voices you have set could not be checked');
     });
 });
 

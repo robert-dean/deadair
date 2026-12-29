@@ -346,7 +346,7 @@ a multiple of `catalog.syncEveryHours`, counted from the epoch in UTC, so "due" 
 run and a retry inside the hour is still due. The other two are SENT and always run: a provider changed
 (`{ pluginId }`, when its settings are saved, it is enabled, or an account finishes connecting to it over
 OAuth) and an operator's refresh (`POST /playlists/refresh`, `{ requestedBy: 'operator' }`). Disconnecting an
-account deletes the playlist list kept from it in the same transaction, since the next account may be
+account deletes the playlist list and the playlist reads kept from it in the same transaction, since the next account may be
 somebody else's.
 That is why every sender carries a key: a send of `{}` would be read as the schedule and could be skipped.
 Only an operator's walk goes on the activity feed, as one `sync.finished` entry, because the button can only
@@ -367,14 +367,34 @@ library. A terabyte Navidrome library is ten times that, and an empty `search3` 
 alphabetically, so the station synced the records starting with a digit, an A or a B, and its shuffle
 sounded sequential. A provider that ignores `offset` was the cap's only reason for being low, and
 `pluginPages` now catches it at the first page holding the same ids as the one before, which ends the walk as
-truncated (no sweep, nothing kept) at page two instead of page two hundred.
+truncated (no sweep, and neither a truncated list nor a truncated playlist's read is kept) at page two instead of page two hundred.
+
+**A playlist the provider says has not changed is not read again.** The walk read every page of every playlist
+every hour whether or not anything had moved, which for one operator was about 5,000 Spotify requests a day to
+playlist items alone, and Spotify refused the app once its allowance was spent
+([#1128](https://github.com/robert-dean/deadair/issues/1128)). A `ProviderPlaylist` may carry a `revision`, opaque
+and compared only for equality (Spotify's is `snapshot_id`), and `deadair.provider_playlist_reads` holds the one
+each playlist had when it was last read to its end. Several things about it are deliberate. The row holds the
+provider ids it bound as well, because the sweep retires whatever a walk did not see, so a skipped playlist has to
+say what is in it; `resightTrackSources` stamps those copies exactly as reading them would, clearing `missing_at`,
+so a benched copy still comes back at the next walk. A playlist holding an item that
+could not be bound is not kept as read, because that is also what a provider's bad minute looks like, and a row
+missing that record would have the sweep retire it. When fewer bindings answer than the row lists, one has been
+deleted since and the playlist is read after all. Each row is written as its playlist finishes rather than when the
+walk does, so a walk stopped by a rate limit hands the next one a shorter job instead of starting over. And a read
+older than `PLAYLIST_READ_MAX_AGE_DAYS` is not trusted, since a revision says nothing about a record whose own
+advisory mark or cover was edited in place. An operator's refresh reads everything regardless, because that is
+what the button says. A playlist with no revision (every other provider, and Spotify's top and saved tracks) is read on
+every walk, as before, and after the others, so an allowance that runs out inside a long one does not keep the walk
+from ever reaching the rest.
 
 **A page says whether more follow, because its length cannot.** The walk took any page under fifty for the last
 one, and the Spotify plugin leaves out rows it cannot use (a removed track, a local file), so one of those on
 page one ended a playlist at 49 records and looked like a complete read. A plugin that leaves rows out answers a
 `ProviderPage` with `hasMore`; a bare array still ends at a short page. Filling the page from the next one was
 the other fix, and it costs a second request per gap and reads those rows twice, since the host's next offset
-does not move.
+does not move. Reads kept before this could be short ones marked complete, so a migration forgets any that hold
+fewer records than the playlist's listing counts, and those playlists are read once more.
 
 **The Library page answers from the list the walk kept, and asks a provider live only for a source with nothing
 kept.** It used to ask every provider for its playlists on every visit, inside the plugin's call timeout, and a

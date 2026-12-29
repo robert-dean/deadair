@@ -21,7 +21,8 @@ export interface CatalogSyncPayload {
     /** Narrows the run to one playlist of `pluginId`, which that walk never sweeps. Ignored without a `pluginId`. */
     playlistId?: string;
     /**
-     * Set when an operator asked, which puts the finished walk on the activity feed. Also what keeps
+     * Set when an operator asked, which puts the finished walk on the activity feed and reads every
+     * playlist again even where the provider says nothing changed. Also what keeps
      * a walk of everything from arriving as an empty payload.
      */
     requestedBy?: 'operator';
@@ -70,7 +71,7 @@ export class CatalogSyncJob extends PlainJob<CatalogSyncPayload> {
         const summaries =
             payload?.pluginId !== undefined && payload.playlistId !== undefined
                 ? await this.sync.syncPlaylist(payload.pluginId, payload.playlistId, signal)
-                : await this.sync.syncAll(payload?.pluginId, signal);
+                : await this.sync.syncAll(payload?.pluginId, signal, { reread: payload?.requestedBy === 'operator' });
         for (const summary of summaries) {
             this.logger.info('catalog sync', { job: this.context.id, ...summary });
             this.reportRefusedSweep(summary);

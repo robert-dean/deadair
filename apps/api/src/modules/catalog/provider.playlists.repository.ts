@@ -14,12 +14,30 @@ export interface ProviderPlaylistListing {
 }
 
 /**
+ * How long a playlist read is trusted while its revision stays the same, in days.
+ *
+ * A revision covers what is IN the playlist and says nothing about the records themselves, whose
+ * advisory mark, cover and credits a provider edits in place. Reading everything once a week picks
+ * those up for a hundredth of what reading it every hour cost.
+ */
+export const PLAYLIST_READ_MAX_AGE_DAYS = 7;
+
+/** One playlist as a walk last read it to the end. */
+export interface ProviderPlaylistRead {
+    /** The provider's mark for the version that was read. See `ProviderPlaylist.revision`. */
+    revision: string;
+    /** The provider ids of every record bound from it. */
+    externalIds: string[];
+}
+
+/**
  * One stored playlist as a `ProviderPlaylist`, or `undefined` for anything that is not one.
  *
  * What was stored came from a plugin through the sync, so it is the plugin's answer and nothing this
  * station checked. A row that has lost its id or its name cannot be listed or addressed and is
  * dropped; every optional field is carried only when it has the type the SDK says, because the page
- * reading this answers a contract that would refuse anything else.
+ * reading this answers a contract that would refuse anything else. `revision` is left out on purpose: it
+ * is compared from the live listing and kept with the read it describes.
  */
 function toProviderPlaylist(value: unknown): ProviderPlaylist | undefined {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
@@ -38,10 +56,12 @@ function toProviderPlaylist(value: unknown): ProviderPlaylist | undefined {
 }
 
 /**
- * The last complete list of playlists each music source offered. See `0058_provider_playlist_listings.sql`.
+ * The last complete list of playlists each music source offered, and the last complete read of each
+ * playlist's records. See `0058_provider_playlist_listings.sql` and `provider_playlist_reads`.
  *
- * `CatalogSyncService` is the only writer, on a walk that read the whole list, and the Library page
- * reads it instead of asking every provider while an operator waits. Lives in the catalog module
+ * `CatalogSyncService` is the only writer of both: the listing on a walk that read the whole list, a
+ * read as each playlist is finished. `PluginsService` removes them with the account. The Library page
+ * reads the listing instead of asking every provider while an operator waits. Lives in the catalog module
  * beside {@link HiddenPlaylistsRepository} for the same reason that one does: the sync writes it and
  * `PlaylistsService` reads it, and `CatalogModule` registers before both.
  */
@@ -87,10 +107,48 @@ export class ProviderPlaylistsRepository extends DataRepository {
             .execute();
     }
 
-    /** Forget one source's listing, for an account that is no longer the one it was read from. */
+    /** One source's playlist reads that are still recent enough to rely on, by playlist id. */
+    async reads(pluginId: string): Promise<Map<string, ProviderPlaylistRead>> {
+        const rows = await this.db
+            .selectFrom('deadair.providerPlaylistReads')
+            .select(['playlistId', 'revision', 'externalIds'])
+            .where('stationKey', '=', this.station.stationKey)
+            .where('pluginId', '=', pluginId)
+            .where('readAt', '>', sql<never>`now() - make_interval(days => ${PLAYLIST_READ_MAX_AGE_DAYS})`)
+            .execute();
+
+        return new Map(rows.map(row => [row.playlistId, { revision: row.revision, externalIds: row.externalIds }]));
+    }
+
+    /** Keep what one playlist held. The caller's half is that the playlist was read to its end. */
+    async putRead(pluginId: string, playlistId: string, read: ProviderPlaylistRead): Promise<void> {
+        const stored = { revision: read.revision, externalIds: read.externalIds, readAt: sql<never>`now()` };
+        await this.db
+            .insertInto('deadair.providerPlaylistReads')
+            .values({ stationKey: this.station.stationKey, pluginId, playlistId, ...stored })
+            .onConflict(conflict => conflict.columns(['stationKey', 'pluginId', 'playlistId']).doUpdateSet(stored))
+            .execute();
+    }
+
+    /** Forget the reads of playlists one source no longer lists. `listed` has to be its complete list. */
+    async pruneReads(pluginId: string, listed: readonly string[]): Promise<void> {
+        await this.db
+            .deleteFrom('deadair.providerPlaylistReads')
+            .where('stationKey', '=', this.station.stationKey)
+            .where('pluginId', '=', pluginId)
+            .where(sql<boolean>`playlist_id <> all(${[...listed]}::text[])`)
+            .execute();
+    }
+
+    /** Forget one source's listing and reads, for an account that is no longer the one they came from. */
     async remove(pluginId: string): Promise<void> {
         await this.db
             .deleteFrom('deadair.providerPlaylistListings')
+            .where('stationKey', '=', this.station.stationKey)
+            .where('pluginId', '=', pluginId)
+            .execute();
+        await this.db
+            .deleteFrom('deadair.providerPlaylistReads')
             .where('stationKey', '=', this.station.stationKey)
             .where('pluginId', '=', pluginId)
             .execute();

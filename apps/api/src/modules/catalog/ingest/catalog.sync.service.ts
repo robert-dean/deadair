@@ -9,7 +9,7 @@ import { PluginInvoker } from '#modules/plugins/plugin.invoker.js';
 import { PluginRegistry } from '#modules/plugins/plugin.registry.js';
 import { CatalogResolverService } from './catalog.resolver.service.js';
 import { HiddenPlaylistsRepository, hiddenPlaylistKey } from '../hidden.playlists.repository.js';
-import { ProviderPlaylistsRepository } from '../provider.playlists.repository.js';
+import { ProviderPlaylistsRepository, type ProviderPlaylistRead } from '../provider.playlists.repository.js';
 import { resolveSweepMaxPercent, SWEEP_MAX_PERCENT_KEY, type SweepOutcome } from './catalog.sweep.guard.js';
 import { serverkitErrorText } from '#modules/shared/error.text.js';
 import { PLUGIN_PAGE_SIZE, pluginPages } from '#modules/plugins/plugin.paging.js';
@@ -31,7 +31,9 @@ export interface PluginSyncSummary {
     pluginId: string;
     /** Playlists walked. The list they came from is kept whole when it was read to the end. */
     playlists: number;
-    /** Provider items seen, including repeats across playlists. */
+    /** Playlists whose tracks were not asked for, because the provider says they have not changed. */
+    unchanged: number;
+    /** Provider items read, including repeats across playlists. Nothing from an unchanged playlist. */
     items: number;
     /** Canonical tracks that did not exist before this run. */
     created: number;
@@ -65,9 +67,11 @@ export interface PluginSyncSummary {
  * it does keep about the playlists is the list itself, whole and as the
  * provider gave it (`deadair.provider_playlist_listings`), because the Library
  * page answers from that rather than asking every provider while an operator
- * waits. The other thing the station records about a provider's playlist is
+ * waits. Another thing the station records about a provider's playlist is
  * that an operator hid it (`deadair.hidden_playlists`), and a hidden one is not
- * walked.
+ * walked. It also keeps, per playlist, the revision it last read to the end and
+ * the ids bound from it (`deadair.provider_playlist_reads`), so an unchanged one
+ * is not read again.
  *
  * Everything here is sequential — plugins one at a time, pages one at a time —
  * which is the point rather than an oversight. The upstreams are rate limited,
@@ -101,8 +105,10 @@ export class CatalogSyncService {
      * @param pluginId - Narrows to a single plugin. Absent means all of them.
      * @param signal - Checked between plugins and between pages, so a shutdown
      *   or a cancellation stops within one page rather than one run.
+     * @param options - `reread` reads every playlist whether or not it changed, for an operator who
+     *   asked for exactly that.
      */
-    async syncAll(pluginId?: string, signal?: AbortSignal): Promise<PluginSyncSummary[]> {
+    async syncAll(pluginId?: string, signal?: AbortSignal, options: { reread?: boolean } = {}): Promise<PluginSyncSummary[]> {
         const candidates = this.catalogPlugins(pluginId);
         if (candidates.length === 0) {
             // Routine, not exceptional: the runner starts before
@@ -124,7 +130,7 @@ export class CatalogSyncService {
                 this.logger.info('catalog sync stopping, cancelled', { remaining: candidates.length - summaries.length });
                 break;
             }
-            summaries.push(await this.syncPlugin(candidate, maxPercent, signal));
+            summaries.push(await this.syncPlugin(candidate, maxPercent, options.reread === true, signal));
         }
 
         await this.followUp(summaries);
@@ -155,7 +161,7 @@ export class CatalogSyncService {
             return [];
         }
 
-        const summary: PluginSyncSummary = { pluginId, playlists: 1, items: 0, created: 0, bound: 0, skipped: 0 };
+        const summary: PluginSyncSummary = { pluginId, playlists: 1, unchanged: 0, items: 0, created: 0, bound: 0, skipped: 0 };
         const seen = new Set<string>();
         let truncated = false;
         const onTruncated = () => {
@@ -282,6 +288,12 @@ export class CatalogSyncService {
      * `too-many` guard. A record that is also in a playlist still shown is seen
      * there and untouched.
      *
+     * A playlist the provider says has not changed since it was last read to the end is not read
+     * again: its records are counted as seen from what was kept (see `CatalogResolverService.resightTracks`). Each read is
+     * kept as it finishes rather than at the end, so a walk stopped by a rate limit leaves the next one
+     * less to do. Without that, a library too big for the allowance starts over every hour and
+     * never gets past the same playlist.
+     *
      * The sweep runs only on a clean walk. A walk that threw saw an unknown
      * fraction of the library, and marking everything it missed as missing would
      * turn one failed HTTP page into a catalog-wide outage.
@@ -294,12 +306,14 @@ export class CatalogSyncService {
      * indistinguishable from a complete run and swept everything the cap cut
      * off. That is the third one, and `truncated` is how it gets here.
      */
-    private async syncPlugin(candidate: CatalogPlugin, maxPercent: number, signal?: AbortSignal): Promise<PluginSyncSummary> {
+    private async syncPlugin(candidate: CatalogPlugin, maxPercent: number, reread: boolean, signal?: AbortSignal): Promise<PluginSyncSummary> {
         const pluginId = candidate.record.id;
-        const summary: PluginSyncSummary = { pluginId, playlists: 0, items: 0, created: 0, bound: 0, skipped: 0 };
+        const summary: PluginSyncSummary = { pluginId, playlists: 0, unchanged: 0, items: 0, created: 0, bound: 0, skipped: 0 };
         // Provider ids seen this run: both the sweep's input and the guard that
         // keeps one track appearing in three playlists from being ingested three times.
         const seen = new Set<string>();
+        // The ones of those that were bound. A playlist holding any other kind is not kept as read.
+        const bound = new Set<string>();
         // Set by any page walk that stopped at the cap — the playlist list or any
         // one playlist's tracks. One flag for the whole plugin rather than one per
         // generator, because the question it answers is about this walk's evidence
@@ -327,7 +341,13 @@ export class CatalogSyncService {
             for await (const playlist of this.playlists(candidate, onListTruncated, signal)) playlists.push(playlist);
             if (!listTruncated && !signal?.aborted) await this.keepListing(pluginId, playlists);
 
-            for (const playlist of playlists) {
+            const reads = reread ? new Map<string, ProviderPlaylistRead>() : await this.keptReads(pluginId);
+
+            // The playlists that can be kept as read go first. The others are read whole on every walk, so
+            // an allowance that runs out inside a long one would otherwise stop every walk at the same
+            // place, with whatever is listed after it never reached.
+            const ordered = [...playlists].sort((a, b) => Number(a.revision === undefined) - Number(b.revision === undefined));
+            for (const playlist of ordered) {
                 if (signal?.aborted) break;
                 summary.playlists++;
                 if (hidden.has(hiddenPlaylistKey(pluginId, playlist.id))) {
@@ -339,11 +359,37 @@ export class CatalogSyncService {
                     continue;
                 }
 
-                for await (const track of this.playlistTracks(candidate, playlist.id, onTruncated, signal)) {
+                const read = reads.get(playlist.id);
+                if (read !== undefined && read.revision === playlist.revision && (await this.resolver.resightTracks(pluginId, read.externalIds))) {
+                    summary.unchanged++;
+                    for (const id of read.externalIds) {
+                        seen.add(id);
+                        bound.add(id);
+                    }
+                    continue;
+                }
+
+                let playlistTruncated = false;
+                const onPlaylistTruncated = () => {
+                    playlistTruncated = true;
+                    onTruncated();
+                };
+                const held = new Set<string>();
+                let allBound = true;
+                for await (const track of this.playlistTracks(candidate, playlist.id, onPlaylistTruncated, signal)) {
                     summary.items++;
-                    if (seen.has(track.id)) continue;
-                    seen.add(track.id);
-                    await this.ingest(pluginId, track, summary);
+                    if (!seen.has(track.id)) {
+                        seen.add(track.id);
+                        if (await this.ingest(pluginId, track, summary)) bound.add(track.id);
+                    }
+                    if (bound.has(track.id)) held.add(track.id);
+                    else allBound = false;
+                }
+                // A cancelled walk ends the loop above as quietly as a finished one does. And an item that
+                // could not be bound may be a provider's bad minute rather than a fact about the record:
+                // kept without it, the read would have the sweep retire a copy the playlist still holds.
+                if (playlist.revision !== undefined && allBound && !playlistTruncated && !signal?.aborted) {
+                    await this.keepRead(pluginId, playlist.id, { revision: playlist.revision, externalIds: [...held] });
                 }
             }
         } catch (error) {
@@ -397,7 +443,8 @@ export class CatalogSyncService {
         return summary;
     }
 
-    private async ingest(pluginId: string, track: ProviderTrack, summary: PluginSyncSummary): Promise<void> {
+    /** One item into the catalog. Answers whether the station now has a binding for it. */
+    private async ingest(pluginId: string, track: ProviderTrack, summary: PluginSyncSummary): Promise<boolean> {
         const result = await this.resolver.ingestTrack(pluginId, track);
         if (result.status === 'skipped') {
             summary.skipped++;
@@ -407,10 +454,36 @@ export class CatalogSyncService {
                 title: track.title,
                 reason: result.reason,
             });
-            return;
+            return false;
         }
         summary.bound++;
         if (result.created) summary.created++;
+        return true;
+    }
+
+    /**
+     * What earlier walks read, or nothing when it cannot be looked up: every playlist is then read,
+     * which is slow and correct.
+     */
+    private async keptReads(pluginId: string): Promise<Map<string, ProviderPlaylistRead>> {
+        try {
+            return await this.listings.reads(pluginId);
+        } catch (error) {
+            this.logger.warn('could not look up earlier playlist reads; reading every playlist', {
+                plugin: pluginId,
+                error: serverkitErrorText(error),
+            });
+            return new Map();
+        }
+    }
+
+    /** Best-effort, like {@link keepListing}: losing it costs the next walk one playlist's requests. */
+    private async keepRead(pluginId: string, playlistId: string, read: ProviderPlaylistRead): Promise<void> {
+        try {
+            await this.listings.putRead(pluginId, playlistId, read);
+        } catch (error) {
+            this.logger.warn('could not keep a playlist read', { plugin: pluginId, playlist: playlistId, error: serverkitErrorText(error) });
+        }
     }
 
     /**
@@ -427,6 +500,10 @@ export class CatalogSyncService {
     private async keepListing(pluginId: string, playlists: readonly ProviderPlaylist[]): Promise<void> {
         try {
             await this.listings.put(pluginId, playlists);
+            await this.listings.pruneReads(
+                pluginId,
+                playlists.map(playlist => playlist.id),
+            );
         } catch (error) {
             this.logger.warn('could not keep the playlist listing a walk read', { plugin: pluginId, error: serverkitErrorText(error) });
         }
@@ -510,6 +587,7 @@ export class CatalogSyncService {
     private counts(summary: PluginSyncSummary): Record<string, number> {
         return {
             playlists: summary.playlists,
+            unchanged: summary.unchanged,
             items: summary.items,
             bound: summary.bound,
             created: summary.created,

@@ -1212,6 +1212,13 @@ ones it implements in `manifest.capabilities`:
     account do, `madeByProvider` for a playlist the service made itself, such as
     an editorial list or Discover Weekly) and the host decides what to show.
 
+    Set a playlist's `revision` when the listing carries a mark that changes with
+    its contents, as Spotify's `snapshot_id` does. The library sync then reads that
+    playlist's tracks only when the mark is not the one it saw last time, instead
+    of every page of it on every walk, and reads it anyway once a week. Leave it
+    out when all you have is something weaker, such as a track count: a mark that
+    stays put when the tracks changed hides the change from the station.
+
     `playlistIdFromUrl` is optional, and it is how an operator imports a playlist
     the account does not list: they paste a link, the host asks every catalog
     provider whose it is, and the first to claim it is asked for its tracks with

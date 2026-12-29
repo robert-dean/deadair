@@ -183,6 +183,11 @@ describe('explicitFilterNotice', () => {
 });
 
 describe('mapPlaylist', () => {
+    it('carries the snapshot as the revision, and leaves it out when Spotify sent none', () => {
+        expect(mapPlaylist({ id: 'pl-1', name: 'Mine', snapshot_id: 'snap-1' })?.revision).toBe('snap-1');
+        expect(mapPlaylist({ id: 'pl-1', name: 'Mine' })).not.toHaveProperty('revision');
+    });
+
     it('maps a full playlist', () => {
         const playlist = mapPlaylist({
             id: 'playlist-1',

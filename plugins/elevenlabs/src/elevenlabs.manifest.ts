@@ -23,11 +23,14 @@ export const API_BASE = `https://${API_HOST}`;
 /**
  * The voice anything unmapped is read in, until the operator picks one.
  *
- * George, one of ElevenLabs' own default voices and the one its API reference uses in every
- * example, so it is on every account. A starting point rather than a choice: the voices table is
- * where the station's characters get voices of their own.
+ * Eldrin, a British baritone from ElevenLabs' Voice Library and its own suggested replacement for
+ * George, which this was until ElevenLabs retired its Default voices on 2026-12-31. One of its
+ * Infinity voices, which it says stay available. A paid plan speaks it without saving it to the
+ * account first; a free plan may not use library voices over the API at all, and no shipped id would
+ * suit one, so Test connection says when the default is refused. A starting point rather than a
+ * choice: the voices table is where the station's characters get voices of their own.
  */
-export const DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
+export const DEFAULT_VOICE = '6WwXjDDEMyNmFG95zycZ';
 
 /**
  * Output formats to ask for, and what each one IS to the station.
@@ -61,6 +64,18 @@ export const SPEAK_TIMEOUT_MS = 115_000;
 
 /** A short call: it exists to answer "is anything there?", not to do work. */
 export const PROBE_TIMEOUT_MS = 5_000;
+
+/**
+ * How long Test connection spends trying voices, all of them together. Shorter than the rest of the
+ * test because it runs after the voice list, and the host gives the whole test eight seconds.
+ */
+export const VOICE_CHECK_BUDGET_MS = 2_500;
+
+/**
+ * How many voices Test connection tries at once. ElevenLabs caps concurrent requests by plan, low on
+ * the small ones, and a burst here could also cost a break on air its turn.
+ */
+export const VOICE_CHECK_CONCURRENCY = 2;
 
 /**
  * Validated on the way in. The key is not here: it is a secret, read through `host.secrets`, and
@@ -119,7 +134,7 @@ export const elevenlabsManifest: PluginManifest = {
             label: 'Default voice',
             type: 'string',
             default: DEFAULT_VOICE,
-            help: 'An ElevenLabs voice id, used for anything the station has no mapping for.',
+            help: 'An ElevenLabs voice id, used for anything the station has no mapping for. The one it starts with is from the Voice Library and needs a paid ElevenLabs plan; on a free plan, pick a voice of your own.',
         },
         {
             key: VOICES_FIELD,

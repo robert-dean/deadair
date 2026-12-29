@@ -24,6 +24,7 @@ describe('speakFailure', () => {
 
     it.each([
         [401, 'auth'],
+        [402, 'forbidden'],
         [403, 'auth'],
         [404, 'not_found'],
         [429, 'rate_limited'],
@@ -34,6 +35,15 @@ describe('speakFailure', () => {
 
         expect(error.code).toBe(code);
         expect(error.message).toBe(`elevenlabs answered HTTP ${status} for voice "v1" on eleven_v4`);
+    });
+
+    it('reads the reason from `code` when there is no `status`', async () => {
+        const error = await speakFailure(
+            refused(403, { detail: { type: 'authorization_error', code: 'subscription_required', message: 'paid' } }),
+            ATTEMPT,
+        );
+
+        expect(error.code).toBe('forbidden');
     });
 
     it('keeps the message of a reason it does not know, and classifies by status', async () => {

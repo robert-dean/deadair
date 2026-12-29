@@ -235,7 +235,7 @@ describe('SpotifyPlugin', () => {
             await reconnect(host, plugin);
             host.queueResponse(apiResponse({ items: [{ item: searchHit('t-1') }] }));
 
-            await expect(plugin.getPlaylistTracks('pl-1')).resolves.toMatchObject([{ id: 't-1' }]);
+            await expect(plugin.getPlaylistTracks('pl-1')).resolves.toMatchObject({ items: [{ id: 't-1' }] });
         });
 
         it('looks the playback device up again', async () => {
@@ -478,7 +478,7 @@ describe('SpotifyPlugin', () => {
             );
             host.queueResponse(apiResponse({ id: 'me-1', display_name: 'DJ' }));
 
-            const results = await plugin.listPlaylists({ limit: 20, offset: 20 });
+            const { items: results } = await plugin.listPlaylists({ limit: 20, offset: 20 });
 
             expect(results).toEqual([
                 { id: 'pl-1', name: 'Playlist One', description: 'desc', trackCount: 12, artworkUrl: 'https://img.test/pl.jpg' },
@@ -499,7 +499,7 @@ describe('SpotifyPlugin', () => {
             );
             host.queueResponse(apiResponse({ id: 'me-1', display_name: 'DJ' }));
 
-            const results = await plugin.listPlaylists({ offset: 50 });
+            const { items: results } = await plugin.listPlaylists({ offset: 50 });
 
             // The followed one is readable through the station's fetcher and editable by nobody:
             // there is no way round ownership for a write.
@@ -516,7 +516,7 @@ describe('SpotifyPlugin', () => {
             host.queueResponse(apiResponse({ items: [{ id: 'pl-1', name: 'Playlist One', owner: { id: 'someone' } }] }));
             host.queueResponse(apiResponse({ error: 'boom' }, { status: 500, statusText: 'Internal Server Error' }));
 
-            const results = await plugin.listPlaylists({ offset: 50 });
+            const { items: results } = await plugin.listPlaylists({ offset: 50 });
 
             expect(results).toHaveLength(1);
             expect(results[0]?.permissions).toBeUndefined();
@@ -613,7 +613,7 @@ describe('SpotifyPlugin', () => {
                 host.queueResponse(apiResponse({ items: [REAL_PLAYLIST] }));
                 host.queueResponse(apiResponse({ id: 'me-1', display_name: 'DJ' }));
 
-                const results = await plugin.listPlaylists({ limit: 50, offset: 0 });
+                const { items: results } = await plugin.listPlaylists({ limit: 50, offset: 0 });
 
                 expect(results.map(playlist => playlist.id)).toEqual(['pl-1', 'top:short_term', 'top:medium_term', 'top:long_term', 'saved']);
                 expect(results.slice(1).every(playlist => playlist.permissions?.join() === 'read')).toBe(true);
@@ -627,7 +627,7 @@ describe('SpotifyPlugin', () => {
                 host.queueResponse(apiResponse({ items: [] }));
                 host.queueResponse(apiResponse({ id: 'me-1', display_name: 'DJ' }));
 
-                await expect(plugin.listPlaylists({ limit: 50, offset: 50 })).resolves.toEqual([]);
+                await expect(plugin.listPlaylists({ limit: 50, offset: 50 })).resolves.toEqual({ items: [], hasMore: false });
             });
 
             it.each([
@@ -639,7 +639,7 @@ describe('SpotifyPlugin', () => {
                 const plugin = await initedPlugin(host);
                 host.queueResponse(apiResponse({ items: [row('t1'), row('t2')] }));
 
-                const results = await plugin.getPlaylistTracks(id, { limit: 50, offset: 0 });
+                const { items: results } = await plugin.getPlaylistTracks(id, { limit: 50, offset: 0 });
 
                 expect(results.map(track => track.id)).toEqual(['t1', 't2']);
                 const url = new URL(host.calls[0].url);
@@ -648,12 +648,21 @@ describe('SpotifyPlugin', () => {
                 expect(url.searchParams.get('limit')).toBe('50');
             });
 
-            it('answers the page past the ranking with no call, so a full first page ends the walk', async () => {
+            it('answers the page past the ranking with no call, should anything ask for one', async () => {
                 const host = createFakePluginHost();
                 const plugin = await initedPlugin(host);
 
-                await expect(plugin.getPlaylistTracks('top:short_term', { limit: 50, offset: 50 })).resolves.toEqual([]);
+                await expect(plugin.getPlaylistTracks('top:short_term', { limit: 50, offset: 50 })).resolves.toEqual({ items: [], hasMore: false });
                 expect(host.calls).toHaveLength(0);
+            });
+
+            it('says a full ranking is the last page, whatever Spotify says follows it', async () => {
+                const host = createFakePluginHost();
+                const plugin = await initedPlugin(host);
+                const items = Array.from({ length: 50 }, (_, i) => searchHit(`t${i}`));
+                host.queueResponse(apiResponse({ items, next: 'https://api.spotify.com/v1/me/top/tracks?offset=50' }));
+
+                await expect(plugin.getPlaylistTracks('top:short_term', { limit: 50, offset: 0 })).resolves.toMatchObject({ hasMore: false });
             });
 
             it('never asks past the ranking when a page straddles its end', async () => {
@@ -673,7 +682,7 @@ describe('SpotifyPlugin', () => {
                 const plugin = await initedPlugin(host);
                 host.queueResponse(apiResponse({ items: [{ added_at: '2026-01-01T00:00:00Z', track: row('s1') }, { track: null }] }));
 
-                const results = await plugin.getPlaylistTracks('saved', { limit: 50, offset: 100 });
+                const { items: results } = await plugin.getPlaylistTracks('saved', { limit: 50, offset: 100 });
 
                 expect(results.map(track => track.id)).toEqual(['s1']);
                 const url = new URL(host.calls[0].url);
@@ -696,7 +705,7 @@ describe('SpotifyPlugin', () => {
             const plugin = await initedPlugin(host);
             host.queueResponse(apiResponse({ items: [{ item: { id: 't-1', name: 'Track A', artists: [] } }] }));
 
-            const results = await plugin.getPlaylistTracks('pl-1');
+            const { items: results } = await plugin.getPlaylistTracks('pl-1');
 
             expect(results).toHaveLength(1);
             expect(results[0]).toMatchObject({ id: 't-1', title: 'Track A' });
@@ -723,7 +732,7 @@ describe('SpotifyPlugin', () => {
             // whose contents the account may not read.
             host.queueResponse(apiResponse({ id: 'pl-1', name: 'Someone Elses' }));
 
-            await expect(plugin.getPlaylistTracks('pl-1')).resolves.toEqual([]);
+            await expect(plugin.getPlaylistTracks('pl-1')).resolves.toEqual({ items: [], hasMore: false });
         });
 
         // Since February 2026 the Web API hands a playlist's items only to the account that owns
@@ -735,7 +744,7 @@ describe('SpotifyPlugin', () => {
             host.seedFetchedPlaylist([{ id: 't-9', title: 'From The Fetcher', artists: ['An Artist'] }]);
             host.queueResponse({ status: 403, statusText: 'Forbidden' });
 
-            const results = await plugin.getPlaylistTracks('pl-1', { limit: 50, offset: 100 });
+            const { items: results } = await plugin.getPlaylistTracks('pl-1', { limit: 50, offset: 100 });
 
             expect(results).toEqual([{ id: 't-9', title: 'From The Fetcher', artists: ['An Artist'] }]);
             expect(host.trackFetcher.playlistTracks).toHaveBeenCalledWith({ playlistId: 'pl-1', offset: 100, limit: 50 });
@@ -860,7 +869,7 @@ describe('SpotifyPlugin', () => {
                 }),
             );
 
-            const results = await plugin.getPlaylistTracks('pl-1');
+            const { items: results } = await plugin.getPlaylistTracks('pl-1');
 
             expect(results).toHaveLength(1);
             expect(results[0]).toMatchObject({ id: 't-1', title: 'Track A' });

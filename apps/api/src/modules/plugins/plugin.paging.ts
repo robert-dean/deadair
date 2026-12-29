@@ -1,3 +1,4 @@
+import type { ProviderPage } from '@deadair/plugin-sdk';
 import type { Logger } from '@maroonedsoftware/logger';
 import type { PluginInvoker } from './plugin.invoker.js';
 
@@ -46,7 +47,7 @@ export interface PluginPageRequest<T = unknown> {
     keyOf?: (item: T) => string;
     /**
      * That this walk stopped before the end of the data: at its page cap, or at a provider that served
-     * the same full page twice.
+     * the same page twice.
      *
      * A caller that only wants the items it got does not pass one, and the warn below is all that
      * happens — which is what the playlist read wants, since a very long list read up to the cap is
@@ -59,17 +60,24 @@ export interface PluginPageRequest<T = unknown> {
 }
 
 /**
- * Offset pagination over a plugin call, stopping at the first short page.
+ * Offset pagination over a plugin call, stopping at the page that says it is the last.
  *
  * Every page goes through {@link PluginInvoker}, which is what keeps a hanging
  * plugin from becoming a hanging job: the deadline and the failure breaker both
  * apply per page rather than to the walk as a whole.
  *
- * A short page means the end. A provider that ignores `offset` never serves one: it returns page one
- * forever. That provider is caught where it shows, at the first full page identical to the one before
- * it, which no provider that honours `offset` can produce because no two of its pages hold the same
- * items. (A playlist holding one record fifty times in a row twice over would read as a repeat too; that
- * fails safe, as a truncation, and says why in the warn.) The repeat is not yielded, and the walk ends as truncated, LOUDLY, because silently cutting a
+ * A {@link ProviderPage} says so in `hasMore`. A bare array says it by being short, which is only true
+ * of a provider that left nothing out: Spotify's plugin drops removed tracks and local files, one of
+ * them made a full page 49 long, and the rest of the playlist was never asked for. So the length of a
+ * `ProviderPage` means nothing here, and an empty one with more to come is an ordinary page.
+ *
+ * A provider that ignores `offset` never reaches an end: it returns page one
+ * forever. That provider is caught where it shows, at the first page identical to the one before
+ * it, which a provider that honours `offset` does not produce, because its pages hold different
+ * items. (Two pages in a row that come down to the same records would read as a repeat too; that fails
+ * safe, as a truncation, and says why in the warn. A page of fewer than two items is never compared,
+ * since a playlist mostly of unusable rows can come down to one record twice running.)
+ * The repeat is not yielded, and the walk ends as truncated, LOUDLY, because silently cutting a
  * library short looks exactly like a successful sync. The page cap stays as the backstop for a
  * provider that ignores `offset` in some way that does not repeat. A warn was the whole of "loudly"
  * for as long as this existed, and a log line is not something a caller can act on: see
@@ -82,7 +90,7 @@ export async function* pluginPages<T>(
     invoker: PluginInvoker,
     logger: Logger,
     request: PluginPageRequest<T>,
-    fetch: (offset: number) => Promise<T[]>,
+    fetch: (offset: number) => Promise<T[] | ProviderPage<T>>,
 ): AsyncGenerator<T> {
     const maxPages = request.maxPages ?? PLUGIN_MAX_PAGES;
     let previous: string | undefined;
@@ -90,10 +98,19 @@ export async function* pluginPages<T>(
     for (let page = 0; page < maxPages; page++) {
         if (request.signal?.aborted) return;
 
-        const items = await invoker.invoke(request.pluginId, request.op, async () => fetch(page * PLUGIN_PAGE_SIZE));
-        if (items.length < PLUGIN_PAGE_SIZE) {
+        const answer = await invoker.invoke(request.pluginId, request.op, async () => fetch(page * PLUGIN_PAGE_SIZE));
+        const { items, hasMore } = Array.isArray(answer) ? { items: answer, hasMore: answer.length >= PLUGIN_PAGE_SIZE } : answer;
+        if (!hasMore) {
             for (const item of items) yield item;
             return;
+        }
+
+        // Too little on this page to tell a repeat by. Two empty pages in a row are two runs of unusable
+        // rows, and two holding the same one record are a playlist that has it twice.
+        if (items.length < 2) {
+            previous = undefined;
+            for (const item of items) yield item;
+            continue;
         }
 
         const signature = request.keyOf ? items.map(request.keyOf).join('\n') : JSON.stringify(items);

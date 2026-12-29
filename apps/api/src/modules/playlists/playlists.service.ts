@@ -4,7 +4,13 @@ import { httpError } from '@maroonedsoftware/errors';
 import { JobBroker } from '@maroonedsoftware/jobbroker';
 import { Logger } from '@maroonedsoftware/logger';
 import { DateTime } from 'luxon';
-import { PLUGIN_CAPABILITY_CATALOG, type MusicProviderPluginInstance, type PluginManifest, type ProviderPlaylist } from '@deadair/plugin-sdk';
+import {
+    PLUGIN_CAPABILITY_CATALOG,
+    type MusicProviderPluginInstance,
+    type PluginManifest,
+    type ProviderPage,
+    type ProviderPlaylist,
+} from '@deadair/plugin-sdk';
 import { TracksRepository } from '#modules/catalog/tracks.repository.js';
 import { HiddenPlaylistsRepository, hiddenPlaylistKey } from '#modules/catalog/hidden.playlists.repository.js';
 import { ProviderPlaylistsRepository, type ProviderPlaylistListing } from '#modules/catalog/provider.playlists.repository.js';
@@ -331,7 +337,7 @@ export class PlaylistsService {
     }
 
     /**
-     * Offset pagination over a plugin call, stopping at the first short page.
+     * Offset pagination over a plugin call, to the page that is the last one.
      *
      * A provider answers with its own default page when asked for no `limit`,
      * and that default is small (20 items on Spotify's playlist reads), so a
@@ -345,7 +351,7 @@ export class PlaylistsService {
      * Collected rather than streamed, unlike the catalog sync's use of the same
      * walk, because a route answers with the whole list or with an error.
      */
-    private async collect<T>(pluginId: string, op: string, fetch: (offset: number) => Promise<T[]>): Promise<T[]> {
+    private async collect<T>(pluginId: string, op: string, fetch: (offset: number) => Promise<T[] | ProviderPage<T>>): Promise<T[]> {
         const items: T[] = [];
         for await (const item of pluginPages(this.pluginInvoker, this.logger, { pluginId, op, incomplete: 'this list' }, fetch)) {
             items.push(item);

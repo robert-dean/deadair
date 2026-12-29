@@ -109,6 +109,7 @@ import type {
     GetTopArtistsOptions,
     ProviderPlay,
     GetRecentPlaysOptions,
+    ProviderPage,
     ProviderPlaylist,
     ProviderStream,
     ProviderTrack,
@@ -218,6 +219,7 @@ export type AssertAllBoundaryPayloadsAreJsonSafe = AssertAllTrue<{
     PluginManifestWithoutConfigSchema: IsJsonSafe<Omit<PluginManifest, 'configSchema'>>;
     ProviderTrack: IsJsonSafe<ProviderTrack>;
     ProviderPlaylist: IsJsonSafe<ProviderPlaylist>;
+    ProviderPage: IsJsonSafe<ProviderPage<ProviderTrack | ProviderPlaylist>>;
     ProviderArtist: IsJsonSafe<ProviderArtist>;
     GetTopArtistsOptions: IsJsonSafe<GetTopArtistsOptions>;
     ProviderPlay: IsJsonSafe<ProviderPlay>;
@@ -353,6 +355,7 @@ export const JSON_SAFE_PAYLOAD_TYPES = [
     'PluginManifest',
     'ProviderTrack',
     'ProviderPlaylist',
+    'ProviderPage',
     'ProviderArtist',
     'GetTopArtistsOptions',
     'ProviderPlay',

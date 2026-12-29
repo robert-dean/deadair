@@ -13,6 +13,7 @@ import {
     type ListPlaylistsOptions,
     type MusicProviderPluginInstance,
     type PluginConnectionResult,
+    type ProviderPage,
     type ProviderPlaylist,
     type ProviderStream,
     type ProviderTrack,
@@ -275,7 +276,7 @@ export class MediaBrowserPlugin extends Plugin implements MusicProviderPluginIns
      * checked against the item itself before it is called a missing playlist
      * rather than a failing server.
      */
-    async getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderTrack[]> {
+    async getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderPage<ProviderTrack>> {
         if (playlistId === this.everythingId) return this.everything(options);
         if (!this.dialect.itemId.test(playlistId)) throw this.notAPlaylist(playlistId);
 
@@ -287,7 +288,9 @@ export class MediaBrowserPlugin extends Plugin implements MusicProviderPluginIns
                 Limit: clampCount(options?.limit),
                 ...this.trackFields,
             });
-            return this.toTracks(body.Items);
+            // A playlist can hold videos beside its music, and those are left out, so the count is taken
+            // before that and not after. With no `Limit` the server answered with all of it.
+            return this.pageOf(body.Items, clampCount(options?.limit));
         } catch (error) {
             if (isMissing(error)) throw this.notAPlaylist(playlistId);
             if (
@@ -315,17 +318,23 @@ export class MediaBrowserPlugin extends Plugin implements MusicProviderPluginIns
      * after every page already read rather than shifting them all by one, which
      * would skip a track at a page boundary. The name breaks ties within one scan.
      */
-    private async everything(options?: GetPlaylistTracksOptions): Promise<ProviderTrack[]> {
+    private async everything(options?: GetPlaylistTracksOptions): Promise<ProviderPage<ProviderTrack>> {
         const client = this.require();
+        const limit = clampCount(options?.limit) ?? MAX_PAGE_SIZE;
         const body = await client.get<MediaBrowserQueryResult>('/Items', {
             ...this.audio,
             userId: await this.userId(),
             SortBy: 'DateCreated,SortName',
             SortOrder: 'Ascending',
             StartIndex: options?.offset,
-            Limit: clampCount(options?.limit) ?? MAX_PAGE_SIZE,
+            Limit: limit,
         });
-        return this.toTracks(body.Items);
+        return this.pageOf(body.Items, limit);
+    }
+
+    /** The usable tracks of one page of `items`, and whether the server filled the page it was asked for. */
+    private pageOf(items: MediaBrowserItem[] | null | undefined, limit: number | undefined): ProviderPage<ProviderTrack> {
+        return { items: this.toTracks(items), hasMore: limit !== undefined && (items?.length ?? 0) >= limit };
     }
 
     // --- enrichment ----------------------------------------------------------

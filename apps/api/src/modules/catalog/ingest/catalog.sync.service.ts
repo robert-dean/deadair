@@ -2,7 +2,7 @@ import { Injectable } from 'injectkit';
 import { AppConfig } from '@maroonedsoftware/appconfig';
 import { JobBroker } from '@maroonedsoftware/jobbroker';
 import { Logger } from '@maroonedsoftware/logger';
-import type { ProviderPlaylist, ProviderTrack } from '@deadair/plugin-sdk';
+import type { ProviderPage, ProviderPlaylist, ProviderTrack } from '@deadair/plugin-sdk';
 import { asCatalogPlugin, type CatalogPlugin } from '#modules/plugins/plugin.capabilities.js';
 import { pluginsWith } from '#modules/plugins/plugin.selection.js';
 import { PluginInvoker } from '#modules/plugins/plugin.invoker.js';
@@ -469,7 +469,7 @@ export class CatalogSyncService {
     private pages<T extends { id: string }>(
         candidate: CatalogPlugin,
         op: string,
-        fetch: (offset: number) => Promise<T[]>,
+        fetch: (offset: number) => Promise<T[] | ProviderPage<T>>,
         onTruncated: () => void,
         signal?: AbortSignal,
     ): AsyncGenerator<T> {

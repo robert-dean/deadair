@@ -240,6 +240,16 @@ describe('getPlaylistTracks', () => {
         await expect(plugin.getPlaylistTracks('junk')).rejects.toMatchObject({ code: 'not_found' });
     });
 
+    it('says more follow a full page whose videos were left out', async () => {
+        const video = { ...track('video', 'A film'), Type: 'Video' };
+        const { plugin } = await build([
+            url => (url.pathname === `/Playlists/${PLAYLIST}/Items` ? { body: items(track(TRACK, 'Roads'), video) } : undefined),
+        ]);
+
+        await expect(plugin.getPlaylistTracks(PLAYLIST, { limit: 2 })).resolves.toMatchObject({ items: [{ id: TRACK }], hasMore: true });
+        await expect(plugin.getPlaylistTracks(PLAYLIST, { limit: 3 })).resolves.toMatchObject({ items: [{ id: TRACK }], hasMore: false });
+    });
+
     it('walks the whole library oldest addition first, so a scan mid-walk shifts no page', async () => {
         const { host, plugin } = await build([url => (url.pathname === '/Items' ? { body: items(track(TRACK, 'Roads')) } : undefined)]);
 
@@ -262,7 +272,7 @@ describe('artwork', () => {
                     : undefined,
         ]);
 
-        const [row] = await plugin.getPlaylistTracks(EVERYTHING_PLAYLIST_ID);
+        const [row] = (await plugin.getPlaylistTracks(EVERYTHING_PLAYLIST_ID)).items;
         expect(row!.artworkUrl).toBe(`${BASE_URL}/Items/album-1/Images/Primary?tag=tag9`);
     });
 });

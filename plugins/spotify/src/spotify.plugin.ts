@@ -15,6 +15,7 @@ import {
     type ProfileTimeRange,
     type ProviderPlay,
     type ProviderArtist,
+    type ProviderPage,
     type ProviderPlaylist,
     type ProviderStream,
     type ProviderTrack,
@@ -102,6 +103,22 @@ function toProviderTracks(tracks: Parameters<typeof mapTrack>[0][]): ProviderTra
         if (provider) mapped.push(provider);
     }
     return mapped;
+}
+
+/** The paging half of Spotify's list envelope. `next` is a URL, or null on the last page. */
+interface SpotifyPage<T> {
+    items?: T[];
+    next?: string | null;
+}
+
+/**
+ * Whether Spotify has rows past this page: its own `next` where it sent one, and otherwise whether the
+ * page came back as long as was asked for. Counted on what SPOTIFY returned, never on what mapped,
+ * because a full page with a removed track on it maps to a short one.
+ */
+function hasMoreAfter(page: SpotifyPage<unknown> | undefined, limit: number | undefined): boolean {
+    if (page?.next !== undefined) return page.next !== null;
+    return limit !== undefined && (page?.items?.length ?? 0) >= limit;
 }
 
 /**
@@ -263,20 +280,22 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         return spotifyPlaylistIdFromUrl(url);
     }
 
-    async listPlaylists(options?: ListPlaylistsOptions): Promise<ProviderPlaylist[]> {
-        const page = await this.getApi().currentUser.playlists.playlists(clampLimit(options?.limit), options?.offset);
+    async listPlaylists(options?: ListPlaylistsOptions): Promise<ProviderPage<ProviderPlaylist>> {
+        const limit = clampLimit(options?.limit);
+        const page = await this.getApi().currentUser.playlists.playlists(limit, options?.offset);
         const currentUserId = await this.getCurrentUserId();
 
         const playlists: ProviderPlaylist[] = [];
         for (const item of page.items) {
-            const mapped = mapPlaylist({ ...item, tracks: item.tracks ?? undefined }, currentUserId);
+            // Spotify answers null for a playlist it can no longer describe, which the SDK's type denies.
+            const mapped = mapPlaylist({ ...item, tracks: item?.tracks ?? undefined }, currentUserId);
             if (mapped) playlists.push(mapped);
         }
         // On the first page only, and on top of it rather than in place of anything: the host asks
         // for offsets by page number, so a longer first page moves nothing, and a later page would
         // list them again.
         if (!options?.offset) playlists.push(...SPOTIFY_ACCOUNT_LISTS);
-        return playlists;
+        return { items: playlists, hasMore: hasMoreAfter(page, limit) };
     }
 
     /**
@@ -293,8 +312,11 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
      * collaborates on, and is expected rather than exceptional. `listPlaylists`
      * omits `read` from those playlists' `permissions` so a caller can avoid
      * asking.
+     *
+     * Removed tracks, local files and episodes are left out, so the page says itself whether more
+     * follow. See {@link hasMoreAfter}.
      */
-    async getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderTrack[]> {
+    async getPlaylistTracks(playlistId: string, options?: GetPlaylistTracksOptions): Promise<ProviderPage<ProviderTrack>> {
         // Captured before the first await: `this.host` is a getter that throws once the instance is
         // disposed, and an operator saving the config mid-walk is exactly when that happens.
         const host = this.host;
@@ -318,11 +340,14 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         const path = `playlists/${encodeURIComponent(playlistId)}/items${suffix}`;
 
         try {
-            const page = await this.getApi().makeRequest<{ items?: SpotifyPlaylistedItem[] }>('GET', path);
+            const page = await this.getApi().makeRequest<SpotifyPage<SpotifyPlaylistedItem> | undefined>('GET', path);
 
             // `item` is the new key and `track` the deprecated one; both are read
             // so this works either side of the rename.
-            return toProviderTracks((page?.items ?? []).map(row => row.item ?? row.track));
+            return {
+                items: toProviderTracks((page?.items ?? []).map(row => row.item ?? row.track)),
+                hasMore: hasMoreAfter(page, limit),
+            };
         } catch (error) {
             if (!(error instanceof SpotifyRequestError) || error.status !== 403) throw error;
 
@@ -355,7 +380,7 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
         refusal: SpotifyRequestError,
         offset?: number,
         limit?: number,
-    ): Promise<ProviderTrack[]> {
+    ): Promise<ProviderPage<ProviderTrack>> {
         try {
             return await this.tracksFromFetcher(host, playlistId, offset, limit);
         } catch (fetcherError) {
@@ -404,38 +429,43 @@ export class SpotifyPlugin extends Plugin implements MusicProviderPluginInstance
     /**
      * One page of the account's ranking over `timeRange`, best first.
      *
-     * Stops at {@link SPOTIFY_TOP_TRACKS_MAX} without asking: the host reads a full page as "there
-     * is more", and Spotify states no ceiling on `offset` for this endpoint, so the page past the
-     * end answers `[]` here rather than spending a call whose refusal would fail a whole library walk.
+     * Stops at {@link SPOTIFY_TOP_TRACKS_MAX} without asking: Spotify states no ceiling on `offset` for
+     * this endpoint, so a page reaching the end says it is the last whatever `next` claims, and one past
+     * it answers empty here rather than spending a call whose refusal would fail a whole library walk.
      */
-    private async topTracks(timeRange: string, offset = 0, limit: number = SPOTIFY_TOP_TRACKS_MAX): Promise<ProviderTrack[]> {
+    private async topTracks(timeRange: string, offset = 0, limit: number = SPOTIFY_TOP_TRACKS_MAX): Promise<ProviderPage<ProviderTrack>> {
         const remaining = SPOTIFY_TOP_TRACKS_MAX - offset;
-        if (remaining <= 0) return [];
+        if (remaining <= 0) return { items: [], hasMore: false };
 
         const query = new URLSearchParams({ time_range: timeRange, limit: String(Math.min(limit, remaining)), offset: String(offset) });
-        const page = await this.getApi().makeRequest<{ items?: Parameters<typeof mapTrack>[0][] }>('GET', `me/top/tracks?${query.toString()}`);
-        return toProviderTracks(page?.items ?? []);
+        const page = await this.getApi().makeRequest<SpotifyPage<Parameters<typeof mapTrack>[0]> | undefined>(
+            'GET',
+            `me/top/tracks?${query.toString()}`,
+        );
+        return { items: toProviderTracks(page?.items ?? []), hasMore: remaining > limit && hasMoreAfter(page, limit) };
     }
 
     /** One page of the account's saved tracks, most recently saved first. */
-    private async savedTracks(offset = 0, limit: number = SPOTIFY_TOP_TRACKS_MAX): Promise<ProviderTrack[]> {
+    private async savedTracks(offset = 0, limit: number = SPOTIFY_TOP_TRACKS_MAX): Promise<ProviderPage<ProviderTrack>> {
         const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-        const page = await this.getApi().makeRequest<{ items?: SpotifyPlaylistedItem[] }>('GET', `me/tracks?${query.toString()}`);
-        return toProviderTracks((page?.items ?? []).map(row => row.track));
+        const page = await this.getApi().makeRequest<SpotifyPage<SpotifyPlaylistedItem> | undefined>('GET', `me/tracks?${query.toString()}`);
+        return { items: toProviderTracks((page?.items ?? []).map(row => row.track)), hasMore: hasMoreAfter(page, limit) };
     }
 
     /**
      * One page of a playlist from the station's own fetcher.
      *
-     * Throws {@link NoFetcherHere} rather than answering `[]` when there is no fetcher, because an
-     * empty page is how a caller learns it has reached the end of a playlist: answering one here
+     * Throws {@link NoFetcherHere} rather than answering an empty page when there is no fetcher, because
+     * an empty last page is how a caller learns it has reached the end of a playlist: answering one here
      * would turn "this station cannot read it" into "this playlist is empty", which the catalog
      * would believe.
+     *
+     * The fetcher leaves nothing out of a page, so here a short one really is the last.
      */
-    private async tracksFromFetcher(host: PluginHost, playlistId: string, offset?: number, limit?: number): Promise<ProviderTrack[]> {
+    private async tracksFromFetcher(host: PluginHost, playlistId: string, offset?: number, limit?: number): Promise<ProviderPage<ProviderTrack>> {
         const tracks = await host.trackFetcher.playlistTracks({ playlistId, offset, limit });
         if (!tracks) throw new NoFetcherHere();
-        return tracks;
+        return { items: tracks, hasMore: hasMoreAfter({ items: tracks }, limit) };
     }
 
     /**

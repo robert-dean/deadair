@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { PlaylistTracksRequest, PluginOAuth, TrackFetchRequest } from '../src/plugin.host.js';
-import type { PlaybackState, ProviderPlaylist, ProviderStream, ProviderTrack } from '../src/capabilities/music.provider.js';
+import type { PlaybackState, ProviderPage, ProviderPlaylist, ProviderStream, ProviderTrack } from '../src/capabilities/music.provider.js';
 import type {
     AlbumEnrichment,
     AlbumRef,
@@ -362,6 +362,8 @@ export const providerPlaylistFixture: ProviderPlaylist = {
     artworkUrl: 'https://images.example.com/late-night.jpg',
     madeByProvider: true,
 };
+
+export const providerPageFixture: ProviderPage<ProviderPlaylist> = { items: [providerPlaylistFixture], hasMore: true };
 
 export const playlistTracksRequestFixture: PlaylistTracksRequest = {
     playlistId: 'pl_1',

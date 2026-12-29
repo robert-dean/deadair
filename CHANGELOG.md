@@ -9,6 +9,12 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.117.0] — 2026-12-29
+
+- The library sync no longer reads a Spotify playlist that has not changed. It used to read every page of every playlist every hour, which on a large account came to thousands of requests a day and could use up the Spotify app's whole allowance, leaving the station with nothing it could fetch. Now only the playlists that changed are read, plus everything once a week (your saved and top tracks carry no mark of a change, so those are still read each time), and a sync that is cut short carries on from where it got to instead of starting again. Refresh on the Playlists page still reads everything. A plugin can offer the same for its own playlists by setting `revision` on them.
+- ElevenLabs: the default voice is now Eldrin, because ElevenLabs is retiring George and its other Default voices on 31 December 2026. Eldrin is from the Voice Library and needs a paid ElevenLabs plan. If you had saved George, or set any other retired voice, pick a new one in the plugin's settings: **Test connection** now names every voice you have set that ElevenLabs refuses.
+- Playlists are read to their end. A Spotify playlist with a removed track or a local file among its first fifty was cut short there, and so were the saved tracks; a deleted video on YouTube Music, or a video in a Jellyfin or Emby playlist, did the same. The missing records arrive with the next library sync, and a Spotify playlist that ends on a full page of fifty costs one request less to read. For plugin authors: `listPlaylists` and `getPlaylistTracks` may now answer a `ProviderPage`, which says whether more follow, and a plugin that answers a plain array works as before.
+
 ## [0.116.0] — 2026-12-28
 
 - A never-play rule can refuse Christmas records. Choose **Christmas records** under Programme's Leans and rules, give it the days it should hold (12-27 to 11-30 keeps them to December), and the station refuses a Christmas record even when nobody tagged it one, going by its tags, its title and its album. With **Let a model say what each record is about** switched on it goes by the lyric as well, which is what catches a song like "Santa Baby". A rule for the genre Christmas still works as it did, and still misses a record nobody tagged, so change it for the new one if carols are turning up out of season. An ordinary song on an album named for Christmas is refused too.
@@ -2256,7 +2262,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.116.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.0...HEAD
+[0.117.0]: https://github.com/robert-dean/deadair/compare/v0.116.0...v0.117.0
 [0.116.0]: https://github.com/robert-dean/deadair/compare/v0.115.2...v0.116.0
 [0.115.2]: https://github.com/robert-dean/deadair/compare/v0.115.1...v0.115.2
 [0.115.1]: https://github.com/robert-dean/deadair/compare/v0.115.0...v0.115.1

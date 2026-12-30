@@ -3,6 +3,8 @@
 // and compared, with the statements they really send answered by a small evaluator: it reads the WHERE
 // and ORDER BY out of the SQL, throws on a condition it does not know, and hands rows back newest
 // first when no order was asked for, so a lookup that leans on luck fails.
+//
+// `scripts/playlist.import.smoke.ts` makes the same comparison against a real Postgres.
 
 import { describe, expect, it, vi } from 'vitest';
 import { DummyDriver, Kysely, PostgresDialect } from 'kysely';

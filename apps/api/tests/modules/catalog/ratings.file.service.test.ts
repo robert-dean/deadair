@@ -14,6 +14,9 @@ import { recordingDb } from '../../utils/recording.db.js';
 function harness(held: { artists?: KeyedRow[]; albums?: KeyedRow[]; tracks?: KeyedRow[] }) {
     const rate = vi.fn(async (_level: string, _ids: readonly string[], _rating: number) => undefined);
     const announce = vi.fn();
+    // Every copy of a song somebody rated, the unrated ones with it, as the repository's own read answers.
+    const songOf = (row: KeyedRow) => `${row.artistKey}/${row.key}`;
+    const ratedSongs = new Set((held.tracks ?? []).filter(row => row.rating !== 0).map(songOf));
     const keys = {
         rate,
         artists: async () => held.artists ?? [],
@@ -21,7 +24,10 @@ function harness(held: { artists?: KeyedRow[]; albums?: KeyedRow[]; tracks?: Key
         tracks: async () => held.tracks ?? [],
         ratedArtists: async () => [{ artist: 'Sigur Rós', rating: 1 }],
         ratedAlbums: async () => [{ artist: 'Sigur Rós', name: 'Ágætis byrjun', rating: -1 }],
-        ratedTracks: async () => [],
+        ratedTracks: async () =>
+            (held.tracks ?? [])
+                .filter(row => ratedSongs.has(songOf(row)))
+                .map(row => ({ artist: 'Low', name: row.name, rating: row.rating, artistKey: row.artistKey, key: row.key! })),
     };
     const service = new RatingsFileService(keys as unknown as NamedRecordsRepository, { announce } as unknown as RatingAnnouncer);
     return { service, rate, announce };
@@ -127,11 +133,12 @@ describe('RatingsFileService', () => {
         expect(reading.changing).toEqual(["C'est (album) by Low"]);
     });
 
-    it('settles a record named twice on the later opinion that changes it, and reports each as it would one at a time', async () => {
+    it('settles a record named twice on its last opinion, and lists each entry under what happened to its record in the end', async () => {
         const { service, rate, announce } = harness({
             tracks: [
                 { id: 't1', artistKey: k('Low'), key: k('Words'), name: 'Words', rating: 0 },
                 { id: 't2', artistKey: k('Low'), key: k('Sunflower'), name: 'Sunflower', rating: 1 },
+                { id: 't3', artistKey: k('Low'), key: k('Lullaby'), name: 'Lullaby', rating: 1 },
             ],
         });
         const reading = await service.importFile(
@@ -141,17 +148,72 @@ describe('RatingsFileService', () => {
                     { artist: 'LOW', title: 'words', rating: 'liked' },
                     { artist: 'Low', title: 'Sunflower', rating: 'disliked' },
                     { artist: 'Low', title: 'Sunflower', rating: 'liked' },
+                    { artist: 'Low', title: 'Lullaby', rating: 'liked' },
+                    { artist: 'Low', title: 'Lullaby', rating: 'disliked' },
                 ],
             }),
         );
         expect(rate.mock.calls).toEqual([
             ['track', ['t1'], 1],
-            ['track', ['t2'], -1],
+            ['track', ['t3'], -1],
         ]);
         expect(reading.adding).toEqual(['Words by Low', 'words by LOW']);
-        expect(reading.changing).toEqual(['Sunflower by Low']);
-        expect(reading.skipped).toEqual(['Sunflower by Low']);
-        expect(announce).toHaveBeenCalledTimes(1);
+        expect(reading.changing).toEqual(['Lullaby by Low', 'Lullaby by Low']);
+        expect(reading.skipped).toEqual(['Sunflower by Low', 'Sunflower by Low']);
+        expect(announce.mock.calls).toEqual([['track', 't3', 'Lullaby', 'disliked']]);
+    });
+
+    it('writes and announces nothing when the last word on a record is what the station already held', async () => {
+        const { service, rate, announce } = harness({
+            tracks: [{ id: 't1', artistKey: k('Low'), key: k('Words'), name: 'Words', rating: 1 }],
+        });
+        await service.importFile(
+            file({
+                tracks: [
+                    { artist: 'Low', title: 'Words', rating: 'disliked' },
+                    { artist: 'Low', title: 'Words', rating: 'liked' },
+                ],
+            }),
+        );
+        expect(rate).not.toHaveBeenCalled();
+        expect(announce).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { copies: 'liked and disliked', ratings: [1, -1] },
+        { copies: 'liked and unrated', ratings: [1, 0] },
+        { copies: 'unrated and disliked', ratings: [0, -1] },
+        { copies: 'all liked', ratings: [1, 1, 1] },
+    ])('changes nothing when a station takes its own export back, with copies of one song $copies', async ({ ratings }) => {
+        const { service, rate, announce } = harness({
+            tracks: [
+                ...ratings.map((rating, i) => ({ id: `t${i}`, artistKey: k('Low'), key: k('Words'), name: 'Words', rating })),
+                { id: 'other', artistKey: k('Low'), key: k('Sunflower'), name: 'Sunflower', rating: -1 },
+            ],
+        });
+        const reading = await service.importFile(await service.exportFile());
+        expect(rate).not.toHaveBeenCalled();
+        expect(announce).not.toHaveBeenCalled();
+        expect(reading.adding).toEqual([]);
+        expect(reading.changing).toEqual([]);
+        expect(reading.skipped).toContain('Sunflower by Low');
+    });
+
+    it('exports a song once when its copies agree, and leaves it out when they do not', async () => {
+        const copy = (id: string, name: string, rating: number) => ({ id, artistKey: k('Low'), key: k(name), name, rating });
+        const { service } = harness({
+            tracks: [
+                copy('t1', 'Lullaby', 1),
+                copy('t2', 'Lullaby', 1),
+                copy('t3', 'Sunflower', 1),
+                copy('t4', 'Sunflower', 0),
+                copy('t5', 'Words', -1),
+            ],
+        });
+        expect((await service.exportFile()).tracks).toEqual([
+            { artist: 'Low', title: 'Lullaby', rating: 'liked' },
+            { artist: 'Low', title: 'Words', rating: 'disliked' },
+        ]);
     });
 
     it('writes thousands of opinions in one call per level and opinion, past what is already held', async () => {
@@ -192,5 +254,17 @@ describe('NamedRecordsRepository.rate', () => {
             expect(sql).toMatch(/^update "deadair"."tracks" set "rating" = \$1 where .*"mergedIntoId" is null$/);
             expect(parameters[0]).toBe(-1);
         }
+    });
+});
+
+describe('NamedRecordsRepository.ratedTracks', () => {
+    it('reads the unrated copies of a rated song too, with copies of one song side by side', async () => {
+        const { db, statements } = recordingDb();
+        await new NamedRecordsRepository(db).ratedTracks();
+
+        const { sql } = statements[0]!;
+        expect(sql).toMatch(/exists \(select .* from "deadair"."tracks" as "rated" where .*"rated"."titleKey" = .*"rated"."rating" != \$1/);
+        expect(sql.match(/"rating" !=/g)).toHaveLength(1);
+        expect(sql).toMatch(/order by "deadair"."artists"."artistKey", "deadair"."tracks"."titleKey", "deadair"."tracks"."id"$/);
     });
 });

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SdkError, type BackupImportReport, type BackupSectionReport, type StationBackup } from '@deadair/sdk';
 
-import { isBackupTooLarge, MAX_BACKUP_BYTES, outweighsImport } from '../../../src/api/backup.queries';
+import { isBackupBusy, isBackupTooLarge, MAX_BACKUP_BYTES, outweighsImport } from '../../../src/api/backup.queries';
 import { BackupCard, parseBackup, REPORT_LINES, sectionsIn } from '../../../src/components/settings/backup.card';
 import { render, screen, setupUser, waitFor } from '../../utils/render';
 
@@ -13,11 +13,21 @@ const exportStationBackup = vi.fn();
 const previewStationBackupImport = vi.fn();
 const importStationBackup = vi.fn();
 
+/** The signal each preview was sent with, in order. */
+const previewSignals: AbortSignal[] = [];
+
 vi.mock('../../../src/api/client', () => ({
+    abortableSdk: (signal: AbortSignal) => ({
+        backup: {
+            previewStationBackupImport: (...args: unknown[]) => {
+                previewSignals.push(signal);
+                return previewStationBackupImport(...args);
+            },
+        },
+    }),
     sdk: {
         backup: {
             exportStationBackup: (...args: unknown[]) => exportStationBackup(...args),
-            previewStationBackupImport: (...args: unknown[]) => previewStationBackupImport(...args),
             importStationBackup: (...args: unknown[]) => importStationBackup(...args),
         },
     },
@@ -25,6 +35,7 @@ vi.mock('../../../src/api/client', () => ({
 
 afterEach(() => {
     for (const mock of [exportStationBackup, previewStationBackupImport, importStationBackup]) mock.mockReset();
+    previewSignals.length = 0;
 });
 
 const FILE = {
@@ -54,6 +65,14 @@ const REPORT: BackupImportReport = {
     takenAt: '2026-12-17T12:00:00.000Z',
     sections: [part('settings', { changing: ['Mail server'], credentials: ['Mail password'] }), part('topics')],
 } as unknown as BackupImportReport;
+
+/** The station's refusal while it works through another import or preview. */
+const BUSY = new SdkError(
+    409,
+    'Conflict',
+    { statusCode: 409, message: 'Conflict', details: { kind: 'backup_busy', message: 'this station is already working through a backup' } },
+    new Headers(),
+);
 
 const choose = async (user: ReturnType<typeof setupUser>) => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -105,6 +124,87 @@ describe('merging a backup in', () => {
         expect(screen.getByRole('button', { name: 'Import 1 part' })).toBeInTheDocument();
     });
 
+    it('sends one preview for a run of ticks, cancelling the one in flight, and never offers the import it no longer matches', async () => {
+        const answers: ((report: BackupImportReport) => void)[] = [];
+        previewStationBackupImport.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+        await waitFor(() => expect(previewStationBackupImport).toHaveBeenCalledTimes(1));
+        const topics = screen.getAllByRole('checkbox', { name: 'Subjects' }).at(-1)!;
+        const settings = screen.getAllByRole('checkbox', { name: 'Settings' }).at(-1)!;
+        await user.click(topics);
+        expect(previewSignals[0]!.aborted).toBe(true);
+        await user.click(topics);
+        await user.click(settings);
+
+        // The cancelled one answering all the same is not what is on screen.
+        answers[0]!(REPORT);
+        await waitFor(() => expect(previewStationBackupImport).toHaveBeenCalledTimes(2));
+        expect(previewStationBackupImport).toHaveBeenLastCalledWith(FILE, { include: ['topics'] });
+        expect(screen.queryByText('What this would do')).not.toBeInTheDocument();
+        expect(screen.getByText('Working out what this would do')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import 1 part' })).toBeDisabled();
+
+        answers[1]!({ ...REPORT, sections: [part('topics')] });
+        expect(await screen.findByText('What this would do')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import 1 part' })).toBeEnabled();
+
+        // And a tick takes the answer away at once, before the station is asked again.
+        await user.click(settings);
+        expect(screen.queryByText('What this would do')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import 2 parts' })).toBeDisabled();
+        expect(previewStationBackupImport).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits out a preview it cancelled itself, which the station is still running', async () => {
+        previewStationBackupImport.mockImplementationOnce(() => new Promise(() => undefined));
+        previewStationBackupImport.mockRejectedValueOnce(BUSY);
+        previewStationBackupImport.mockResolvedValue(REPORT);
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+        await waitFor(() => expect(previewStationBackupImport).toHaveBeenCalledTimes(1));
+        await user.click(screen.getAllByRole('checkbox', { name: 'Subjects' }).at(-1)!);
+
+        expect(await screen.findByText('What this would do', undefined, { timeout: 5_000 })).toBeInTheDocument();
+        expect(previewStationBackupImport).toHaveBeenCalledTimes(3);
+        expect(screen.queryByText('The station is busy with another backup')).not.toBeInTheDocument();
+    });
+
+    it('says the station is busy with another backup, for a preview and for an import', async () => {
+        previewStationBackupImport.mockRejectedValueOnce(BUSY);
+        previewStationBackupImport.mockResolvedValue(REPORT);
+        importStationBackup.mockRejectedValue(BUSY);
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+        expect(await screen.findByText('The station is busy with another backup')).toBeInTheDocument();
+        expect(previewStationBackupImport).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(await screen.findByText('What this would do')).toBeInTheDocument();
+        expect(screen.queryByText('The station is busy with another backup')).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Import 2 parts' }));
+        expect(await screen.findByText('The station is busy with another backup')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import 2 parts' })).toBeEnabled();
+    });
+
+    it('cancels the preview when the page is left', async () => {
+        previewStationBackupImport.mockImplementation(() => new Promise(() => undefined));
+        const user = setupUser();
+        const { unmount } = render(<BackupCard />);
+        await choose(user);
+        await waitFor(() => expect(previewSignals).toHaveLength(1));
+        unmount();
+        expect(previewSignals[0]!.aborted).toBe(true);
+    });
+
     // nginx answers with a page of its own rather than the station's envelope, so the words are the console's.
     it('says plainly that a file is too large, whoever refused it', async () => {
         previewStationBackupImport.mockRejectedValue(new SdkError(413, 'Payload Too Large', '<html>413</html>', new Headers()));
@@ -124,6 +224,8 @@ describe('merging a backup in', () => {
         expect(outweighsImport(FILE, bytes - 1)).toBe(true);
         expect(MAX_BACKUP_BYTES).toBe(64 * 1024 * 1024);
         expect(isBackupTooLarge(new Error('offline'))).toBe(false);
+        // Some other conflict, which has words of its own.
+        expect(isBackupBusy(new SdkError(409, 'Conflict', { details: { message: 'taken' } }, new Headers()))).toBe(false);
     });
 
     it('shows the first of a long list and counts the rest', async () => {

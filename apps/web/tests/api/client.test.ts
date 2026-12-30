@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SdkFetch } from '@deadair/sdk';
 
-import '../../src/api/client';
+import { abortableSdk } from '../../src/api/client';
 import { setSessionRefresher } from '../../src/auth/session.refresher';
 import { clearSession, getSession, isAuthenticated, setSession } from '../../src/auth/session.store';
 
@@ -153,5 +153,22 @@ describe('api/client session-aware fetch', () => {
         await expect(sessionAwareFetch()('/anything', {})).rejects.toBeInstanceOf(mocks.SdkErrorStub);
 
         expect(getSession().accessToken).toBeUndefined();
+    });
+});
+
+describe('abortableSdk', () => {
+    it('puts its signal on every request, and goes through the same recovery as the rest', async () => {
+        const shared = mocks.captured.fetch;
+        const { signal } = new AbortController();
+        abortableSdk(signal);
+        const fetch = sessionAwareFetch();
+        mocks.captured.fetch = shared;
+        mocks.baseFetch.mockRejectedValueOnce(new mocks.SdkErrorStub(401)).mockResolvedValueOnce(new Response('{}'));
+        refresh.mockResolvedValue(true);
+
+        await fetch('/backup/import/preview', { method: 'POST', body: '{}' });
+
+        expect(mocks.baseFetch).toHaveBeenCalledTimes(2);
+        for (const [, init] of mocks.baseFetch.mock.calls) expect(init).toMatchObject({ method: 'POST', body: '{}', signal });
     });
 });

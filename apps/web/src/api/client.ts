@@ -67,3 +67,12 @@ const sessionAwareFetch: SdkFetch = async (url, init) => {
 };
 
 export const sdk = new DeadairSdk({ baseUrl: BASE_URL, fetch: sessionAwareFetch });
+
+/**
+ * The same client with every request it makes tied to `signal`, for a call worth cancelling.
+ *
+ * The generated methods take no signal of their own (only the streaming ones do), so it is put on at
+ * the fetch, which is the one place it can be.
+ */
+export const abortableSdk = (signal: AbortSignal): DeadairSdk =>
+    new DeadairSdk({ baseUrl: BASE_URL, fetch: (url, init) => sessionAwareFetch(url, { ...init, signal }) });

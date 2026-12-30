@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Accordion, Alert, Badge, Button, Card, Checkbox, FileButton, Group, List, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Accordion, Alert, Badge, Button, Card, Checkbox, FileButton, Group, List, Loader, SimpleGrid, Stack, Text } from '@mantine/core';
 import { IconDownload, IconUpload } from '@tabler/icons-react';
 import type { BackupImportReport, BackupSection, BackupSectionReport, StationBackup } from '@deadair/sdk';
 import { useTranslation } from 'react-i18next';
 
-import { exportBackup, isBackupTooLarge, useImportBackup, usePreviewBackupImport } from '../../api/backup.queries';
+import { exportBackup, isBackupBusy, isBackupTooLarge, useImportBackup, usePreviewBackupImport } from '../../api/backup.queries';
 import { ErrorAlert } from '../shared/error.alert';
 import { formatDate } from '../shared/format.date';
 import { SectionHeading } from '../shared/section.heading';
@@ -148,7 +148,8 @@ function BackupExport() {
  *
  * The preview is asked for as soon as a file is chosen and again whenever a part is ticked or unticked,
  * because it is not an estimate: the station runs the real import and takes it back, so what is on
- * screen is what Import will do, parts that depend on each other included.
+ * screen is what Import will do, parts that depend on each other included. For the same reason it is
+ * dropped the moment a part changes, and Import waits for the one that matches.
  */
 function BackupImport() {
     const { t } = useTranslation('settings');
@@ -164,7 +165,7 @@ function BackupImport() {
             const sections = sectionsIn(parsed);
             setCarried(sections);
             setIncluded(sections);
-            preview.mutate({ file: parsed, include: sections });
+            preview.ask({ file: parsed, include: sections });
         },
         mutations: [preview, write],
         onClose: () => undefined,
@@ -175,7 +176,7 @@ function BackupImport() {
         write.reset();
         if (file === undefined) return;
         if (sections.length === 0) preview.reset();
-        else preview.mutate({ file, include: sections });
+        else preview.askSoon({ file, include: sections });
     };
 
     const report = write.data ?? (included.length === 0 ? undefined : preview.data);
@@ -217,17 +218,40 @@ function BackupImport() {
 
                 {isBackupTooLarge(preview.error) ? (
                     <ErrorAlert title={t('backup.import.tooLargeTitle')}>{t('backup.import.tooLarge')}</ErrorAlert>
+                ) : isBackupBusy(preview.error) ? (
+                    <ErrorAlert tone="warning" title={t('backup.import.busyTitle')}>
+                        <Stack gap="sm" align="flex-start">
+                            <Text size="sm">{t('backup.import.busy')}</Text>
+                            {file === undefined ? undefined : (
+                                <Button size="xs" variant="default" onClick={() => preview.ask({ file, include: included })}>
+                                    {t('backup.import.busyRetry')}
+                                </Button>
+                            )}
+                        </Stack>
+                    </ErrorAlert>
                 ) : preview.error ? (
                     <ErrorAlert title={t('backup.import.previewFailedTitle')} error={preview.error} fallback={t('backup.import.previewFailed')} />
                 ) : undefined}
-                {write.error ? (
+                {isBackupBusy(write.error) ? (
+                    <ErrorAlert tone="warning" title={t('backup.import.busyTitle')}>
+                        {t('backup.import.busy')}
+                    </ErrorAlert>
+                ) : write.error ? (
                     <ErrorAlert title={t('backup.import.writeFailedTitle')} error={write.error} fallback={t('backup.import.writeFailed')} />
                 ) : undefined}
 
                 {report === undefined ? undefined : <BackupReport report={report} />}
 
-                {file !== undefined && write.data === undefined && preview.data !== undefined && included.length > 0 ? (
+                {file !== undefined && write.data === undefined && (preview.data !== undefined || preview.isPending) && included.length > 0 ? (
                     <Group justify="flex-end">
+                        {preview.isPending ? (
+                            <Group gap="xs" role="status">
+                                <Loader size="xs" />
+                                <Text size="sm" c="dimmed">
+                                    {t('backup.import.previewing')}
+                                </Text>
+                            </Group>
+                        ) : undefined}
                         <Button loading={write.isPending} disabled={preview.isPending} onClick={() => write.mutate({ file, include: included })}>
                             {t('backup.import.button', { count: included.length })}
                         </Button>

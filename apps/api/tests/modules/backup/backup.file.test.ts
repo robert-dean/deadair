@@ -2,6 +2,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { BACKUP_SECTIONS, backupFileName, sectionsAskedFor } from '../../../src/modules/backup/backup.file.js';
+import { BackupSection } from '../../../src/modules/backup/types/backup.types.js';
+
+describe('BACKUP_SECTIONS', () => {
+    it('holds every part the contract names, each once', () => {
+        // Sorted, because the contract lists the parts in no particular order and this list is an order.
+        expect([...BACKUP_SECTIONS].sort()).toEqual([...BackupSection.options].sort());
+    });
+});
 
 describe('sectionsAskedFor', () => {
     it('takes every part when none is named', () => {

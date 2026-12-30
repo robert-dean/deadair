@@ -171,7 +171,15 @@ same order so a file reads the way it lands: settings first, since nothing in th
 the plugins beside them; then opinions and the lexicon, which name only records; then the soundboards'
 racks, before the characters pointed at one; subjects before the clock, whose bands name one;
 characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
-the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges.
+the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges, and
+that the list has every part the contract names, once each.
+
+**Adding a part** starts in the contract (`backup.types.ck`: a member of `BackupSection`, and the field
+of the same name on `StationBackup`) and regenerating it. `BackupService` then does not compile until
+its `parts` table has an entry for it, and the entry is typed by that field, so one part's file cannot
+be handed to another's importer. The table is there for that check and holds no rule: it replaced two
+`switch` statements that exported and imported a part nobody had handled as nothing, silently. The
+compiler cannot see a part missing from `BACKUP_SECTIONS`; the test does.
 
 ## The preview IS the import, rolled back
 

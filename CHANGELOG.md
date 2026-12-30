@@ -9,6 +9,13 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.117.3] — 2026-12-30
+
+- Importing a backup no longer changes your station's public URL or its telemetry collector. Passkeys are accepted at the public URL, and the collector is sent your station's metrics and traces, so neither should come from a file somebody else may have made. Both are now left as they are whatever the file holds, and the preview names each one with the reason. New backups leave them out too, along with the collector's headers, so when you move to another station, enter them there by hand. Older backups still import everything else.
+- The preview of a backup now shows what you are agreeing to. Each of the station's own settings it adds or changes is listed with its new value, and with the value it replaces, where before you saw only the setting's name. Plugins are still listed by name. A password or key that goes to an address you can set now says which address, and says so when that address came from the file rather than from your station, so you can check it before typing a key into a backup somebody else gave you. An address the file sets for a key it does not mention is pointed out as well. A password or key is never shown, and one written inside an address is left out of it.
+- A backup too large to import whole can now be imported in more than one go from the same file. Settings, Backup used to send the whole file whatever was ticked, so a file over 64 MB was refused until you took it again in pieces. Now only the ticked parts are sent and weighed: untick some, import, then tick the rest. The page says which parts are too large, and to bring in characters and playlists before the timetable or together with it, since a show that arrives first loses its host and its playlist. A single part over 64 MB on its own still cannot be imported.
+- Taking a station's own backup back in no longer changes its ratings. Where the library held two copies of one song and you had rated them differently, the import swapped the two ratings, and where you had rated only one, it rated the other the same. A song like that is now left out of the backup, because the file names songs by artist and title and cannot say which copy you meant: rate every copy the same if you want the rating to travel. A backup that names a record more than once now ends on the last rating it gives, and a record it ends up leaving as it was is no longer taken out of the running order.
+
 ## [0.117.2] — 2026-12-30
 
 - A backup puts every playlist back whole. A playlist longer than 1,000 records lost everything past the first thousand when the backup was imported. Importing playlists is also much faster, both from a backup and from the Playlists page, because the station now looks up many records in its library at once. A playlist you import yourself still stops at its first 1,000 records and says so.
@@ -2272,7 +2279,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.2...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.3...HEAD
+[0.117.3]: https://github.com/robert-dean/deadair/compare/v0.117.2...v0.117.3
 [0.117.2]: https://github.com/robert-dean/deadair/compare/v0.117.1...v0.117.2
 [0.117.1]: https://github.com/robert-dean/deadair/compare/v0.117.0...v0.117.1
 [0.117.0]: https://github.com/robert-dean/deadair/compare/v0.116.0...v0.117.0

@@ -3,8 +3,10 @@ import { AppConfig } from '@maroonedsoftware/appconfig';
 import { httpError } from '@maroonedsoftware/errors';
 import { isRowSecretKey } from '@deadair/plugin-sdk';
 import { holdsRowSecrets, movedSecretFields, secretColumnsOf } from '#modules/shared/config.rows.js';
+import { declaresSecret, sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
 import { parseSetting, serializeSetting, type SettingValue } from './setting.values.js';
-import { findDescriptor, isSecretField, isValueField, SETTING_DESCRIPTORS, type SettingDescriptor } from './settings.registry.js';
+import { settingInWords } from './setting.words.js';
+import { findDescriptor, isSecretField, isValueField, SETTING_DESCRIPTORS, type NeverFromFile, type SettingDescriptor } from './settings.registry.js';
 import { SettingsService } from './settings.service.js';
 import type { SettingsFile } from './types/settings.types.js';
 
@@ -15,16 +17,26 @@ export const SETTINGS_FILE_FORMAT = 'deadair.settings';
 export const SETTINGS_FILE_VERSION = 1;
 
 /** Why an import leaves a `neverFromFile` setting as it is, for the operator reading the report. */
-const LEFT_ALONE = 'left as it is, because it decides who can sign in to this station. Enter it by hand under Settings if you want it';
+const LEFT_ALONE: Readonly<Record<NeverFromFile, string>> = {
+    signIn: 'left as it is, because it decides who can sign in to this station. Enter it by hand under Settings if you want it',
+    passkeyAddress: 'left as it is, because this station accepts passkeys at that address. Enter it by hand under Settings if you want it',
+    collector:
+        'left as it is, because this station would send its metrics and traces to that address. Enter it by hand under Settings if you want it',
+};
 
-/** What a settings file did to this station, by each setting's label. */
+/**
+ * What a settings file did to this station, by each setting's label.
+ *
+ * `adding` and `changing` say the values too ({@link settingInWords}), since a setting has no switch
+ * to land behind: agreeing to the import is agreeing to them.
+ */
 export interface SettingsFileReading {
     adding: string[];
     changing: string[];
     skipped: string[];
     dropped: string[];
     notices: string[];
-    /** Credentials the file says were set and this station does not hold, to be entered again. */
+    /** Credentials the file says were set and this station does not hold, to be entered again, each with where it is sent. */
     credentials: string[];
 }
 
@@ -37,9 +49,10 @@ export interface SettingsFileReading {
  * design's redacted default ([backup-and-restore](https://github.com/robert-dean/deadair/discussions/6)):
  * a checklist of credentials beats a file that is itself a credential.
  *
- * Nor does a setting that decides who can get in (`neverFromFile`): the identity providers, the
- * allowlist, the mail server. A file can come from somebody else, and one of those written from it
- * can sign its author in as the operator. The export leaves them out and the import refuses them.
+ * Nor does a setting marked `neverFromFile`: the identity providers, the allowlist, the mail server
+ * and the public URL, which decide who can get in, and the telemetry collector, which is sent the
+ * station's numbers. A file can come from somebody else, and one of the first written from it can
+ * sign its author in as the operator. The export leaves them out and the import refuses them.
  *
  * The import writes through {@link SettingsService.write} and nothing else, because that is where the
  * reload is deferred until the commit and the stream's files are rendered. Writing the rows directly
@@ -85,7 +98,7 @@ export class SettingsFileService {
      *
      * A stored credential whose address the file moves is CLEARED rather than kept, since a credential
      * is never sent to a new address, and is named among those to enter again. Refusing the save
-     * instead, as the settings page does, would refuse the whole backup over one collector.
+     * instead, as the settings page does, would refuse the whole backup over one address.
      *
      * A setting marked `neverFromFile` is left as it is whatever the file holds, and named with the
      * reason, since an older file still carries them. Its credentials are not asked for either: they
@@ -116,7 +129,7 @@ export class SettingsFileService {
             const stored = this.stored(key);
             if (descriptor.neverFromFile) {
                 if ('value' in serialized && stored === serialized.value) reading.skipped.push(descriptor.label);
-                else reading.dropped.push(`${descriptor.label}: ${LEFT_ALONE}`);
+                else reading.dropped.push(`${descriptor.label}: ${LEFT_ALONE[descriptor.neverFromFile]}`);
                 continue;
             }
             if ('rejected' in serialized) {
@@ -128,7 +141,7 @@ export class SettingsFileService {
                 reading.skipped.push(descriptor.label);
                 continue;
             }
-            (stored === undefined ? reading.adding : reading.changing).push(descriptor.label);
+            (stored === undefined ? reading.adding : reading.changing).push(settingInWords(descriptor, serialized.value, stored));
             submitted[key] = value;
         }
 
@@ -138,10 +151,19 @@ export class SettingsFileService {
             reading.notices.push(`${labelOf(key)} was cleared, because the file moves the address it is sent to`);
         }
 
-        for (const key of new Set(file.secrets)) {
+        const before = this.storedAddresses();
+        const after = { ...before, ...submitted };
+        // Only what this station declares: the name is the file's text and becomes a line of the report.
+        const named = new Set(file.secrets.filter(key => declaresSecret(SETTING_DESCRIPTORS, key)));
+        for (const key of named) {
             if (ownerOf(key)?.neverFromFile) continue;
-            if (cleared.has(key) || !this.holdsSecret(key)) reading.credentials.push(labelOf(key));
+            if (cleared.has(key) || !this.holdsSecret(key)) {
+                reading.credentials.push(`${labelOf(key)}${sentToInWords(SETTING_DESCRIPTORS, key, before, after)}`);
+            }
         }
+
+        const answered = (key: string): boolean => named.has(key) || (this.holdsSecret(key) && !cleared.has(key));
+        reading.notices.push(...unnamedAddresses(SETTING_DESCRIPTORS, answered, before, after));
 
         if (Object.keys(submitted).length > 0) await this.settings.write(submitted);
         return reading;
@@ -149,12 +171,17 @@ export class SettingsFileService {
 
     /** The stored credentials this submission would keep while moving the address each is sent to. */
     private movedSecrets(submitted: Record<string, unknown>): Record<string, string> {
+        return movedSecretFields(SETTING_DESCRIPTORS, this.storedAddresses(), key => this.holdsSecret(key), submitted);
+    }
+
+    /** The stored value of every setting a credential is sent to. */
+    private storedAddresses(): Record<string, unknown> {
         const stored: Record<string, unknown> = {};
         for (const descriptor of SETTING_DESCRIPTORS) {
             const sentTo = descriptor.sentTo;
             if (sentTo !== undefined && this.config.has(sentTo)) stored[sentTo] = this.config.get(sentTo, '');
         }
-        return movedSecretFields(SETTING_DESCRIPTORS, stored, key => this.holdsSecret(key), submitted);
+        return stored;
     }
 
     /** What is stored under a key, as text, or nothing when it is not set. */

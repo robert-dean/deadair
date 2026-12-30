@@ -4,7 +4,8 @@ import { IconDownload, IconUpload } from '@tabler/icons-react';
 import type { BackupImportReport, BackupSection, BackupSectionReport, StationBackup } from '@deadair/sdk';
 import { useTranslation } from 'react-i18next';
 
-import { exportBackup, isBackupBusy, isBackupTooLarge, useImportBackup, usePreviewBackupImport } from '../../api/backup.queries';
+import { BackupTooLargeError, exportBackup, isBackupBusy, isBackupTooLarge, useImportBackup, usePreviewBackupImport } from '../../api/backup.queries';
+import { formatList } from '../../i18n/format.locale';
 import { ErrorAlert } from '../shared/error.alert';
 import { formatDate } from '../shared/format.date';
 import { SectionHeading } from '../shared/section.heading';
@@ -36,6 +37,9 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
  * station's ratings run to hundreds of thousands, and that many rows stops the browser.
  */
 export const REPORT_LINES = 200;
+
+/** A line can hold an address or a value with no space in it to break at, and would otherwise run out of the card. */
+const REPORT_LINE = { overflowWrap: 'anywhere' } as const;
 
 /** The parts a file actually carries. A file taken with some parts left out says so by not having them. */
 export function sectionsIn(file: StationBackup): BackupSection[] {
@@ -213,11 +217,23 @@ function BackupImport() {
                         {t('backup.import.empty')}
                     </Text>
                 ) : (
-                    <SectionChoice sections={carried} chosen={included} onChange={include} disabled={write.isPending || write.data !== undefined} />
+                    <SectionChoice
+                        sections={carried}
+                        chosen={included}
+                        onChange={include}
+                        // Open again after an import that left parts out, so the rest can follow from the same
+                        // file: a browser says nothing when the file already chosen is chosen again.
+                        disabled={write.isPending || (write.data !== undefined && included.length === carried.length)}
+                    />
                 )}
+                {included.length > 0 && included.length < carried.length ? (
+                    <Text size="xs" c="dimmed" maw={640}>
+                        {t('backup.import.inPieces')}
+                    </Text>
+                ) : undefined}
 
                 {isBackupTooLarge(preview.error) ? (
-                    <ErrorAlert title={t('backup.import.tooLargeTitle')}>{t('backup.import.tooLarge')}</ErrorAlert>
+                    <TooLarge ticked={included} alone={preview.error instanceof BackupTooLargeError ? preview.error.alone : []} />
                 ) : isBackupBusy(preview.error) ? (
                     <ErrorAlert tone="warning" title={t('backup.import.busyTitle')}>
                         <Stack gap="sm" align="flex-start">
@@ -262,6 +278,31 @@ function BackupImport() {
     );
 }
 
+/**
+ * Why the ticked parts cannot be sent, and what gets them through.
+ *
+ * One part ticked is as small as an import gets, so there is nothing left to untick. A part that is
+ * over the limit alone is named among several, or the operator would find it by trying each.
+ */
+function TooLarge({ ticked, alone }: { ticked: readonly BackupSection[]; alone: readonly BackupSection[] }) {
+    const { t } = useTranslation('settings');
+    const named = (sections: readonly BackupSection[]) => formatList(sections.map(section => t(`backup.section.${section}`)));
+
+    if (ticked.length === 1) {
+        return <ErrorAlert title={t('backup.import.partTooLargeTitle')}>{t('backup.import.partTooLarge', { part: named(ticked) })}</ErrorAlert>;
+    }
+    return (
+        <ErrorAlert title={t('backup.import.tooLargeTitle')}>
+            <Text size="sm">{t('backup.import.tooLarge', { parts: named(ticked) })}</Text>
+            {alone.length > 0 ? (
+                <Text size="sm" mt="xs">
+                    {t('backup.import.tooLargeAlone', { count: alone.length, parts: named(alone) })}
+                </Text>
+            ) : undefined}
+        </ErrorAlert>
+    );
+}
+
 /** Every section's answer, with the credentials to enter again gathered at the top where they will be seen. */
 export function BackupReport({ report }: { report: BackupImportReport }) {
     const { t } = useTranslation('settings');
@@ -286,9 +327,9 @@ export function BackupReport({ report }: { report: BackupImportReport }) {
             {credentials.length > 0 ? (
                 <Alert color="yellow" title={t('backup.report.credentialsTitle', { count: credentials.length })}>
                     <Text size="sm">{t('backup.report.credentialsBody')}</Text>
-                    <List size="sm" mt="xs" spacing={2}>
-                        {credentials.map(({ section, credential }) => (
-                            <List.Item key={`${section}-${credential}`}>
+                    <List size="sm" mt="xs" spacing={2} style={REPORT_LINE}>
+                        {credentials.map(({ section, credential }, index) => (
+                            <List.Item key={`${section}-${index}`}>
                                 {t('backup.report.credential', { section: t(`backup.section.${section}`), credential })}
                             </List.Item>
                         ))}
@@ -347,7 +388,7 @@ function SectionAnswer({ report }: { report: BackupSectionReport }) {
                                 <Text size="xs" fw={600}>
                                     {t(`backup.list.${key}`)}
                                 </Text>
-                                <List size="xs" spacing={2}>
+                                <List size="xs" spacing={2} style={REPORT_LINE}>
                                     {report[key].slice(0, REPORT_LINES).map((line, index) => (
                                         <List.Item key={`${key}-${index}`}>{line}</List.Item>
                                     ))}
@@ -361,7 +402,7 @@ function SectionAnswer({ report }: { report: BackupSectionReport }) {
                         ),
                     )}
                     {report.notices.length > 0 ? (
-                        <List size="xs" spacing={2}>
+                        <List size="xs" spacing={2} style={REPORT_LINE}>
                             {report.notices.map((notice, index) => (
                                 <List.Item key={`notice-${index}`}>
                                     <Text size="xs" c="dimmed" span>

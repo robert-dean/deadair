@@ -30,12 +30,12 @@ contract StationBackup: {
 # What importing one part of a backup does here, in the words the console shows
 contract BackupSectionReport: {
     section: readonly BackupSection
-    adding: readonly array(string) # What it adds, by name. Everything an import adds that has an off switch arrives switched off
-    changing: readonly array(string) # What it changes that this station already has, by name
+    adding: readonly array(string) # What it adds, by name, and for one of the station's own settings the value it takes. Everything an import adds that has an off switch arrives switched off
+    changing: readonly array(string) # What it changes that this station already has, by name, and for one of the station's own settings the value it replaces and the one it takes
     skipped: readonly array(string) # What this station already has, which it leaves alone
     dropped: readonly array(string) # What it cannot use, each with the reason
     notices: readonly array(string) # Anything else to know before importing, in the station's own sentences
-    credentials: readonly array(string) # Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them
+    credentials: readonly array(string) # Credentials that were set where the file came from and are not set here, by name, each with the address it would be sent to where there is one and whether the file set that address: enter them again before relying on what needs them
 }
 
 # What a backup does to this station. The preview runs the import itself and then undoes it, so what the preview says is what the import does

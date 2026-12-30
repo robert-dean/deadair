@@ -2,6 +2,7 @@ import { Injectable } from 'injectkit';
 import { httpError, IsHttpError } from '@maroonedsoftware/errors';
 import { isRowSecretKey, type ConfigField } from '@deadair/plugin-sdk';
 import { movedSecretFields, secretColumnsOf } from '#modules/shared/config.rows.js';
+import { declaresSecret, sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
 import { PluginConfigRepository } from './plugin.config.repository.js';
 import { PLUGIN_OAUTH_SECRET_KEY } from './plugin.oauth.secret.js';
 import { PluginRegistry } from './plugin.registry.js';
@@ -21,6 +22,7 @@ export interface PluginsFileReading {
     skipped: string[];
     dropped: string[];
     notices: string[];
+    /** Credentials to enter again, each with the address it would be sent to and whether the file chose it. */
     credentials: string[];
 }
 
@@ -125,9 +127,17 @@ export class PluginsFileService {
             if (entry.enabled && existing?.enabled !== true) {
                 reading.notices.push(`${name} was on where the file came from, and stays off here until it is turned on under Plugins`);
             }
-            for (const key of new Set(entry.secrets)) {
-                if (cleared.has(key) || !held[key]) reading.credentials.push(`${name}: ${labelOf(fields, key)}`);
+            const before = existing?.config ?? {};
+            const after = { ...before, ...submitted };
+            // Only what this plugin declares: the name is the file's text and becomes a line of the report.
+            const named = new Set(entry.secrets.filter(key => key === PLUGIN_OAUTH_SECRET_KEY || declaresSecret(fields, key)));
+            for (const key of named) {
+                if (cleared.has(key) || !held[key]) {
+                    reading.credentials.push(`${name}: ${labelOf(fields, key)}${sentToInWords(fields, key, before, after)}`);
+                }
             }
+            const answered = (key: string): boolean => named.has(key) || (Boolean(held[key]) && !cleared.has(key));
+            reading.notices.push(...unnamedAddresses(fields, answered, before, after).map(sentence => `${name}: ${sentence}`));
         }
 
         return reading;

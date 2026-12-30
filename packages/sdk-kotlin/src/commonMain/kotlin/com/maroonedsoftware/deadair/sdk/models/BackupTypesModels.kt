@@ -86,9 +86,9 @@ data class StationBackup(
 @Serializable
 data class BackupSectionReport(
     val section: BackupSection,
-    /** What it adds, by name. Everything an import adds that has an off switch arrives switched off */
+    /** What it adds, by name, and for one of the station's own settings the value it takes. Everything an import adds that has an off switch arrives switched off */
     val adding: List<String>,
-    /** What it changes that this station already has, by name */
+    /** What it changes that this station already has, by name, and for one of the station's own settings the value it replaces and the one it takes */
     val changing: List<String>,
     /** What this station already has, which it leaves alone */
     val skipped: List<String>,
@@ -96,7 +96,7 @@ data class BackupSectionReport(
     val dropped: List<String>,
     /** Anything else to know before importing, in the station's own sentences */
     val notices: List<String>,
-    /** Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them */
+    /** Credentials that were set where the file came from and are not set here, by name, each with the address it would be sent to where there is one and whether the file set that address: enter them again before relying on what needs them */
     val credentials: List<String>,
 )
 

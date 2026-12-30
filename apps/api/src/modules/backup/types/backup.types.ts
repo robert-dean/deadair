@@ -68,15 +68,23 @@ export type StationBackup = z.infer<typeof StationBackup>;
  */
 export const BackupSectionReport = z.strictObject({
     section: BackupSection,
-    adding: z.array(z.string()).describe('What it adds, by name. Everything an import adds that has an off switch arrives switched off'),
-    changing: z.array(z.string()).describe('What it changes that this station already has, by name'),
+    adding: z
+        .array(z.string())
+        .describe(
+            "What it adds, by name, and for one of the station's own settings the value it takes. Everything an import adds that has an off switch arrives switched off",
+        ),
+    changing: z
+        .array(z.string())
+        .describe(
+            "What it changes that this station already has, by name, and for one of the station's own settings the value it replaces and the one it takes",
+        ),
     skipped: z.array(z.string()).describe('What this station already has, which it leaves alone'),
     dropped: z.array(z.string()).describe('What it cannot use, each with the reason'),
     notices: z.array(z.string()).describe("Anything else to know before importing, in the station's own sentences"),
     credentials: z
         .array(z.string())
         .describe(
-            'Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them',
+            'Credentials that were set where the file came from and are not set here, by name, each with the address it would be sent to where there is one and whether the file set that address: enter them again before relying on what needs them',
         ),
 });
 export type BackupSectionReport = z.infer<typeof BackupSectionReport>;

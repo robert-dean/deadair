@@ -263,7 +263,8 @@ memory under both spellings (both are transaction-exempt for that reason).
 Assembled in [setup.middleware.ts](src/server/setup.middleware.ts), in order: error handling,
 the OAuth challenge at the MCP path, ServerKit context, Redis rate limiting (100 requests / 5s, with an in-memory `insuranceLimiter` so a
 Redis blip fails open rather than 429-ing the whole API), credentialed CORS against the explicit
-`SPA_BASE_URL` / `APP_BASE_URL` origins, the OAuth client credential, authentication, audit context,
+`SPA_BASE_URL` / `APP_BASE_URL` origins, the OAuth client credential, authentication, the
+[backup gate](src/server/middleware/backup.gate.middleware.ts) (one import or preview at a time), audit context,
 authorization context, and the refresh-cookie hook.
 
 Two of those exist for the station as an OAuth authorization server (see

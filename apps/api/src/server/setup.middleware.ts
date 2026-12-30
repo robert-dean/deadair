@@ -15,6 +15,8 @@ import { nowPlayingCorsMiddleware } from './middleware/nowplaying.cors.middlewar
 import { rateLimitMiddleware } from './middleware/rate.limit.middleware.js';
 import { oauthChallengeMiddleware } from './middleware/oauth.challenge.middleware.js';
 import { oauthClientCredentialMiddleware } from './middleware/oauth.client.credential.middleware.js';
+import { backupGateMiddleware } from './middleware/backup.gate.middleware.js';
+import { BackupGate } from '#modules/backup/backup.gate.js';
 import { consoleOrigins } from '#modules/shared/url.origin.js';
 
 export const setupMiddleware = (container: Container) => {
@@ -79,6 +81,9 @@ export const setupMiddleware = (container: Container) => {
     // authenticating to the OAuth token endpoint with HTTP Basic would otherwise arrive with nothing.
     middlewares.push(oauthClientCredentialMiddleware());
     middlewares.push(authenticationMiddleware());
+    // Outside the request's transaction, so a backup import keeps its turn until the transaction has
+    // ended and the work after the commit has run. See the middleware.
+    middlewares.push(backupGateMiddleware(container.get(BackupGate)));
     middlewares.push(auditContextMiddleware());
     // authorization.context collapses the auth package's context into the `Actor` union, checks the
     // actor still exists (a schema rebuild wipes Postgres and not Redis, so a browser can hold a

@@ -226,6 +226,36 @@ record or a written form named twice in one file has to come out as it would wri
 later opinion that differs from what the station held wins, and the first entry for a form is the one
 taken, by Postgres's `lower` as well as JavaScript's because the unique index is Postgres's.
 
+## One at a time
+
+A preview is the whole import, so two at once are two bodies in the heap and two transactions holding
+row locks, in the process that renews the lease. `BackupGate` (`backup.gate.ts`) lets one import or
+preview run on the station and refuses the next with a 409 whose `details.kind` is `backup_busy`. It is
+refused rather than queued because a queue would hold every waiting body, which is the cost being
+avoided. The export is not counted.
+
+It is claimed in one place and released in another. `BackupJsonParser` claims, because it is the first
+thing to run after the route's policy and the last before the body is read: a middleware ahead of the
+policy would let somebody who may not import take the turn, and `BackupService` would find out only
+once both bodies were in memory. `backup.gate.middleware.ts` releases, outside the request's
+transaction, so the turn lasts until the commit or the rollback and the `AfterCommit` work behind it.
+The holder is the request itself, so releasing for every request is safe: one that was refused holds
+nothing. nginx reads a body in full before passing it on, so behind it a refusal saves the station's
+memory and not the upload.
+
+The state is in memory and not a Postgres advisory lock. What it protects is this process's heap and
+event loop, and the station is a single process by construction (`track.audio.service.ts` argues it for
+its own map). A transaction-level lock would also let go at the commit, before the reloads that follow.
+If two API processes ever did share a database, each would take one import, and what kept those apart
+would be Postgres's row locks, as before.
+
+**A client that hangs up does not end the import.** Nothing in it watches the socket, so it runs on
+holding its memory and locks, and the turn stays taken until it ends; a preview then rolls back and an
+import commits. While the body is still arriving there is nothing to finish, so the parser gives up as
+soon as the connection closes. It watches for that itself (`unlessHungUp`), because reading a
+compressed body listens to the decompressor, which never hears the socket close, and that read would
+have kept the turn until a restart.
+
 ## Playlists are skipped by name
 
 A playlist import is a clone and never a merge, by migration 0005's own rule, so importing the same
@@ -245,7 +275,12 @@ off-air guard) is not built.
 
 Settings, Backup (`apps/web/src/components/settings/backup.card.tsx`) takes a file with a checkbox per
 part, and takes one in by asking for the preview as soon as the file is chosen and again whenever a part
-is ticked or unticked, then a separate Import that sends exactly what was previewed. The credentials
+is ticked or unticked, then a separate Import that sends exactly what was previewed. A tick drops the
+answer on screen and cancels the preview in flight at once, and the station is asked once the ticking
+pauses, so Import is only ever offered for the parts it was previewed with. A preview the station had
+already started runs on after being cancelled ("One at a time", above), and a refusal does not say whose
+backup is running. So once the console has cancelled one, it takes a busy refusal for its own doing until
+a preview next succeeds, asking again for up to two minutes. One met without that is shown straight away. The credentials
 every part asks for again are gathered above the per-part answers, where they will be seen. A list in
 an answer shows its first 200 names and counts the rest, because a big station's ratings are more rows
 than a browser will draw. Its

@@ -17,9 +17,11 @@ import {
 import { bigIntReviver } from '@maroonedsoftware/utilities';
 import { PolicyService } from '@maroonedsoftware/policies';
 
+import { BackupGate } from '../../src/modules/backup/backup.gate.js';
 import { BackupService } from '../../src/modules/backup/backup.service.js';
 import type { StationBackup } from '../../src/modules/backup/types/backup.types.js';
 import { BackupRouter } from '../../src/routes/backup.router.js';
+import { backupGateMiddleware } from '../../src/server/middleware/backup.gate.middleware.js';
 import { BACKUP_BODY_LIMIT_MB, BackupJsonParser } from '../../src/server/backup.json.parser.js';
 
 const MB = 1024 * 1024;
@@ -36,7 +38,8 @@ async function serve() {
     const previewImport = vi.fn(answer);
     const importBackup = vi.fn(answer);
     const mappings = new ServerKitParserMappings();
-    mappings.set('json', new BackupJsonParser(Object.assign(new JsonParserOptions(), { limit: '16mb', reviver: bigIntReviver })));
+    const gate = new BackupGate();
+    mappings.set('json', new BackupJsonParser(Object.assign(new JsonParserOptions(), { limit: '16mb', reviver: bigIntReviver }), gate));
     const scoped = new Map<unknown, unknown>([
         [ServerKitBodyParser, new ServerKitBodyParser(mappings)],
         [PolicyService, { assert: async () => undefined }],
@@ -50,6 +53,7 @@ async function serve() {
     const app = new Koa();
     app.silent = true;
     app.use(errorMiddleware() as unknown as Koa.Middleware);
+    app.use(backupGateMiddleware(gate) as unknown as Koa.Middleware);
     app.use(async (ctx, next) => {
         Object.assign(ctx, { container: { get: (token: unknown) => scoped.get(token) } });
         await next();

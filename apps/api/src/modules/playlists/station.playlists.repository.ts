@@ -58,6 +58,9 @@ export interface PlaylistPlaceholderRow {
 export type NewPlaylistRow =
     { trackId: string } | { trackId?: undefined; snapshot: PlaylistSnapshot; origin?: { pluginId: string; externalId: string } };
 
+/** How many of a playlist's rows one insert carries. */
+const ROWS_A_STATEMENT = 500;
+
 /**
  * The playlists the station owns, in `deadair.playlists` and `deadair.playlist_tracks`.
  *
@@ -175,24 +178,22 @@ export class StationPlaylistsRepository extends DataRepository {
             .returning('id')
             .executeTakeFirstOrThrow();
 
-        // Chunked so a thousand-row import is a handful of statements rather than one per row, and
-        // well inside Postgres's limit on bound parameters per statement.
-        const values = rows.map((row, position) =>
-            row.trackId !== undefined
-                ? { playlistId: id, position, trackId: row.trackId }
-                : {
-                      playlistId: id,
-                      position,
-                      originPluginId: row.origin?.pluginId ?? null,
-                      originExternalId: row.origin?.externalId ?? null,
-                      originSnapshot: toJsonb(row.snapshot),
-                  },
-        );
-        for (let start = 0; start < values.length; start += 500) {
-            await this.db
-                .insertInto('deadair.playlistTracks')
-                .values(values.slice(start, start + 500))
-                .execute();
+        // Chunked so a long import is a handful of statements rather than one per row, and well inside
+        // Postgres's limit on bound parameters per statement. Each chunk is built as it is written, so
+        // a list of any length gives the event loop a turn between them.
+        for (let start = 0; start < rows.length; start += ROWS_A_STATEMENT) {
+            const values = rows.slice(start, start + ROWS_A_STATEMENT).map((row, offset) =>
+                row.trackId !== undefined
+                    ? { playlistId: id, position: start + offset, trackId: row.trackId }
+                    : {
+                          playlistId: id,
+                          position: start + offset,
+                          originPluginId: row.origin?.pluginId ?? null,
+                          originExternalId: row.origin?.externalId ?? null,
+                          originSnapshot: toJsonb(row.snapshot),
+                      },
+            );
+            await this.db.insertInto('deadair.playlistTracks').values(values).execute();
         }
 
         return id;

@@ -3,7 +3,7 @@
 // created while deciding.
 
 import { describe, expect, it, vi } from 'vitest';
-import type { CatalogResolverRepository } from '../../../src/modules/catalog/ingest/catalog.resolver.repository.js';
+import type { CatalogResolverRepository, TrackLookup } from '../../../src/modules/catalog/ingest/catalog.resolver.repository.js';
 import {
     MAX_IMPORT_ENTRIES,
     PlaylistImportPlanner,
@@ -20,8 +20,12 @@ interface Library {
 
 function build(library: Library = {}) {
     const resolver = {
-        findTrackSource: vi.fn(async (pluginId: string, externalId: string) => library.bindings?.[`${pluginId}:${externalId}`]),
-        findTrack: vi.fn(async (identity: { title: string }) => library.byIdentity?.[identity.title]),
+        findTracks: vi.fn(async (wanted: TrackLookup[]) =>
+            wanted.map(
+                ({ identity, origin }) =>
+                    (origin && library.bindings?.[`${origin.pluginId}:${origin.externalId}`]) ?? library.byIdentity?.[identity.title],
+            ),
+        ),
         ingestTrack: vi.fn(async () => {
             throw new Error('planning an import must never create a track');
         }),
@@ -62,21 +66,17 @@ describe('PlaylistImportPlanner.plan', () => {
         ]);
     });
 
-    it('asks for the provider copy first when the source names one', async () => {
+    it('asks about the whole list at once, naming the provider copy where the source does', async () => {
         const { planner, resolver } = build({ bindings: { 'deadair.spotify:sp-1': 'track-9' } });
 
-        const { plan } = await planner.plan(source([copy]));
+        const { plan } = await planner.plan(source([copy, named]));
 
-        expect(plan.entries[0]).toMatchObject({ outcome: 'matched', trackId: 'track-9' });
-        expect(resolver.findTrack).not.toHaveBeenCalled();
-    });
-
-    it('falls back to the resolver keys when the provider copy is not bound here', async () => {
-        const { planner } = build({ byIdentity: { Roads: 'track-4' } });
-
-        const { plan } = await planner.plan(source([copy]));
-
-        expect(plan.entries[0]).toMatchObject({ outcome: 'matched', trackId: 'track-4' });
+        expect(plan.entries.map(entry => entry.trackId)).toEqual(['track-9', undefined]);
+        expect(resolver.findTracks).toHaveBeenCalledTimes(1);
+        expect(resolver.findTracks).toHaveBeenCalledWith([
+            { identity: { title: 'Roads', artists: ['Portishead'] }, origin: copy.origin },
+            { identity: { title: 'Unfinished Sympathy', artists: ['Massive Attack'], durationMs: 308_000 } },
+        ]);
     });
 
     it('keeps the name the operator chose over the one the source gives', async () => {

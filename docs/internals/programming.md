@@ -415,9 +415,11 @@ station's ids, per [backup-and-restore](https://github.com/robert-dean/deadair/d
 (`playlist.text.parser.ts`: M3U by its `#EXTINF` lines, CSV by header name, `Artist - Title` lines), a pasted
 link and a provider playlist the station lists all become the same entries, and `PlaylistImportPlanner` is
 the one thing that decides what they would be here. The preview and the import both run it, so the preview is
-the decision rather than a forecast of it. It only LOOKS: `findTrackSource` for an entry that names a
-provider's copy, then `findTrack` on the resolver's own keys, and nothing is searched or ingested while an
-operator waits on a preview. Every entry becomes a row, in its place: a match, or a placeholder carrying its
+the decision rather than a forecast of it. It only LOOKS, and about the whole list at once:
+`CatalogResolverRepository.findTracks` answers what `findTrackSource` (for an entry that names a provider's
+copy) and then `findTrack` (the resolver's own keys) would answer for each entry alone, many entries to a
+statement, and `catalog.resolver.batch.test.ts` runs both over one library to hold them to the same choices.
+Nothing is searched or ingested while an operator waits on a preview. Every entry becomes a row, in its place: a match, or a placeholder carrying its
 snapshot, and since 0051 a placeholder may be a snapshot with no provider id at all, because a line from a
 file names a record and no copy of it. Refusing that row would lose the record and its position, which is
 the lossy import 0005 was written against.

@@ -5,6 +5,7 @@ import type { ProviderTrack } from '@deadair/plugin-sdk';
 import { DataRepository } from '../../data/data.repository.js';
 import { DB } from '../../data/db.js';
 import { toJsonb } from '../../data/jsonb.js';
+import { inTurns } from '../../shared/in.turns.js';
 import { normalizeKey } from '../catalog.keys.js';
 import { sweepIsSafe, type SweepOutcome } from './catalog.sweep.guard.js';
 
@@ -22,6 +23,9 @@ const DURATION_TOLERANCE_MS = 3_000;
  * job forever.
  */
 const MAX_MERGE_HOPS = 8;
+
+/** How many keys one statement of {@link CatalogResolverRepository.findTracks} asks about. */
+const LOOKUPS_A_STATEMENT = 1_000;
 
 /** Canonical tables carrying `merged_into_id`. */
 type MergeableTable = 'deadair.artists' | 'deadair.albums' | 'deadair.tracks';
@@ -66,6 +70,18 @@ export interface TrackIdentity {
     trackNumber?: number;
     /** Which disc of that album, from 1. */
     discNumber?: number;
+}
+
+/** One record to look for in the library: what it is, and the provider's copy it was read from, if any. */
+export interface TrackLookup {
+    identity: TrackIdentity;
+    origin?: { pluginId: string; externalId: string };
+}
+
+/** A canonical row as a lookup lands on it, before its merges are followed. */
+interface MergeableRow {
+    id: string;
+    mergedIntoId: Nullable<string>;
 }
 
 /** A canonical track competing to be the match for an incoming item. */
@@ -278,6 +294,58 @@ export class CatalogResolverRepository extends DataRepository {
         if (!artistId) return undefined;
 
         return this.findByKeys(artistId, identity);
+    }
+
+    /**
+     * The canonical track each of these refers to, if the library already has it, in the order asked.
+     *
+     * {@link findTrackSource} then {@link findTrack} for every entry, many to a statement: a list of
+     * records asked about one at a time is up to four round trips each, which for a station's worth of
+     * playlists is minutes inside one request. Each rung is asked only about the entries the rung
+     * before it left, and the answer for an entry MUST be the one the pair above gives it alone. The
+     * two share `chooseTrackCandidate` and the same orderings for that reason, and
+     * `catalog.resolver.batch.test.ts` holds them to it, so a rung added to one is added to both.
+     */
+    async findTracks(wanted: readonly TrackLookup[]): Promise<(string | undefined)[]> {
+        const found = new Array<string | undefined>(wanted.length).fill(undefined);
+
+        const copies = new Map<string, Set<string>>();
+        for await (const { origin } of inTurns(wanted)) {
+            if (origin !== undefined) gather(copies, origin.pluginId, origin.externalId);
+        }
+        const bound = await this.tracksBySource(copies);
+
+        const isrcs = new Set<string>();
+        for await (const [index, { identity, origin }] of inTurns(wanted.entries())) {
+            if (origin !== undefined) found[index] = bound.get(origin.pluginId)?.get(origin.externalId);
+            if (found[index] === undefined && identity.isrc) isrcs.add(identity.isrc);
+        }
+        const claimed = await this.tracksByIsrc(isrcs);
+
+        const named: { index: number; identity: TrackIdentity; artistKey: string; titleKey: string }[] = [];
+        for await (const [index, { identity }] of inTurns(wanted.entries())) {
+            if (found[index] !== undefined) continue;
+            if (identity.isrc) found[index] = claimed.get(identity.isrc);
+            const artist = identity.artists[0];
+            if (found[index] !== undefined || !artist) continue;
+            // An empty title key matches every untitled track by the artist; see `findByKeys`.
+            const titleKey = normalizeKey(identity.title);
+            if (titleKey.length > 0) named.push({ index, identity, artistKey: normalizeKey(artist), titleKey });
+        }
+        const artists = await this.artistsByKey(new Set(named.map(entry => entry.artistKey)));
+
+        const titles = new Map<string, Set<string>>();
+        for (const { artistKey, titleKey } of named) {
+            const artistId = artists.get(artistKey);
+            if (artistId !== undefined) gather(titles, artistId, titleKey);
+        }
+        const candidates = await this.candidatesByKeys(titles);
+
+        for await (const { index, identity, artistKey, titleKey } of inTurns(named)) {
+            const artistId = artists.get(artistKey);
+            if (artistId !== undefined) found[index] = this.choose(identity, candidates.get(artistId)?.get(titleKey) ?? []);
+        }
+        return found;
     }
 
     /**
@@ -589,6 +657,7 @@ export class CatalogResolverRepository extends DataRepository {
             .select(['deadair.tracks.id', 'deadair.tracks.mergedIntoId'])
             .where('deadair.trackSources.isrc', '=', isrc)
             .orderBy('deadair.tracks.createdAt', 'asc')
+            .orderBy('deadair.tracks.id', 'asc')
             .executeTakeFirst();
         return row ? this.followMerge('deadair.tracks', row) : undefined;
     }
@@ -618,13 +687,115 @@ export class CatalogResolverRepository extends DataRepository {
             .where('titleKey', '=', titleKey)
             .where('mergedIntoId', 'is', null)
             .orderBy('createdAt', 'asc')
+            // Two rows written in one transaction share a `created_at`, and "the oldest" has to be the
+            // same one every time it is asked.
+            .orderBy('id', 'asc')
             .execute();
 
+        return this.choose(track, candidates);
+    }
+
+    /** Which of these a record is, saying so when it was a judgement. */
+    private choose(track: TrackIdentity, candidates: readonly TrackCandidate[]): string | undefined {
         const chosen = chooseTrackCandidate(candidates, track.durationMs);
         if (chosen && chosen.by !== 'only') {
             this.logger.debug('resolved an ambiguous title', { title: track.title, candidates: candidates.length, chosen: chosen.id, by: chosen.by });
         }
         return chosen?.id;
+    }
+
+    // The four reads behind `findTracks`. Each binds its keys as one array rather than one parameter
+    // apiece, and orders as the lookup it batches does.
+
+    /** The track each provider's copy is bound to, by plugin and then by the plugin's own id. */
+    private async tracksBySource(copies: ReadonlyMap<string, ReadonlySet<string>>): Promise<Map<string, Map<string, string>>> {
+        const bound = new Map<string, Map<string, string>>();
+        for (const [pluginId, externalIds] of copies) {
+            const rows: (MergeableRow & { key: string })[] = [];
+            for (const chunk of chunksOf(externalIds)) {
+                const read = await this.db
+                    .selectFrom('deadair.trackSources')
+                    .innerJoin('deadair.tracks', 'deadair.tracks.id', 'deadair.trackSources.trackId')
+                    .select(['deadair.trackSources.externalId as key', 'deadair.tracks.id', 'deadair.tracks.mergedIntoId'])
+                    .where('deadair.trackSources.pluginId', '=', pluginId)
+                    .where(sql<boolean>`deadair.track_sources.external_id = any(${chunk}::text[])`)
+                    .execute();
+                for (const row of read) rows.push(row);
+            }
+            bound.set(pluginId, await this.survivors('deadair.tracks', rows));
+        }
+        return bound;
+    }
+
+    /** The track claiming each isrc: the oldest, where several do. */
+    private async tracksByIsrc(isrcs: ReadonlySet<string>): Promise<Map<string, string>> {
+        const rows: (MergeableRow & { key: string })[] = [];
+        for (const chunk of chunksOf(isrcs)) {
+            const read = await this.db
+                .selectFrom('deadair.trackSources')
+                .innerJoin('deadair.tracks', 'deadair.tracks.id', 'deadair.trackSources.trackId')
+                .select(['deadair.trackSources.isrc as key', 'deadair.tracks.id', 'deadair.tracks.mergedIntoId'])
+                .where(sql<boolean>`deadair.track_sources.isrc = any(${chunk}::text[])`)
+                .orderBy('deadair.tracks.createdAt', 'asc')
+                .orderBy('deadair.tracks.id', 'asc')
+                .execute();
+            for (const { key, ...row } of read) if (key != null) rows.push({ key, ...row });
+        }
+        return this.survivors('deadair.tracks', rows);
+    }
+
+    /** The artist under each match key. */
+    private async artistsByKey(artistKeys: ReadonlySet<string>): Promise<Map<string, string>> {
+        const rows: (MergeableRow & { key: string })[] = [];
+        for (const chunk of chunksOf(artistKeys)) {
+            const read = await this.db
+                .selectFrom('deadair.artists')
+                .select(['artistKey as key', 'id', 'mergedIntoId'])
+                .where(sql<boolean>`artist_key = any(${chunk}::text[])`)
+                .execute();
+            for (const row of read) rows.push(row);
+        }
+        return this.survivors('deadair.artists', rows);
+    }
+
+    /** The tracks under each artist and title key, oldest first, as `findByKeys` reads them. */
+    private async candidatesByKeys(titles: ReadonlyMap<string, ReadonlySet<string>>): Promise<Map<string, Map<string, TrackCandidate[]>>> {
+        const pairs = [...titles].flatMap(([artistId, titleKeys]) => [...titleKeys].map(titleKey => ({ artistId, titleKey })));
+        const candidates = new Map<string, Map<string, TrackCandidate[]>>();
+        for (const chunk of chunksOf(pairs)) {
+            const read = await this.db
+                .selectFrom('deadair.tracks')
+                .select(['id', 'durationMs', 'artistId', 'titleKey'])
+                .where(
+                    sql<boolean>`(artist_id, title_key) in (
+                        select * from unnest(${chunk.map(pair => pair.artistId)}::uuid[], ${chunk.map(pair => pair.titleKey)}::text[])
+                    )`,
+                )
+                .where('mergedIntoId', 'is', null)
+                .orderBy('createdAt', 'asc')
+                .orderBy('id', 'asc')
+                .execute();
+            for (const { id, durationMs, artistId, titleKey } of read) {
+                const byTitle = candidates.get(artistId) ?? new Map<string, TrackCandidate[]>();
+                candidates.set(artistId, byTitle);
+                const same = byTitle.get(titleKey);
+                if (same === undefined) byTitle.set(titleKey, [{ id, durationMs }]);
+                else same.push({ id, durationMs });
+            }
+        }
+        return candidates;
+    }
+
+    /**
+     * The surviving row under each key, which is the first row given for it. Merges are followed one
+     * row at a time, because a merged row is rare and a second walk of the chain could disagree.
+     */
+    private async survivors(table: MergeableTable, rows: readonly (MergeableRow & { key: string })[]): Promise<Map<string, string>> {
+        const surviving = new Map<string, string>();
+        for (const row of rows) {
+            if (!surviving.has(row.key)) surviving.set(row.key, await this.followMerge(table, row));
+        }
+        return surviving;
     }
 
     /**
@@ -705,7 +876,7 @@ export class CatalogResolverRepository extends DataRepository {
      * never the dangling pointer itself: handing that back would look like a
      * valid id right up until a foreign key rejected it.
      */
-    private async followMerge(table: MergeableTable, row: { id: string; mergedIntoId: Nullable<string> }): Promise<string> {
+    private async followMerge(table: MergeableTable, row: MergeableRow): Promise<string> {
         let current = row;
         for (let hop = 0; hop < MAX_MERGE_HOPS; hop++) {
             if (current.mergedIntoId == null) return current.id;
@@ -720,4 +891,17 @@ export class CatalogResolverRepository extends DataRepository {
         this.logger.error('merge chain did not terminate', { table, from: row.id, stoppedAt: current.id, hops: MAX_MERGE_HOPS });
         return current.id;
     }
+}
+
+/** Adds a value to the set kept under a key. */
+function gather(sets: Map<string, Set<string>>, key: string, value: string): void {
+    const held = sets.get(key);
+    if (held === undefined) sets.set(key, new Set([value]));
+    else held.add(value);
+}
+
+/** These, at most {@link LOOKUPS_A_STATEMENT} at a time. */
+function* chunksOf<T>(values: Iterable<T>): Generator<T[]> {
+    const all = [...values];
+    for (let start = 0; start < all.length; start += LOOKUPS_A_STATEMENT) yield all.slice(start, start + LOOKUPS_A_STATEMENT);
 }

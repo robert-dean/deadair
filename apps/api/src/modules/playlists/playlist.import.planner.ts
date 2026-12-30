@@ -1,13 +1,14 @@
 import { Injectable } from 'injectkit';
 import { CatalogResolverRepository } from '#modules/catalog/ingest/catalog.resolver.repository.js';
+import { inTurns } from '#modules/shared/in.turns.js';
 import type { NewPlaylistRow, PlaylistSnapshot } from './station.playlists.repository.js';
 import type { PlaylistImportEntry, PlaylistImportPlan } from './types/station.playlists.types.js';
 
 /**
  * The most records one import takes.
  *
- * Every entry costs up to three catalog reads inside the request, so this bounds how long an operator
- * waits on a preview. Beyond it the source is cut rather than refused, and the plan says so: a long
+ * This bounds what one paste, link or upload can make an operator wait on and read through before
+ * agreeing to it. Beyond it the source is cut rather than refused, and the plan says so: a long
  * list is a real thing to want, and its first thousand records are still a playlist.
  */
 export const MAX_IMPORT_ENTRIES = 1000;
@@ -44,7 +45,8 @@ export interface PlannedImport {
  *
  * It only ever LOOKS. The library is asked whether it holds each record, by the provider copy first
  * when the source names one (an exact answer to an exact question) and then by the resolver's own
- * keys, which are the ones `PickResolver` and the play history already agree on. Nothing is
+ * keys, which are the ones `PickResolver` and the play history already agree on. It is asked about the
+ * whole list at once, many records to a statement (`findTracks`). Nothing is
  * searched for at a provider and nothing is ingested: a preview an operator is waiting on must not
  * cost a search per miss, and a record found here is one the station already has.
  */
@@ -63,8 +65,12 @@ export class PlaylistImportPlanner {
         const planned: PlaylistImportEntry[] = [];
         const rows: NewPlaylistRow[] = [];
 
-        for (const [position, entry] of entries.entries()) {
-            const trackId = await this.find(entry);
+        const held = await this.resolver.findTracks(
+            entries.map(entry => ({ identity: snapshotOf(entry), ...(entry.origin === undefined ? {} : { origin: entry.origin }) })),
+        );
+
+        for await (const [position, entry] of inTurns(entries.entries())) {
+            const trackId = held[position];
             const described = { position, title: entry.title, artists: entry.artists };
 
             if (trackId !== undefined) {
@@ -91,14 +97,6 @@ export class PlaylistImportPlanner {
             },
             rows,
         };
-    }
-
-    private async find(entry: PlaylistImportEntryInput): Promise<string | undefined> {
-        if (entry.origin !== undefined) {
-            const bound = await this.resolver.findTrackSource(entry.origin.pluginId, entry.origin.externalId);
-            if (bound !== undefined) return bound;
-        }
-        return this.resolver.findTrack(snapshotOf(entry));
     }
 }
 

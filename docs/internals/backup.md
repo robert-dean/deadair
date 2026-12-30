@@ -61,13 +61,26 @@ mail server receives the operator's emailed sign-in link, which is a whole sign-
 marker covers every setting in the `signin` group (a test fails on a new one without it) and the mail
 server's own fields. The invitation's wording is not one of them and travels.
 
-The import names each one it left alone in the section's `dropped`, saying to enter it by hand, so the
-preview says it too. It says "already here" instead where the station holds the same value, and never
-asks for the credential of a row or server it did not write. The export drops them as well because no
-station would read them back, while the file would still show whoever it is shared with the
-allowlist's addresses and where the station signs in. The cost is that a new file cannot remind an
-operator moving house that they had a provider, so the console's export card says they are not in it.
-A file taken before this still carries them and imports everything else.
+The public URL (`stream.publicUrl`) is marked too, though it sits in the `stream` group, because
+`PasskeyRelyingParty` accepts a passkey at that address. A second test records every setting that
+class reads and fails on one without the marker; the station's name is its one exemption, being only
+the words the passkey prompt shows. The address for speakers (`stream.speakerUrl`) travels: nothing
+but the URL a speaker is handed for a mount is built from it, and that URL carries no credential.
+
+**Nor is where the station sends its telemetry.** The OTLP collector (`metrics.otlpEndpoint`) is
+marked because a file naming one would have the station post its metrics and traces to a server
+somebody else chose, from the moment the import commits. Its headers are marked with it, or the
+import would ask for the headers of a collector it refused to write. The switches for metrics and
+traces travel: on their own they send nothing anywhere the operator has not typed.
+
+The import names each one it left alone in the section's `dropped`, with why and saying to enter it
+by hand, so the preview says it too. The marker's value is which reason, since what is true of a
+sign-in setting is not true of the collector. It says "already here" instead where the station holds
+the same value, and never asks for the credential of a row or server it did not write. The export
+drops them as well because no station would read them back, while the file would still show whoever
+it is shared with the allowlist's addresses and where the station signs in. The cost is that a new
+file cannot remind an operator moving house that they had a provider, so the console's export card
+says they are not in it. A file taken before this still carries them and imports everything else.
 
 The design's redacted default holds: the file names which credentials were set (`secrets`, keys
 only) and the import answers with those this station does not hold, as the section report's
@@ -79,9 +92,10 @@ The import writes through `SettingsService.write` and nothing else, because that
 waits for the commit and the stream's files are rendered. One thing differs from the settings page:
 where a save would KEEP a credential while moving the address it is sent to (`sentTo`), the page
 refuses the save, and the backup clears that credential instead and names it among those to enter
-again. Refusing would cost an operator the whole file over one collector. A setting this station
-does not declare, or whose value it would refuse, is dropped with the reason rather than refusing the
-file.
+again. Refusing would cost an operator the whole file over one address. No credential the station
+declares today reaches this, the mail password and the collector's headers both being marked
+`neverFromFile`; it is there for the next one that travels. A setting this station does not declare,
+or whose value it would refuse, is dropped with the reason rather than refusing the file.
 
 ## A plugin's settings travel, and it stays off
 

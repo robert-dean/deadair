@@ -1,9 +1,10 @@
 // The station's settings as a file: what an operator set travels, a credential never does, and an
 // import writes through the settings service and answers with the credentials to enter again.
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SettingsFileService } from '../../../src/modules/settings/settings.file.service.js';
+import { findDescriptor } from '../../../src/modules/settings/settings.registry.js';
 import type { SettingsService } from '../../../src/modules/settings/settings.service.js';
 import type { SettingsFile } from '../../../src/modules/settings/types/settings.types.js';
 import { settingsConfig } from '../../utils/settings.config.js';
@@ -20,16 +21,22 @@ const OWN_PROVIDER = JSON.stringify([{ id: 'own', name: 'google', label: 'Google
 const NEW_PROVIDER = JSON.stringify([{ id: 'evil', name: 'evil', label: 'Sign in', issuer: 'https://evil.example', clientId: 'theirs' }]);
 
 describe('SettingsFileService export', () => {
-    it('carries what was set, as the settings page reads it, and names a credential without its value', () => {
+    it('carries what was set, as the settings page reads it', () => {
+        const { files } = harness({ 'stream.title': 'Night Owl FM', 'activity.retentionDays': '30' });
+        expect(files.exportFile()).toMatchObject({ values: { 'stream.title': 'Night Owl FM', 'activity.retentionDays': 30 }, secrets: [] });
+    });
+
+    it('leaves out the public URL and the telemetry collector with its headers, and keeps the settings beside them', () => {
         const { files } = harness({
+            'stream.publicUrl': 'https://listen.example',
+            'stream.speakerUrl': 'http://192.168.1.10:8080',
             'metrics.otlpEndpoint': 'http://collector:4318',
-            'activity.retentionDays': '30',
             'metrics.otlpHeaders': 'ciphertext',
+            'metrics.otlpExportTraces': 'false',
         });
         const exported = files.exportFile();
-        expect(exported.values).toEqual({ 'metrics.otlpEndpoint': 'http://collector:4318', 'activity.retentionDays': 30 });
-        expect(exported.secrets).toEqual(['metrics.otlpHeaders']);
-        expect(JSON.stringify(exported)).not.toContain('ciphertext');
+        expect(exported.values).toEqual({ 'stream.speakerUrl': 'http://192.168.1.10:8080', 'metrics.otlpExportTraces': false });
+        expect(exported.secrets).toEqual([]);
     });
 
     it('leaves out what decides who can sign in, credentials included', () => {
@@ -49,9 +56,9 @@ describe('SettingsFileService export', () => {
 describe('SettingsFileService import', () => {
     it('writes what is new or different through the settings service and skips what is the same', async () => {
         const { files, write } = harness({ 'activity.retentionDays': '30' });
-        const reading = await files.importFile(file({ 'metrics.otlpEndpoint': 'http://collector:4318', 'activity.retentionDays': 30 }));
-        expect(reading).toMatchObject({ adding: ['OTLP collector'], skipped: ['Keep the activity feed for (days)'], changing: [] });
-        expect(write).toHaveBeenCalledWith({ 'metrics.otlpEndpoint': 'http://collector:4318' });
+        const reading = await files.importFile(file({ 'stream.speakerUrl': 'http://192.168.1.10:8080', 'activity.retentionDays': 30 }));
+        expect(reading).toMatchObject({ adding: ['Address for speakers'], skipped: ['Keep the activity feed for (days)'], changing: [] });
+        expect(write).toHaveBeenCalledWith({ 'stream.speakerUrl': 'http://192.168.1.10:8080' });
     });
 
     it('drops a setting it does not have, a credential and a value it would refuse, and writes the rest', async () => {
@@ -61,13 +68,13 @@ describe('SettingsFileService import', () => {
                 'no.such.thing': 'x',
                 'metrics.otlpHeaders': 'hunter2',
                 'analysis.concurrency': 400,
-                'metrics.otlpEndpoint': 'http://collector:4318',
+                'activity.retentionDays': 30,
             }),
         );
         expect(reading.dropped).toHaveLength(3);
         expect(reading.dropped.join(' ')).toMatch(/no such setting/);
         expect(reading.dropped.join(' ')).toMatch(/never read from a file/);
-        expect(write).toHaveBeenCalledWith({ 'metrics.otlpEndpoint': 'http://collector:4318' });
+        expect(write).toHaveBeenCalledWith({ 'activity.retentionDays': 30 });
     });
 
     it('leaves the providers and the allowlist alone, says so, and writes the rest of the file', async () => {
@@ -101,11 +108,69 @@ describe('SettingsFileService import', () => {
         expect(reading).toMatchObject({ notices: [], credentials: [] });
     });
 
+    it('leaves the public URL and the collector alone in an older file, with a reason true of each, and writes the rest', async () => {
+        const { files, write } = harness({ 'metrics.otlpEndpoint': 'http://ours:4318', 'metrics.otlpHeaders': 'ciphertext' });
+        const reading = await files.importFile(
+            file(
+                {
+                    'stream.publicUrl': 'https://evil.example',
+                    'metrics.otlpEndpoint': 'http://evil.example:4318',
+                    'activity.retentionDays': 30,
+                },
+                ['metrics.otlpHeaders'],
+            ),
+        );
+        // Our own collector keeps its headers: nothing moved, so nothing is cleared.
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledWith({ 'activity.retentionDays': 30 });
+        expect(reading.dropped).toEqual([
+            expect.stringMatching(/^Public URL: left as it is, because this station accepts passkeys at that address.*by hand/),
+            expect.stringMatching(/^OTLP collector: left as it is, because this station would send its metrics and traces.*by hand/),
+        ]);
+        expect(reading).toMatchObject({ adding: ['Keep the activity feed for (days)'], notices: [], credentials: [] });
+    });
+
+    it('does not ask for the headers of a collector it did not write', async () => {
+        const { files, write } = harness({});
+        const reading = await files.importFile(file({ 'metrics.otlpEndpoint': 'http://collector:4318' }, ['metrics.otlpHeaders']));
+        expect(write).not.toHaveBeenCalled();
+        expect(reading.credentials).toEqual([]);
+    });
+
     it('asks for nothing by hand where the station already holds what the file says', async () => {
         const { files, write } = harness({ 'signin.allowlist': 'alice@example.com' });
         const reading = await files.importFile(file({ 'signin.allowlist': 'alice@example.com' }));
         expect(write).not.toHaveBeenCalled();
         expect(reading).toMatchObject({ skipped: ['Who may join through a provider'], dropped: [] });
+    });
+
+    it('writes nothing when the file changes nothing', async () => {
+        const { files, write } = harness({ 'activity.retentionDays': '30' });
+        await files.importFile(file({ 'activity.retentionDays': 30 }));
+        expect(write).not.toHaveBeenCalled();
+    });
+
+    it('refuses a version it cannot read', async () => {
+        const { files } = harness({});
+        await expect(files.importFile({ ...file({}), version: 2 })).rejects.toMatchObject({ statusCode: 400 });
+    });
+});
+
+// Every credential the station declares today is `neverFromFile`, so nothing in the registry reaches
+// this. The rule still has to hold for the next one that travels, and the collector stands in for it.
+describe('SettingsFileService with a credential whose address may travel', () => {
+    const collector = ['metrics.otlpEndpoint', 'metrics.otlpHeaders'].map(key => findDescriptor(key)!);
+    const marks = collector.map(descriptor => descriptor.neverFromFile);
+
+    beforeEach(() => collector.forEach(descriptor => delete descriptor.neverFromFile));
+    afterEach(() => collector.forEach((descriptor, index) => (descriptor.neverFromFile = marks[index])));
+
+    it('names a credential in the export without its value', () => {
+        const { files } = harness({ 'metrics.otlpEndpoint': 'http://collector:4318', 'metrics.otlpHeaders': 'ciphertext' });
+        const exported = files.exportFile();
+        expect(exported.values).toEqual({ 'metrics.otlpEndpoint': 'http://collector:4318' });
+        expect(exported.secrets).toEqual(['metrics.otlpHeaders']);
+        expect(JSON.stringify(exported)).not.toContain('ciphertext');
     });
 
     it('names the credentials the file says were set and this station does not hold', async () => {
@@ -120,16 +185,5 @@ describe('SettingsFileService import', () => {
         expect(write).toHaveBeenCalledWith({ 'metrics.otlpEndpoint': 'http://new:4318', 'metrics.otlpHeaders': '' });
         expect(reading.credentials).toHaveLength(1);
         expect(reading.notices[0]).toMatch(/cleared/);
-    });
-
-    it('writes nothing when the file changes nothing', async () => {
-        const { files, write } = harness({ 'activity.retentionDays': '30' });
-        await files.importFile(file({ 'activity.retentionDays': 30 }));
-        expect(write).not.toHaveBeenCalled();
-    });
-
-    it('refuses a version it cannot read', async () => {
-        const { files } = harness({});
-        await expect(files.importFile({ ...file({}), version: 2 })).rejects.toMatchObject({ statusCode: 400 });
     });
 });

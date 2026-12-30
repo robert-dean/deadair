@@ -116,7 +116,7 @@ export const settings = {
             title: 'Take a backup',
             intro: 'Everything you have set up, as one file: settings, plugins, characters, playlists, the clock, the timetable and the rest. The music itself stays with your providers, and the listening history stays here.',
             footnote:
-                'Passwords, keys and account connections are never in the file. It names which ones were set, so an import can tell you what to enter again. The sign-in and mail server settings are not in it either: on another station you set those up by hand.',
+                'Passwords, keys and account connections are never in the file. It names which ones were set, so an import can tell you what to enter again. The sign-in and mail server settings, the public URL and the telemetry collector are not in it either: on another station you set those up by hand.',
             button: 'Download backup',
             failedTitle: 'The backup was not taken',
             failed: 'The station did not answer with a file.',

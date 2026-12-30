@@ -5,9 +5,13 @@
 
 import { randomBytes } from 'node:crypto';
 import { EncryptionProvider } from '@maroonedsoftware/encryption';
-import { describe, expect, it } from 'vitest';
+import type { ServerKitContext } from '@maroonedsoftware/koa';
+import { describe, expect, it, vi } from 'vitest';
 import { sentToProblems } from '@deadair/plugin-sdk';
 
+import { ANDROID_FACET_PREFIX } from '../../../src/modules/authentication/android.apps.js';
+import { APP_ORIGIN_HEADER, PasskeyRelyingParty } from '../../../src/modules/authentication/passkey.relying.party.js';
+import { SIGNIN_KEYS } from '../../../src/modules/authentication/signin.settings.js';
 import { MAIL_KEYS } from '../../../src/modules/mail/mail.settings.js';
 import { AIR_MODE_KEY, AIR_MODES, DEFAULT_AIR_MODE, parseAirMode } from '../../../src/modules/playout/air.mode.js';
 import {
@@ -72,6 +76,41 @@ describe('the settings registry', () => {
         );
 
         expect(unmarked.map(descriptor => descriptor.key)).toEqual([]);
+    });
+
+    // A passkey is accepted at an address read from these, whatever group the console draws them in.
+    // The keys are recorded as the real code reads them, so a setting it starts reading is covered.
+    it('marks every setting passkey sign-in reads as never read from a file', () => {
+        // The words the passkey prompt shows, which decide nothing. The station's name should travel.
+        const EXEMPT_DISPLAY_ONLY: readonly string[] = [STREAM_KEYS.title];
+
+        const read = new Set<string>();
+        const signInWith = (headers: Record<string, string>) => {
+            const { config } = settingsConfig({ SPA_BASE_URL: 'https://radio.example' });
+            const get = vi.spyOn(config, 'get');
+            const context = { get: (name: string) => headers[name] ?? '' } as unknown as ServerKitContext;
+            const party = new PasskeyRelyingParty(context, config);
+            return {
+                party,
+                record: () => get.mock.calls.forEach(([key]) => read.add(String(key))),
+            };
+        };
+
+        const browser = signInWith({ origin: 'https://radio.example' });
+        browser.party.resolve();
+        browser.record();
+        const app = signInWith({ [APP_ORIGIN_HEADER]: `${ANDROID_FACET_PREFIX}unknown` });
+        expect(() => app.party.resolveForAssertion()).toThrow();
+        app.record();
+
+        // Both paths were walked, or the check below would pass by reading nothing.
+        expect([...read]).toEqual(expect.arrayContaining([STREAM_KEYS.publicUrl, SIGNIN_KEYS.androidCertificates]));
+
+        const unmarked = [...read].filter(key => {
+            const descriptor = findDescriptor(key);
+            return descriptor !== undefined && !descriptor.neverFromFile && !EXEMPT_DISPLAY_ONLY.includes(key);
+        });
+        expect(unmarked).toEqual([]);
     });
 
     it('puts every descriptor in a group the console draws', () => {

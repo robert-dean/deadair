@@ -278,8 +278,9 @@ part, and takes one in by asking for the preview as soon as the file is chosen a
 is ticked or unticked, then a separate Import that sends exactly what was previewed. A tick drops the
 answer on screen and cancels the preview in flight at once, and the station is asked once the ticking
 pauses, so Import is only ever offered for the parts it was previewed with. A preview the station had
-already started runs on after being cancelled ("One at a time", above), so the console waits out the busy
-refusal it caused itself, asking again for up to two minutes, and shows any other straight away. The credentials
+already started runs on after being cancelled ("One at a time", above), and a refusal does not say whose
+backup is running. So once the console has cancelled one, it takes a busy refusal for its own doing until
+a preview next succeeds, asking again for up to two minutes. One met without that is shown straight away. The credentials
 every part asks for again are gathered above the per-part answers, where they will be seen. A list in
 an answer shows its first 200 names and counts the rest, because a big station's ratings are more rows
 than a browser will draw. Its

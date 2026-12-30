@@ -9,7 +9,7 @@ import { PluginRegistry } from '#modules/plugins/plugin.registry.js';
 import { pluginsWith } from '#modules/plugins/plugin.selection.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { PlaylistsService } from './playlists.service.js';
-import { PlaylistImportPlanner, type PlaylistImportEntrySource } from './playlist.import.planner.js';
+import { PlaylistImportPlanner, type PlaylistImportEntrySource, type PlaylistImportOptions } from './playlist.import.planner.js';
 import { StationPlaylistsRepository } from './station.playlists.repository.js';
 import { toStationPlaylist } from './station.playlists.service.js';
 import type { PlaylistImportInput, PlaylistImportPlan, PlaylistImportResult } from './types/station.playlists.types.js';
@@ -49,7 +49,7 @@ export class PlaylistImportService {
 
     /** What this source would become here. Writes nothing. */
     async preview(input: PlaylistImportInput): Promise<PlaylistImportPlan> {
-        const { plan } = await this.planner.plan(await this.sourceOf(input), input.name);
+        const { plan } = await this.planner.plan(await this.sourceOf(input), nameFrom(input));
         return plan;
     }
 
@@ -58,10 +58,13 @@ export class PlaylistImportService {
      *
      * All or nothing, because the request runs in one transaction: the preview is what an operator
      * agreed to, and a playlist that landed half way is the one outcome nothing described.
+     *
+     * `whole` is the backup's, and is a second argument rather than a field of the input so that no
+     * request body can ask for it. See {@link PlaylistImportOptions.whole}.
      */
-    async import(input: PlaylistImportInput): Promise<PlaylistImportResult> {
+    async import(input: PlaylistImportInput, options: Pick<PlaylistImportOptions, 'whole'> = {}): Promise<PlaylistImportResult> {
         const source = await this.sourceOf(input);
-        const { plan, rows } = await this.planner.plan(source, input.name);
+        const { plan, rows } = await this.planner.plan(source, { ...options, ...nameFrom(input) });
 
         const id = await this.playlists.create(
             { name: plan.name, prompt: source.prompt, ...(source.originPluginId === undefined ? {} : { originPluginId: source.originPluginId }) },
@@ -160,3 +163,5 @@ export class PlaylistImportService {
         };
     }
 }
+
+const nameFrom = (input: PlaylistImportInput): { name?: string } => (input.name === undefined ? {} : { name: input.name });

@@ -4,9 +4,10 @@ import type { JobBroker } from '@maroonedsoftware/jobbroker';
 import type { Logger } from '@maroonedsoftware/logger';
 
 import { PlaylistImportService } from '../../../src/modules/playlists/playlist.import.service.js';
-import type { PlaylistImportPlanner, PlannedImport } from '../../../src/modules/playlists/playlist.import.planner.js';
-import type { StationPlaylistsRepository } from '../../../src/modules/playlists/station.playlists.repository.js';
-import { PLAYLIST_FILE_FORMAT } from '../../../src/modules/playlists/playlist.file.js';
+import { MAX_IMPORT_ENTRIES, PlaylistImportPlanner, type PlannedImport } from '../../../src/modules/playlists/playlist.import.planner.js';
+import type { StationPlaylistRowTrack, StationPlaylistsRepository } from '../../../src/modules/playlists/station.playlists.repository.js';
+import { fileTrackOf, PLAYLIST_FILE_FORMAT } from '../../../src/modules/playlists/playlist.file.js';
+import type { CatalogResolverRepository } from '../../../src/modules/catalog/ingest/catalog.resolver.repository.js';
 import type { PlaylistsService } from '../../../src/modules/playlists/playlists.service.js';
 import type { PluginRegistry } from '../../../src/modules/plugins/plugin.registry.js';
 
@@ -17,16 +18,17 @@ interface Providers {
     claims?: Record<string, (url: string) => string | undefined>;
 }
 
-function build(planned: PlannedImport, providers: Providers = {}) {
-    const planner = { plan: vi.fn(async () => planned) } as unknown as PlaylistImportPlanner;
+/** Over a plan already decided, or over a planner to decide one. */
+function build(planned: PlannedImport | PlaylistImportPlanner, providers: Providers = {}) {
+    const planner = planned instanceof PlaylistImportPlanner ? planned : ({ plan: vi.fn(async () => planned) } as unknown as PlaylistImportPlanner);
     const playlists = {
         create: vi.fn(async () => 'pl-1'),
         find: vi.fn(async () => ({
             id: 'pl-1',
-            name: planned.plan.name,
+            name: 'Late night',
             prompt: '',
-            trackCount: planned.rows.length,
-            resolvedCount: planned.plan.matched,
+            trackCount: 0,
+            resolvedCount: 0,
             createdAt: DateTime.utc(),
             updatedAt: DateTime.utc(),
         })),
@@ -101,6 +103,39 @@ describe('PlaylistImportService.import', () => {
     });
 });
 
+describe('PlaylistImportService.import, of a playlist longer than an import by hand takes', () => {
+    const resolver = { findTracks: async (wanted: unknown[]) => wanted.map((_, n) => (n % 2 === 0 ? `track-${n}` : undefined)) };
+    const station = Array.from({ length: 3_500 }, (_, position): StationPlaylistRowTrack => ({
+        id: `row-${position}`,
+        position,
+        title: `Record ${position}`,
+        artists: ['Somebody'],
+    }));
+    const exported = { ...file, tracks: station.map(fileTrackOf) };
+
+    /** What each row written stands for, by its place in the list. */
+    const written = (playlists: StationPlaylistsRepository) =>
+        vi.mocked(playlists.create).mock.calls[0]![1].map(row => (row.trackId === undefined ? row.snapshot.title : row.trackId));
+
+    it('writes every record back in its place when a backup asks for it whole', async () => {
+        const { service, playlists } = build(new PlaylistImportPlanner(resolver as unknown as CatalogResolverRepository));
+
+        const { plan } = await service.import({ file: exported }, { whole: true });
+
+        expect(plan.notices).toEqual([]);
+        expect(written(playlists)).toEqual(station.map(({ position }) => (position % 2 === 0 ? `track-${position}` : `Record ${position}`)));
+    });
+
+    it('cuts the same file imported on its own, and says so', async () => {
+        const { service, playlists } = build(new PlaylistImportPlanner(resolver as unknown as CatalogResolverRepository));
+
+        const { plan } = await service.import({ file: exported });
+
+        expect(written(playlists)).toHaveLength(MAX_IMPORT_ENTRIES);
+        expect(plan.notices).toEqual([expect.stringContaining('names 3500 records')]);
+    });
+});
+
 describe('PlaylistImportService.preview, from a provider', () => {
     it('reads a pasted link through whichever provider claims it, carrying each copy for the planner', async () => {
         const { service, planner, providerPlaylists } = build(
@@ -133,7 +168,7 @@ describe('PlaylistImportService.preview, from a provider', () => {
                 notices: [],
                 originPluginId: 'deadair.spotify',
             },
-            undefined,
+            {},
         );
     });
 

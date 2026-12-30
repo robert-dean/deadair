@@ -3,7 +3,7 @@
 // created while deciding.
 
 import { describe, expect, it, vi } from 'vitest';
-import type { CatalogResolverRepository } from '../../../src/modules/catalog/ingest/catalog.resolver.repository.js';
+import type { CatalogResolverRepository, TrackLookup } from '../../../src/modules/catalog/ingest/catalog.resolver.repository.js';
 import {
     MAX_IMPORT_ENTRIES,
     PlaylistImportPlanner,
@@ -20,8 +20,12 @@ interface Library {
 
 function build(library: Library = {}) {
     const resolver = {
-        findTrackSource: vi.fn(async (pluginId: string, externalId: string) => library.bindings?.[`${pluginId}:${externalId}`]),
-        findTrack: vi.fn(async (identity: { title: string }) => library.byIdentity?.[identity.title]),
+        findTracks: vi.fn(async (wanted: TrackLookup[]) =>
+            wanted.map(
+                ({ identity, origin }) =>
+                    (origin && library.bindings?.[`${origin.pluginId}:${origin.externalId}`]) ?? library.byIdentity?.[identity.title],
+            ),
+        ),
         ingestTrack: vi.fn(async () => {
             throw new Error('planning an import must never create a track');
         }),
@@ -62,27 +66,23 @@ describe('PlaylistImportPlanner.plan', () => {
         ]);
     });
 
-    it('asks for the provider copy first when the source names one', async () => {
+    it('asks about the whole list at once, naming the provider copy where the source does', async () => {
         const { planner, resolver } = build({ bindings: { 'deadair.spotify:sp-1': 'track-9' } });
 
-        const { plan } = await planner.plan(source([copy]));
+        const { plan } = await planner.plan(source([copy, named]));
 
-        expect(plan.entries[0]).toMatchObject({ outcome: 'matched', trackId: 'track-9' });
-        expect(resolver.findTrack).not.toHaveBeenCalled();
-    });
-
-    it('falls back to the resolver keys when the provider copy is not bound here', async () => {
-        const { planner } = build({ byIdentity: { Roads: 'track-4' } });
-
-        const { plan } = await planner.plan(source([copy]));
-
-        expect(plan.entries[0]).toMatchObject({ outcome: 'matched', trackId: 'track-4' });
+        expect(plan.entries.map(entry => entry.trackId)).toEqual(['track-9', undefined]);
+        expect(resolver.findTracks).toHaveBeenCalledTimes(1);
+        expect(resolver.findTracks).toHaveBeenCalledWith([
+            { identity: { title: 'Roads', artists: ['Portishead'] }, origin: copy.origin },
+            { identity: { title: 'Unfinished Sympathy', artists: ['Massive Attack'], durationMs: 308_000 } },
+        ]);
     });
 
     it('keeps the name the operator chose over the one the source gives', async () => {
         const { planner } = build();
 
-        const { plan } = await planner.plan(source([held]), 'Mine now');
+        const { plan } = await planner.plan(source([held]), { name: 'Mine now' });
 
         expect(plan.name).toBe('Mine now');
     });
@@ -95,6 +95,36 @@ describe('PlaylistImportPlanner.plan', () => {
 
         expect(rows).toHaveLength(MAX_IMPORT_ENTRIES);
         expect(plan.notices).toEqual([expect.stringContaining(`first ${MAX_IMPORT_ENTRIES}`)]);
+    });
+
+    it('takes every record in its place, with no notice, when asked for the source whole', async () => {
+        const { planner } = build({ byIdentity: { 'Record 0': 'first', 'Record 6999': 'last' } });
+        const many = Array.from({ length: 7_000 }, (_, n) => ({ title: `Record ${n}`, artists: ['Somebody'] }));
+
+        const { plan, rows } = await planner.plan(source(many), { whole: true });
+
+        expect(plan.notices).toEqual([]);
+        expect(plan).toMatchObject({ matched: 2, toLookUp: 6_998 });
+        expect(plan.entries.map(entry => entry.position)).toEqual(many.map((_, position) => position));
+        expect(rows[0]).toEqual({ trackId: 'first' });
+        expect(rows[4_321]).toEqual({ snapshot: { title: 'Record 4321', artists: ['Somebody'] } });
+        expect(rows[6_999]).toEqual({ trackId: 'last' });
+    });
+
+    it('gives the event loop a turn while it works through a long source', async () => {
+        const { planner } = build();
+        const many = Array.from({ length: 12_000 }, (_, n) => ({ title: `Record ${n}`, artists: ['Somebody'] }));
+        let turns = 0;
+        const count = () => {
+            turns++;
+            waiting = setImmediate(count);
+        };
+        let waiting = setImmediate(count);
+
+        await planner.plan(source(many), { whole: true });
+        clearImmediate(waiting);
+
+        expect(turns).toBeGreaterThanOrEqual(2);
     });
 
     it('says when a source names nothing at all', async () => {

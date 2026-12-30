@@ -177,6 +177,8 @@ describe('BackupService import', () => {
         const { service, playlistImport } = harness([' sunday ']);
         const report = await service.importBackup(file());
         expect(playlistImport.import).toHaveBeenCalledTimes(1);
+        // Whole, or a playlist past the limit of an import made by hand would lose its end.
+        expect(playlistImport.import).toHaveBeenCalledWith({ file: expect.objectContaining({ name: 'Late' }) }, { whole: true });
         const playlists = report.sections.find(section => section.section === 'playlists');
         expect(playlists).toMatchObject({ adding: ['Late'], skipped: ['Sunday'] });
         expect(playlists?.notices[0]).toMatch(/2 of its records are not in the library yet/);

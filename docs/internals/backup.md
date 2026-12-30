@@ -214,8 +214,8 @@ keeps the station on air (`CONTROL_TTL_S`, six seconds) and a lapse cuts the rec
 `RatingsFileService` gives the loop a turn every 5,000 opinions, and the two routes read their JSON without
 the bigint reviver the others carry, which was most of the parse and turned a song called `99n` into a
 number the contract refuses. Measured over HTTP on a development Mac with 50 to 60 MB of ratings, the
-longest stall was 0.2 seconds, where matching them in one go was up to 1.8. A file made mostly of
-long playlists has not been measured, and only the ratings give way like this.
+longest stall was 0.2 seconds, where matching them in one go was up to 1.8. The playlists give way too:
+the planner through `inTurns` (`modules/shared/in.turns.ts`), and the writes between statements.
 
 A file can still pass it, since names may be a thousand characters and playlists have no length limit.
 So the console says so twice: when such a backup is taken, while it can still be taken again in
@@ -233,6 +233,17 @@ entry read the whole lexicon back. What the file does is decided before anything
 record or a written form named twice in one file has to come out as it would written in turn: the
 later opinion that differs from what the station held wins, and the first entry for a form is the one
 taken, by Postgres's `lower` as well as JavaScript's because the unique index is Postgres's.
+
+The playlists are looked up many records to a statement as well (`CatalogResolverRepository.findTracks`)
+and written 500 rows to one. Measured on a busy development Mac against a local Postgres, over a library
+of 60,000 tracks and with a tenth of the records not held: ten playlists of 500 records took 10 to 17
+seconds a record at a time and take 0.6, run turn about so both met the same load. A hundred of them,
+50,000 records, take 3 to 7 seconds and held the event loop for 0.05 at the longest; one playlist of
+20,000 takes 1.6 and held it as briefly. The preview costs the same again. Those are the import alone,
+driven by `scripts/playlist.import.smoke.ts`, which also checks that both lookups choose the same track
+for every record. Before any of it runs, a 45 MB body of 350,000 playlist records is about 0.2 seconds of
+`JSON.parse` and then 0.3 to 0.4 of validation, neither of which gives way. Those two were timed on their
+own and not over HTTP, and they are the longest stalls a file of long playlists is known to cause.
 
 ## One at a time
 
@@ -269,9 +280,17 @@ have kept the turn until a restart.
 A playlist import is a clone and never a merge, by migration 0005's own rule, so importing the same
 backup twice would clone every playlist twice. And a show finds its playlist by a name exactly one
 playlist here has, so the second copy would also unhook every show that named it. So the backup skips
-a playlist whose name (trimmed, any case) the station already held when the import began. That is the
-one thing the backup adds to a part's own import. Two playlists of one name in the file both land, as
-they were.
+a playlist whose name (trimmed, any case) the station already held when the import began. Two playlists
+of one name in the file both land, as they were.
+
+It also takes each one whole. An import by hand stops at `MAX_IMPORT_ENTRIES` (1,000) records and says
+so, which bounds what one paste, link or upload makes an operator wait on; a backup is putting back what
+the station had, and a cut there would lose the end of a long playlist on the one path that exists to
+keep it. So `BackupService` passes `whole` to `PlaylistImportService.import`. It is an argument and not a
+field of the request, so no request body can ask for it, and it is not guessed from the source being a
+playlist file, since that same file imported from the playlists page is an import by hand.
+
+Those two are all the backup adds to a part's own import.
 
 ## Merge only
 

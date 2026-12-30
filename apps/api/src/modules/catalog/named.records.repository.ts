@@ -9,6 +9,13 @@ export interface NamedRating {
     rating: number;
 }
 
+/** One copy of a song somebody has rated, with the keys that say which copies are the same song. */
+export interface NamedCopy extends NamedRating {
+    name: string;
+    artistKey: string;
+    key: string;
+}
+
 /** A row found by its match keys, with the opinion it holds now. */
 export interface KeyedRow {
     id: string;
@@ -58,16 +65,37 @@ export class NamedRecordsRepository extends DataRepository {
             .execute();
     }
 
-    /** Every song with an opinion, with its artist's name. */
-    async ratedTracks(): Promise<NamedRating[]> {
+    /**
+     * Every copy of every song with an opinion, with its artist's name. A copy nobody rated is here
+     * beside the one somebody did, because a name means all of them and only the caller can say
+     * whether they agree. Copies of one song are next to each other.
+     */
+    async ratedTracks(): Promise<NamedCopy[]> {
         return await this.db
             .selectFrom('deadair.tracks')
             .innerJoin('deadair.artists', 'deadair.artists.id', 'deadair.tracks.artistId')
-            .select(['deadair.artists.name as artist', 'deadair.tracks.title as name', 'deadair.tracks.rating as rating'])
-            .where('deadair.tracks.rating', '!=', 0)
+            .select([
+                'deadair.artists.name as artist',
+                'deadair.artists.artistKey as artistKey',
+                'deadair.tracks.title as name',
+                'deadair.tracks.titleKey as key',
+                'deadair.tracks.rating as rating',
+            ])
             .where('deadair.tracks.mergedIntoId', 'is', null)
+            .where(eb =>
+                eb.exists(
+                    eb
+                        .selectFrom('deadair.tracks as rated')
+                        .select('rated.id')
+                        .whereRef('rated.artistId', '=', 'deadair.tracks.artistId')
+                        .whereRef('rated.titleKey', '=', 'deadair.tracks.titleKey')
+                        .where('rated.rating', '!=', 0)
+                        .where('rated.mergedIntoId', 'is', null),
+                ),
+            )
             .orderBy('deadair.artists.artistKey')
             .orderBy('deadair.tracks.titleKey')
+            .orderBy('deadair.tracks.id')
             .execute();
     }
 

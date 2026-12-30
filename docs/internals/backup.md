@@ -122,7 +122,16 @@ names it exported before. Using any other matcher would be a second one that can
 deciding what airs, which is the failure `rotation.keys.ts` opens by warning about.
 
 `neutral` is never exported, since it is no opinion. A song title matches every copy of that song the
-library holds under that artist, because they share the key. A name the library does not hold is
+library holds under that artist, because they share the key (`tracks.title_key` is not unique; an
+artist's and an album's keys are, so only songs have copies). So a song is exported once when all its
+copies are rated alike, and **left out when they are not**, an unrated copy beside a rated one
+included. A name reaches every copy, so any entry for such a song would change one of them when the
+station took its own file back, and an entry per copy, which the export used to write, leaves them all
+with whichever came last. The cost is that an opinion held on only some copies does not travel, and
+the file cannot say so. Telling copies apart by album was the alternative and lost twice: the contract
+is strict, so a station that has not updated would refuse the whole file over the extra field, and two
+copies can share an album or have none. The import needs no matching rule for this, and still takes a
+file that names a song once per copy, with the last one winning. A name the library does not hold is
 reported by name in `dropped` and never refuses the file: a library that lacks some of another's
 records is the ordinary case, and that list is the honest miss count. Where the file and this station
 disagree the file wins, since it is the operator saying it. A dislike written here goes through
@@ -222,9 +231,12 @@ The ratings and the lexicon are written many rows to a statement, chunked becaus
 most 65,535 parameters in one. A row at a time, 220,000 opinions took 52 seconds and now take 7, and
 2,000 lexicon entries took 12.5 seconds and now take 0.2; the lexicon was quadratic, since adding one
 entry read the whole lexicon back. What the file does is decided before anything is written, so a
-record or a written form named twice in one file has to come out as it would written in turn: the
-later opinion that differs from what the station held wins, and the first entry for a form is the one
-taken, by Postgres's `lower` as well as JavaScript's because the unique index is Postgres's.
+record or a written form named twice in one file has to come out as it would written in turn. For a
+record that is the last opinion, whatever the earlier ones said: where it is what the station already
+held, nothing is written and no dislike is announced. The report lists each entry under what the whole
+file did to its record, so every entry is in exactly one list and entries for one record share it. For a
+form, the first entry is the one taken, by Postgres's `lower` as well as JavaScript's because the
+unique index is Postgres's.
 
 ## Playlists are skipped by name
 

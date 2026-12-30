@@ -215,6 +215,7 @@ export class BackupService {
      * make a second copy of every playlist, and a show naming one would then match neither, since a
      * show's playlist is found by a name exactly one playlist here has. Compared against what the
      * station held BEFORE this import, so two playlists of one name in the file both land, as they were.
+     * Each is taken whole, past the limit a playlist imported on its own stops at.
      */
     private async importPlaylists(files: NonNullable<StationBackup['playlists']>): Promise<BackupSectionReport> {
         const report = emptyReport('playlists');
@@ -225,7 +226,7 @@ export class BackupService {
                 report.skipped.push(playlist.name);
                 continue;
             }
-            addPlaylist(report, (await this.playlistImport.import({ file: playlist })).plan);
+            addPlaylist(report, (await this.playlistImport.import({ file: playlist }, { whole: true })).plan);
         }
         return report;
     }

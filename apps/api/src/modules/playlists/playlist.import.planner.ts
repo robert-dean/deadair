@@ -5,7 +5,7 @@ import type { NewPlaylistRow, PlaylistSnapshot } from './station.playlists.repos
 import type { PlaylistImportEntry, PlaylistImportPlan } from './types/station.playlists.types.js';
 
 /**
- * The most records one import takes.
+ * The most records one import takes, unless it asks for the source {@link PlaylistImportOptions.whole | whole}.
  *
  * This bounds what one paste, link or upload can make an operator wait on and read through before
  * agreeing to it. Beyond it the source is cut rather than refused, and the plan says so: a long
@@ -31,6 +31,20 @@ export interface PlaylistImportEntrySource {
     originPluginId?: string;
 }
 
+/** How a source is taken, apart from what it is. */
+export interface PlaylistImportOptions {
+    /** What to call the playlist, over the name the source gives it. */
+    name?: string;
+    /**
+     * Take every record, however many there are, rather than the first {@link MAX_IMPORT_ENTRIES}.
+     *
+     * For a caller that is putting back what a station had, where a cut would lose records nobody
+     * chose to leave out: a backup. Said by the caller and never worked out from the source, since the
+     * same file imported on its own from the playlists page is an ordinary import with the ordinary limit.
+     */
+    whole?: boolean;
+}
+
 /** A plan, and the rows importing it would write, decided together so the two cannot disagree. */
 export interface PlannedImport {
     plan: PlaylistImportPlan;
@@ -54,10 +68,10 @@ export interface PlannedImport {
 export class PlaylistImportPlanner {
     constructor(private readonly resolver: CatalogResolverRepository) {}
 
-    async plan(source: PlaylistImportEntrySource, name?: string): Promise<PlannedImport> {
+    async plan(source: PlaylistImportEntrySource, options: PlaylistImportOptions = {}): Promise<PlannedImport> {
         const notices = [...source.notices];
         let entries = source.entries;
-        if (entries.length > MAX_IMPORT_ENTRIES) {
+        if (options.whole !== true && entries.length > MAX_IMPORT_ENTRIES) {
             notices.push(`this source names ${entries.length} records, and an import takes the first ${MAX_IMPORT_ENTRIES}`);
             entries = entries.slice(0, MAX_IMPORT_ENTRIES);
         }
@@ -87,7 +101,7 @@ export class PlaylistImportPlanner {
 
         return {
             plan: {
-                name: name ?? source.name,
+                name: options.name ?? source.name,
                 matched: planned.filter(entry => entry.outcome === 'matched').length,
                 toAdd: planned.filter(entry => entry.outcome === 'toAdd').length,
                 toLookUp: planned.filter(entry => entry.outcome === 'toLookUp').length,

@@ -269,9 +269,17 @@ have kept the turn until a restart.
 A playlist import is a clone and never a merge, by migration 0005's own rule, so importing the same
 backup twice would clone every playlist twice. And a show finds its playlist by a name exactly one
 playlist here has, so the second copy would also unhook every show that named it. So the backup skips
-a playlist whose name (trimmed, any case) the station already held when the import began. That is the
-one thing the backup adds to a part's own import. Two playlists of one name in the file both land, as
-they were.
+a playlist whose name (trimmed, any case) the station already held when the import began. Two playlists
+of one name in the file both land, as they were.
+
+It also takes each one whole. An import by hand stops at `MAX_IMPORT_ENTRIES` (1,000) records and says
+so, which bounds what one paste, link or upload makes an operator wait on; a backup is putting back what
+the station had, and a cut there would lose the end of a long playlist on the one path that exists to
+keep it. So `BackupService` passes `whole` to `PlaylistImportService.import`. It is an argument and not a
+field of the request, so no request body can ask for it, and it is not guessed from the source being a
+playlist file, since that same file imported from the playlists page is an import by hand.
+
+Those two are all the backup adds to a part's own import.
 
 ## Merge only
 

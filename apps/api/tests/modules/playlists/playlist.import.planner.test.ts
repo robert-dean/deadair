@@ -82,7 +82,7 @@ describe('PlaylistImportPlanner.plan', () => {
     it('keeps the name the operator chose over the one the source gives', async () => {
         const { planner } = build();
 
-        const { plan } = await planner.plan(source([held]), 'Mine now');
+        const { plan } = await planner.plan(source([held]), { name: 'Mine now' });
 
         expect(plan.name).toBe('Mine now');
     });
@@ -95,6 +95,36 @@ describe('PlaylistImportPlanner.plan', () => {
 
         expect(rows).toHaveLength(MAX_IMPORT_ENTRIES);
         expect(plan.notices).toEqual([expect.stringContaining(`first ${MAX_IMPORT_ENTRIES}`)]);
+    });
+
+    it('takes every record in its place, with no notice, when asked for the source whole', async () => {
+        const { planner } = build({ byIdentity: { 'Record 0': 'first', 'Record 6999': 'last' } });
+        const many = Array.from({ length: 7_000 }, (_, n) => ({ title: `Record ${n}`, artists: ['Somebody'] }));
+
+        const { plan, rows } = await planner.plan(source(many), { whole: true });
+
+        expect(plan.notices).toEqual([]);
+        expect(plan).toMatchObject({ matched: 2, toLookUp: 6_998 });
+        expect(plan.entries.map(entry => entry.position)).toEqual(many.map((_, position) => position));
+        expect(rows[0]).toEqual({ trackId: 'first' });
+        expect(rows[4_321]).toEqual({ snapshot: { title: 'Record 4321', artists: ['Somebody'] } });
+        expect(rows[6_999]).toEqual({ trackId: 'last' });
+    });
+
+    it('gives the event loop a turn while it works through a long source', async () => {
+        const { planner } = build();
+        const many = Array.from({ length: 12_000 }, (_, n) => ({ title: `Record ${n}`, artists: ['Somebody'] }));
+        let turns = 0;
+        const count = () => {
+            turns++;
+            waiting = setImmediate(count);
+        };
+        let waiting = setImmediate(count);
+
+        await planner.plan(source(many), { whole: true });
+        clearImmediate(waiting);
+
+        expect(turns).toBeGreaterThanOrEqual(2);
     });
 
     it('says when a source names nothing at all', async () => {

@@ -419,7 +419,9 @@ the decision rather than a forecast of it. It only LOOKS, and about the whole li
 `CatalogResolverRepository.findTracks` answers what `findTrackSource` (for an entry that names a provider's
 copy) and then `findTrack` (the resolver's own keys) would answer for each entry alone, many entries to a
 statement, and `catalog.resolver.batch.test.ts` runs both over one library to hold them to the same choices.
-Nothing is searched or ingested while an operator waits on a preview. Every entry becomes a row, in its place: a match, or a placeholder carrying its
+Nothing is searched or ingested while an operator waits on a preview. An import takes the first 1,000
+records of a source and says so (`MAX_IMPORT_ENTRIES`), except a backup's, which takes each playlist whole
+([`backup.md`](backup.md) § "Playlists are skipped by name"). Every entry becomes a row, in its place: a match, or a placeholder carrying its
 snapshot, and since 0051 a placeholder may be a snapshot with no provider id at all, because a line from a
 file names a record and no copy of it. Refusing that row would lose the record and its position, which is
 the lossy import 0005 was written against.

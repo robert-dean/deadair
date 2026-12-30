@@ -9,6 +9,12 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.117.1] — 2026-12-30
+
+- The station works through one backup import or preview at a time. A second one, from another tab or another person, is refused straight away and says to wait for the first to finish. Several large ones running at once could use up the station's memory and cut the record playing.
+
+  Ticking or unticking parts of a backup before importing it now asks the station once you pause, rather than on every tick, and Import stays off until what is on screen matches the parts you have ticked.
+
 ## [0.117.0] — 2026-12-29
 
 - The library sync no longer reads a Spotify playlist that has not changed. It used to read every page of every playlist every hour, which on a large account came to thousands of requests a day and could use up the Spotify app's whole allowance, leaving the station with nothing it could fetch. Now only the playlists that changed are read, plus everything once a week (your saved and top tracks carry no mark of a change, so those are still read each time), and a sync that is cut short carries on from where it got to instead of starting again. Refresh on the Playlists page still reads everything. A plugin can offer the same for its own playlists by setting `revision` on them.
@@ -2262,7 +2268,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.1...HEAD
+[0.117.1]: https://github.com/robert-dean/deadair/compare/v0.117.0...v0.117.1
 [0.117.0]: https://github.com/robert-dean/deadair/compare/v0.116.0...v0.117.0
 [0.116.0]: https://github.com/robert-dean/deadair/compare/v0.115.2...v0.116.0
 [0.115.2]: https://github.com/robert-dean/deadair/compare/v0.115.1...v0.115.2

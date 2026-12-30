@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import { Injectable } from 'injectkit';
 import { httpError } from '@maroonedsoftware/errors';
 import { JsonParser, JsonParserOptions } from '@maroonedsoftware/koa';
+import { BackupGate } from '#modules/backup/backup.gate.js';
 
 /**
  * The most a backup being taken in may weigh, in MB.
@@ -27,12 +28,18 @@ const BACKUP_IMPORT = /^\/backup\/import(\/preview)?\/?$/i;
  * A backup is also read without the bigint reviver the other routes carry. No field of one is a bigint,
  * so all the reviver could do is turn a song called `99n` into a number and have the file refused. It is
  * most of the parse's cost too, and the parse holds up everything else this process does.
+ *
+ * It is also where a second import is refused while one runs ({@link BackupGate}), because this is the
+ * last moment before the body is read into memory and the first after the policy.
  */
 @Injectable()
 export class BackupJsonParser extends JsonParser {
     private readonly backup: JsonParser;
 
-    constructor(options: JsonParserOptions) {
+    constructor(
+        options: JsonParserOptions,
+        private readonly gate: BackupGate,
+    ) {
         super(options);
         this.backup = new JsonParser(Object.assign(new JsonParserOptions(), options, { limit: `${BACKUP_BODY_LIMIT_MB}mb`, reviver: undefined }));
     }
@@ -40,8 +47,9 @@ export class BackupJsonParser extends JsonParser {
     override async parse(req: IncomingMessage): ReturnType<JsonParser['parse']> {
         if (!BACKUP_IMPORT.test((req.url ?? '').split('?', 1)[0]!)) return await super.parse(req);
 
+        this.gate.claim(req);
         try {
-            return await this.backup.parse(req);
+            return await unlessHungUp(req, this.backup.parse(req));
         } catch (error) {
             // Left alone, this reaches the operator as "Invalid request body format", which sends
             // them looking for something wrong with the file.
@@ -52,5 +60,29 @@ export class BackupJsonParser extends JsonParser {
             }
             throw error;
         }
+    }
+}
+
+/**
+ * The read, or a failure as soon as the client is gone with the body unfinished.
+ *
+ * Reading a compressed body listens to the decompressor, which never hears that the socket behind it
+ * closed, so the read would never settle. That request holds the station's one turn at a backup, so
+ * every import after it would be refused until a restart.
+ */
+async function unlessHungUp<T>(req: IncomingMessage, read: Promise<T>): Promise<T> {
+    let onClose: (() => void) | undefined;
+    const hungUp = new Promise<never>((_, reject) => {
+        onClose = () => {
+            // A body read to its end closes too, and may still be being decompressed.
+            if (!req.readableEnded) reject(httpError(400).withDetails({ message: 'the connection closed before the whole backup arrived' }));
+        };
+        if (req.destroyed) onClose();
+        else req.once('close', onClose);
+    });
+    try {
+        return await Promise.race([read, hungUp]);
+    } finally {
+        if (onClose !== undefined) req.off('close', onClose);
     }
 }

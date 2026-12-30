@@ -125,7 +125,7 @@ export const settings = {
         },
         import: {
             title: 'Merge a backup in',
-            intro: 'Choose a backup file to see what it would change before anything is written. It merges: nothing here is deleted, a playlist this station already has is left alone, and what arrives switched off stays off until you turn it on. Who can sign in is never changed by a file, so the sign-in and mail server settings stay as they are.',
+            intro: 'Choose a backup file to see what it would change before anything is written. It merges: nothing here is deleted, a playlist this station already has is left alone, and what arrives switched off stays off until you turn it on. A file never changes who can sign in or where the station sends its telemetry, so the sign-in and mail server settings, the public URL and the telemetry collector stay as they are.',
             choose: 'Choose a backup file',
             chooseAnother: 'Choose another file',
             unreadable: '{{name}} is not a deadair backup file.',

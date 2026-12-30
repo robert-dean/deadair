@@ -87,7 +87,8 @@ export type InvitationPreview = z.infer<typeof InvitationPreview>;
  * The station's settings as a file, to keep or to take to another station. Holds what an operator set
  * and nothing the station worked out. A credential never travels in one: the file names which were
  * set where it came from, so an import can say which to enter again. Nor do the settings that decide
- * who can sign in, the mail server among them: an import leaves those as they are
+ * who can sign in, the mail server and the public URL among them, nor the telemetry collector with its
+ * headers: an import leaves those as they are
  * generated from [SettingsFile](../../../../data/contracts/settings/settings.types.ck)
  */
 export const SettingsFile = z.strictObject({
@@ -98,7 +99,7 @@ export const SettingsFile = z.strictObject({
     values: z
         .record(z.string(), z.unknown())
         .describe(
-            "Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent, and so are the sign-in and mail server settings",
+            "Every setting that was set, as the settings page reads it, keyed by the setting's key. A setting left at its default is absent, and so are the sign-in and mail server settings, the public URL and the telemetry collector",
         ),
     secrets: z.array(z.string().min(1).max(300)).max(500).describe('The keys of the credentials that were set, never their values'),
 });

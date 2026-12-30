@@ -198,9 +198,9 @@ public struct StationBackup: Codable, Equatable, Sendable {
 /// What importing one part of a backup does here, in the words the console shows
 public struct BackupSectionReport: Codable, Equatable, Sendable {
     public var section: BackupSection
-    /// What it adds, by name. Everything an import adds that has an off switch arrives switched off
+    /// What it adds, by name, and for one of the station's own settings the value it takes. Everything an import adds that has an off switch arrives switched off
     public var adding: [String]
-    /// What it changes that this station already has, by name
+    /// What it changes that this station already has, by name, and for one of the station's own settings the value it replaces and the one it takes
     public var changing: [String]
     /// What this station already has, which it leaves alone
     public var skipped: [String]
@@ -208,7 +208,7 @@ public struct BackupSectionReport: Codable, Equatable, Sendable {
     public var dropped: [String]
     /// Anything else to know before importing, in the station's own sentences
     public var notices: [String]
-    /// Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them
+    /// Credentials that were set where the file came from and are not set here, by name, each with the address it would be sent to where there is one and whether the file set that address: enter them again before relying on what needs them
     public var credentials: [String]
 
     public init(section: BackupSection, adding: [String], changing: [String], skipped: [String], dropped: [String], notices: [String], credentials: [String]) {

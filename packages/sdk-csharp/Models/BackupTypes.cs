@@ -205,11 +205,11 @@ public sealed record BackupSectionReport
     [JsonPropertyName("section")]
     public required BackupSection Section { get; init; }
 
-    /// <summary>What it adds, by name. Everything an import adds that has an off switch arrives switched off</summary>
+    /// <summary>What it adds, by name, and for one of the station's own settings the value it takes. Everything an import adds that has an off switch arrives switched off</summary>
     [JsonPropertyName("adding")]
     public required List<string> Adding { get; init; }
 
-    /// <summary>What it changes that this station already has, by name</summary>
+    /// <summary>What it changes that this station already has, by name, and for one of the station's own settings the value it replaces and the one it takes</summary>
     [JsonPropertyName("changing")]
     public required List<string> Changing { get; init; }
 
@@ -225,7 +225,7 @@ public sealed record BackupSectionReport
     [JsonPropertyName("notices")]
     public required List<string> Notices { get; init; }
 
-    /// <summary>Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them</summary>
+    /// <summary>Credentials that were set where the file came from and are not set here, by name, each with the address it would be sent to where there is one and whether the file set that address: enter them again before relying on what needs them</summary>
     [JsonPropertyName("credentials")]
     public required List<string> Credentials { get; init; }
 }

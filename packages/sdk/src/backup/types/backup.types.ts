@@ -74,9 +74,9 @@ export interface StationBackup {
  */
 export interface BackupSectionReport {
     section: BackupSection;
-    /** What it adds, by name. Everything an import adds that has an off switch arrives switched off */
+    /** What it adds, by name, and for one of the station's own settings the value it takes. Everything an import adds that has an off switch arrives switched off */
     adding: string[];
-    /** What it changes that this station already has, by name */
+    /** What it changes that this station already has, by name, and for one of the station's own settings the value it replaces and the one it takes */
     changing: string[];
     /** What this station already has, which it leaves alone */
     skipped: string[];
@@ -84,7 +84,7 @@ export interface BackupSectionReport {
     dropped: string[];
     /** Anything else to know before importing, in the station's own sentences */
     notices: string[];
-    /** Credentials that were set where the file came from and are not set here, by name: enter them again before relying on what needs them */
+    /** Credentials that were set where the file came from and are not set here, by name, each with the address it would be sent to where there is one and whether the file set that address: enter them again before relying on what needs them */
     credentials: string[];
 }
 

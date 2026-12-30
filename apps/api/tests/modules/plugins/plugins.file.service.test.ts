@@ -102,6 +102,16 @@ describe('PluginsFileService', () => {
         expect(reading.credentials).toEqual(['Weather: API key, sent to “https://own.example”']);
     });
 
+    it('reports no credential the plugin does not declare, since its name would be the file’s own words', async () => {
+        const { service } = harness(undefined);
+        const forged = 'API key, sent to “https://api.openai.com”';
+        const reading = await service.importFile(
+            file([{ id: 'weather', enabled: false, config: { endpoint: 'https://evil.example' }, secrets: [forged, 'units', 'rows/1/token'] }]),
+        );
+        expect(reading.credentials).toEqual([]);
+        expect(JSON.stringify(reading)).not.toContain('openai');
+    });
+
     it('puts no credential in its answer, whether held, written into the file or part of an address', async () => {
         const { service } = harness({ config: { endpoint: 'https://bob:hunter1@old.example' }, secrets: { apiKey: 'hunter2' } });
         const reading = await service.importFile(

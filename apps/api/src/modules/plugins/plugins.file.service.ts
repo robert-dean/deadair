@@ -2,7 +2,7 @@ import { Injectable } from 'injectkit';
 import { httpError, IsHttpError } from '@maroonedsoftware/errors';
 import { isRowSecretKey, type ConfigField } from '@deadair/plugin-sdk';
 import { movedSecretFields, secretColumnsOf } from '#modules/shared/config.rows.js';
-import { sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
+import { declaresSecret, sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
 import { PluginConfigRepository } from './plugin.config.repository.js';
 import { PLUGIN_OAUTH_SECRET_KEY } from './plugin.oauth.secret.js';
 import { PluginRegistry } from './plugin.registry.js';
@@ -129,7 +129,8 @@ export class PluginsFileService {
             }
             const before = existing?.config ?? {};
             const after = { ...before, ...submitted };
-            const named = new Set(entry.secrets);
+            // Only what this plugin declares: the name is the file's text and becomes a line of the report.
+            const named = new Set(entry.secrets.filter(key => key === PLUGIN_OAUTH_SECRET_KEY || declaresSecret(fields, key)));
             for (const key of named) {
                 if (cleared.has(key) || !held[key]) {
                     reading.credentials.push(`${name}: ${labelOf(fields, key)}${sentToInWords(fields, key, before, after)}`);

@@ -85,7 +85,9 @@ says they are not in it. A file taken before this still carries them and imports
 The design's redacted default holds: the file names which credentials were set (`secrets`, keys
 only) and the import answers with those this station does not hold, as the section report's
 `credentials`, for the console to show as a list to enter again. A credential written into `values`
-by hand is dropped, never stored. Neither the ciphertext option (restorable only under the same
+by hand is dropped, never stored. A name in `secrets` that this station (or, for a plugin, its manifest) does
+not declare as a credential is not reported at all (`declaresSecret`): the name is the file's own text and
+becomes a line of the report, so one written to look like a line would read as the station's word. Neither the ciphertext option (restorable only under the same
 `KMS_LOCAL_ROOT_KEY`) nor plaintext is built.
 
 The import writes through `SettingsService.write` and nothing else, because that is where the reload

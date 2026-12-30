@@ -20,6 +20,13 @@ describe('addressInWords', () => {
         expect(addressInWords('http://bob:hun/ter2@example.com')).toBe('…@example.com');
     });
 
+    it('leaves a query out of an address that does not parse to a host', () => {
+        expect(addressInWords('localhost:8000/v1?api_key=hunter2')).toBe('localhost:8000/v1?…');
+        expect(addressInWords('192.168.1.5:8000/v1?key=hunter2')).toBe('192.168.1.5:8000/v1?…');
+        expect(addressInWords('example.com/v1#hunter2')).toBe('example.com/v1?…');
+        expect(addressInWords('bob:hunter2@example.com/v1?key=hunter2')).toBe('…@example.com/v1?…');
+    });
+
     it('is not fooled by an address dressed up as another', () => {
         expect(addressInWords('https://api.openai.com@evil.example/')).toBe('https://…@evil.example');
         expect(addressInWords('https:\\\\evil.example\\@api.openai.com')).toBe('https://evil.example/@api.openai.com');

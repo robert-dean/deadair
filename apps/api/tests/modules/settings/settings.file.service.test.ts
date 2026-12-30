@@ -183,6 +183,12 @@ describe('SettingsFileService with a credential whose address may travel', () =>
         expect(reading.credentials).toEqual(['Headers']);
     });
 
+    it('reports no credential this station does not declare, since its name would be the file’s own words', async () => {
+        const { files } = harness({});
+        const reading = await files.importFile(file({}, ['Headers, sent to “http://own:4318”', 'activity.retentionDays', 'nothing/1/secret']));
+        expect(reading.credentials).toEqual([]);
+    });
+
     it('clears a stored credential whose address the file moves, and asks for it again', async () => {
         const { files, write } = harness({ 'metrics.otlpEndpoint': 'http://old:4318', 'metrics.otlpHeaders': 'ciphertext' });
         const reading = await files.importFile(file({ 'metrics.otlpEndpoint': 'http://new:4318' }, ['metrics.otlpHeaders']));

@@ -34,7 +34,7 @@ export const oneLine = (text: string): string =>
  * A sign-in before the host and the whole of a query are left out, each with a mark where it was,
  * since a key is put in both. Written as the parser reads it, so the host shown is the host that
  * would be called, whatever the text was arranged to look like. Text that is no URL is shown as it
- * is, less everything up to its last `@`, with the middle left out of a very long one.
+ * is, less its query and everything up to its last `@`, with the middle left out of a very long one.
  */
 export function addressInWords(address: string): string {
     const text = oneLine(address);
@@ -51,9 +51,29 @@ export function addressInWords(address: string): string {
         // Not a URL. Shown as text below.
     }
 
-    const at = text.lastIndexOf('@');
-    const rest = at === -1 ? text : `${LEFT_OUT}${text.slice(at)}`;
+    // A query is cut here too: `localhost:8000/v1?api_key=...` and `192.168.1.5:8000/v1?key=...` do not
+    // parse to a host, and a plugin whose address is any text may well have been saved one.
+    const cut = text.search(/[?#]/);
+    const plain = cut === -1 ? text : `${text.slice(0, cut)}?${LEFT_OUT}`;
+    const at = plain.lastIndexOf('@');
+    const rest = at === -1 ? plain : `${LEFT_OUT}${plain.slice(at)}`;
     return rest.length > END_SHOWN * 2 ? `${rest.slice(0, END_SHOWN)}${LEFT_OUT}${rest.slice(-END_SHOWN)}` : rest;
+}
+
+/**
+ * Whether a key names a credential these fields declare: a secret field, or a secret column of a list.
+ *
+ * A file names the credentials it says were set, and that name is the file's own text. One that names
+ * nothing declared here is not reported at all, because a report line is built from it: a key written
+ * as `API key, sent to “https://own.example”` would otherwise read as this station vouching for an
+ * address, beside the true line for the address the file set.
+ */
+export function declaresSecret(fields: readonly ConfigField[], key: string): boolean {
+    if (!isRowSecretKey(key)) return fields.some(field => field.key === key && field.type === 'secret');
+
+    const [fieldKey, , columnKey] = key.split('/');
+    const field = fields.find(candidate => candidate.key === fieldKey);
+    return field !== undefined && secretColumnsOf(field).some(column => column.key === columnKey);
 }
 
 /** An address in the line's own quotation marks, which are the only ones of their kind in it, so it cannot close them. */

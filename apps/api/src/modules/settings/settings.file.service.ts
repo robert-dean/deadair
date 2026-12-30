@@ -3,7 +3,7 @@ import { AppConfig } from '@maroonedsoftware/appconfig';
 import { httpError } from '@maroonedsoftware/errors';
 import { isRowSecretKey } from '@deadair/plugin-sdk';
 import { holdsRowSecrets, movedSecretFields, secretColumnsOf } from '#modules/shared/config.rows.js';
-import { sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
+import { declaresSecret, sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
 import { parseSetting, serializeSetting, type SettingValue } from './setting.values.js';
 import { settingInWords } from './setting.words.js';
 import { findDescriptor, isSecretField, isValueField, SETTING_DESCRIPTORS, type NeverFromFile, type SettingDescriptor } from './settings.registry.js';
@@ -153,7 +153,8 @@ export class SettingsFileService {
 
         const before = this.storedAddresses();
         const after = { ...before, ...submitted };
-        const named = new Set(file.secrets);
+        // Only what this station declares: the name is the file's text and becomes a line of the report.
+        const named = new Set(file.secrets.filter(key => declaresSecret(SETTING_DESCRIPTORS, key)));
         for (const key of named) {
             if (ownerOf(key)?.neverFromFile) continue;
             if (cleared.has(key) || !this.holdsSecret(key)) {

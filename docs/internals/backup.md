@@ -210,13 +210,26 @@ longest stall was 0.2 seconds, where matching them in one go was up to 1.8. A fi
 long playlists has not been measured, and only the ratings give way like this.
 
 A file can still pass it, since names may be a thousand characters and playlists have no length limit.
-So the console says so twice: when such a backup is taken, while it can still be taken again in
-pieces, and when one is chosen, before it is sent. The way out is the parts: a backup of some parts
-imports like any other, and several import one after another. A single part over the limit on its own
-cannot be split this way, and cannot be imported. A 413 from a proxy in front of the station, whose
-limit may be lower, gets the same words. `backup.json.parser.test.ts` holds the API's limit to the
-three nginx configs. The console has its own copy (`MAX_BACKUP_BYTES` and the words in its catalog),
-which nothing checks against the API's, so they move together by hand.
+The way out is the parts, and it works from the file in hand, because the station it came from may be
+gone. The console sends only the parts that are ticked (`onlyParts` in `backup.queries.ts`: the envelope
+and those parts, for the preview and the import alike), and what it weighs against the limit is what it
+would send. Naming them in `include` was not enough by itself: the station ignored the rest, but the
+whole file still travelled and still counted. So a file too large whole imports in more than one go. The
+console says so when such a backup is taken, and again when the ticked parts are too large together,
+naming them. A single part over the limit on its own cannot be split this way and cannot be imported,
+and the console names that part. A 413 from a proxy in front of the station, whose limit may be lower,
+gets the same words, except that among several parts it cannot say which is too large alone.
+
+**Pieces have an order, and the console says it rather than enforcing it.** A show whose host or playlist
+is not here yet arrives without them, and importing the timetable again does not repair it: a show is
+known by its name and its hours, so the second import skips it as already here. So whenever some of a
+file's parts are left out, the console says to work down the list, with characters and playlists before
+the timetable or together with it. It does not refuse another order, because leaving a part out for good
+is an ordinary choice and the preview already names every host and playlist a show would lose.
+
+`backup.json.parser.test.ts` holds the API's limit to the three nginx configs. The console has its own copy
+(`MAX_BACKUP_BYTES` and the words in its catalog), which nothing checks against the API's, so they move
+together by hand.
 
 The ratings and the lexicon are written many rows to a statement, chunked because Postgres binds at
 most 65,535 parameters in one. A row at a time, 220,000 opinions took 52 seconds and now take 7, and
@@ -245,7 +258,9 @@ off-air guard) is not built.
 
 Settings, Backup (`apps/web/src/components/settings/backup.card.tsx`) takes a file with a checkbox per
 part, and takes one in by asking for the preview as soon as the file is chosen and again whenever a part
-is ticked or unticked, then a separate Import that sends exactly what was previewed. The credentials
+is ticked or unticked, then a separate Import that sends exactly what was previewed: the ticked parts and
+nothing else. After an import that left parts out the checkboxes open again, so the rest can follow from
+the same file; a browser reports nothing when the file already chosen is chosen again. The credentials
 every part asks for again are gathered above the per-part answers, where they will be seen. A list in
 an answer shows its first 200 names and counts the rest, because a big station's ratings are more rows
 than a browser will draw. Its

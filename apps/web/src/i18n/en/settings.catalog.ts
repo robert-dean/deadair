@@ -121,7 +121,7 @@ export const settings = {
             failedTitle: 'The backup was not taken',
             failed: 'The station did not answer with a file.',
             tooLarge:
-                'This file was saved, but it is larger than a station takes in at once (64 MB), so it cannot be imported as it is. Take the backup again in two or more files, with different parts ticked in each: they import one after another.',
+                'This file was saved, but it is larger than a station takes in at once (64 MB), so it cannot be imported in one go. Keep it: when you import it, untick some parts, import the rest, then do the ones you left. A single part larger than 64 MB on its own cannot be imported.',
         },
         import: {
             title: 'Merge a backup in',
@@ -132,9 +132,16 @@ export const settings = {
             empty: 'This file carries none of the parts this console knows.',
             button_one: 'Import {{count}} part',
             button_other: 'Import {{count}} parts',
-            tooLargeTitle: 'This backup is too large to import',
+            inPieces:
+                'Importing this file in more than one go? Work down the list, and import characters and playlists before the timetable or together with it. A show that arrives before its host or its playlist arrives without them, and importing the timetable again does not put them back. Once some parts are in, untick them and tick the rest.',
+            tooLargeTitle: 'These parts are too large to import together',
             tooLarge:
-                'A station takes in at most 64 MB at once, and a proxy in front of it may allow less. Nothing was written. Take the backup again in two or more files, with different parts ticked in each, and import them one after another.',
+                'A station takes in at most 64 MB at once, and a proxy in front of it may allow less. Nothing was written. Ticked now: {{parts}}. Untick some of them and import the file in more than one go, working down the list.',
+            tooLargeAlone_one: '{{parts}} is more than 64 MB on its own, so it cannot be imported. Leave it unticked.',
+            tooLargeAlone_other: '{{parts}} are each more than 64 MB on their own, so they cannot be imported. Leave them unticked.',
+            partTooLargeTitle: 'This part is too large to import',
+            partTooLarge:
+                '{{part}} is too large on its own. A station takes in at most 64 MB at once, a proxy in front of it may allow less, and a part cannot be split, so it cannot be imported here. Nothing was written. Any other part of the file can still be imported without it.',
             previewFailedTitle: 'The file could not be read',
             previewFailed: 'The station refused the file before working out what it would do.',
             writeFailedTitle: 'Nothing was imported',

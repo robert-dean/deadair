@@ -37,6 +37,9 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
  */
 export const REPORT_LINES = 200;
 
+/** A line can hold an address or a value with no space in it to break at, and would otherwise run out of the card. */
+const REPORT_LINE = { overflowWrap: 'anywhere' } as const;
+
 /** The parts a file actually carries. A file taken with some parts left out says so by not having them. */
 export function sectionsIn(file: StationBackup): BackupSection[] {
     return BACKUP_SECTIONS.filter(section => (section === 'playlists' ? (file.playlists?.length ?? 0) > 0 : file[section] !== undefined));
@@ -286,9 +289,9 @@ export function BackupReport({ report }: { report: BackupImportReport }) {
             {credentials.length > 0 ? (
                 <Alert color="yellow" title={t('backup.report.credentialsTitle', { count: credentials.length })}>
                     <Text size="sm">{t('backup.report.credentialsBody')}</Text>
-                    <List size="sm" mt="xs" spacing={2}>
-                        {credentials.map(({ section, credential }) => (
-                            <List.Item key={`${section}-${credential}`}>
+                    <List size="sm" mt="xs" spacing={2} style={REPORT_LINE}>
+                        {credentials.map(({ section, credential }, index) => (
+                            <List.Item key={`${section}-${index}`}>
                                 {t('backup.report.credential', { section: t(`backup.section.${section}`), credential })}
                             </List.Item>
                         ))}
@@ -347,7 +350,7 @@ function SectionAnswer({ report }: { report: BackupSectionReport }) {
                                 <Text size="xs" fw={600}>
                                     {t(`backup.list.${key}`)}
                                 </Text>
-                                <List size="xs" spacing={2}>
+                                <List size="xs" spacing={2} style={REPORT_LINE}>
                                     {report[key].slice(0, REPORT_LINES).map((line, index) => (
                                         <List.Item key={`${key}-${index}`}>{line}</List.Item>
                                     ))}
@@ -361,7 +364,7 @@ function SectionAnswer({ report }: { report: BackupSectionReport }) {
                         ),
                     )}
                     {report.notices.length > 0 ? (
-                        <List size="xs" spacing={2}>
+                        <List size="xs" spacing={2} style={REPORT_LINE}>
                             {report.notices.map((notice, index) => (
                                 <List.Item key={`notice-${index}`}>
                                     <Text size="xs" c="dimmed" span>

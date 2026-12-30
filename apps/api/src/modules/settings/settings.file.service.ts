@@ -3,7 +3,9 @@ import { AppConfig } from '@maroonedsoftware/appconfig';
 import { httpError } from '@maroonedsoftware/errors';
 import { isRowSecretKey } from '@deadair/plugin-sdk';
 import { holdsRowSecrets, movedSecretFields, secretColumnsOf } from '#modules/shared/config.rows.js';
+import { sentToInWords, unnamedAddresses } from '#modules/shared/credential.address.js';
 import { parseSetting, serializeSetting, type SettingValue } from './setting.values.js';
+import { settingInWords } from './setting.words.js';
 import { findDescriptor, isSecretField, isValueField, SETTING_DESCRIPTORS, type NeverFromFile, type SettingDescriptor } from './settings.registry.js';
 import { SettingsService } from './settings.service.js';
 import type { SettingsFile } from './types/settings.types.js';
@@ -22,14 +24,19 @@ const LEFT_ALONE: Readonly<Record<NeverFromFile, string>> = {
         'left as it is, because this station would send its metrics and traces to that address. Enter it by hand under Settings if you want it',
 };
 
-/** What a settings file did to this station, by each setting's label. */
+/**
+ * What a settings file did to this station, by each setting's label.
+ *
+ * `adding` and `changing` say the values too ({@link settingInWords}), since a setting has no switch
+ * to land behind: agreeing to the import is agreeing to them.
+ */
 export interface SettingsFileReading {
     adding: string[];
     changing: string[];
     skipped: string[];
     dropped: string[];
     notices: string[];
-    /** Credentials the file says were set and this station does not hold, to be entered again. */
+    /** Credentials the file says were set and this station does not hold, to be entered again, each with where it is sent. */
     credentials: string[];
 }
 
@@ -134,7 +141,7 @@ export class SettingsFileService {
                 reading.skipped.push(descriptor.label);
                 continue;
             }
-            (stored === undefined ? reading.adding : reading.changing).push(descriptor.label);
+            (stored === undefined ? reading.adding : reading.changing).push(settingInWords(descriptor, serialized.value, stored));
             submitted[key] = value;
         }
 
@@ -144,10 +151,18 @@ export class SettingsFileService {
             reading.notices.push(`${labelOf(key)} was cleared, because the file moves the address it is sent to`);
         }
 
-        for (const key of new Set(file.secrets)) {
+        const before = this.storedAddresses();
+        const after = { ...before, ...submitted };
+        const named = new Set(file.secrets);
+        for (const key of named) {
             if (ownerOf(key)?.neverFromFile) continue;
-            if (cleared.has(key) || !this.holdsSecret(key)) reading.credentials.push(labelOf(key));
+            if (cleared.has(key) || !this.holdsSecret(key)) {
+                reading.credentials.push(`${labelOf(key)}${sentToInWords(SETTING_DESCRIPTORS, key, before, after)}`);
+            }
         }
+
+        const answered = (key: string): boolean => named.has(key) || (this.holdsSecret(key) && !cleared.has(key));
+        reading.notices.push(...unnamedAddresses(SETTING_DESCRIPTORS, answered, before, after));
 
         if (Object.keys(submitted).length > 0) await this.settings.write(submitted);
         return reading;
@@ -155,12 +170,17 @@ export class SettingsFileService {
 
     /** The stored credentials this submission would keep while moving the address each is sent to. */
     private movedSecrets(submitted: Record<string, unknown>): Record<string, string> {
+        return movedSecretFields(SETTING_DESCRIPTORS, this.storedAddresses(), key => this.holdsSecret(key), submitted);
+    }
+
+    /** The stored value of every setting a credential is sent to. */
+    private storedAddresses(): Record<string, unknown> {
         const stored: Record<string, unknown> = {};
         for (const descriptor of SETTING_DESCRIPTORS) {
             const sentTo = descriptor.sentTo;
             if (sentTo !== undefined && this.config.has(sentTo)) stored[sentTo] = this.config.get(sentTo, '');
         }
-        return movedSecretFields(SETTING_DESCRIPTORS, stored, key => this.holdsSecret(key), submitted);
+        return stored;
     }
 
     /** What is stored under a key, as text, or nothing when it is not set. */

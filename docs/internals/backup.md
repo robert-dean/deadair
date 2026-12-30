@@ -97,6 +97,16 @@ declares today reaches this, the mail password and the collector's headers both 
 `neverFromFile`; it is there for the next one that travels. A setting this station does not declare,
 or whose value it would refuse, is dropped with the reason rather than refusing the file.
 
+**The report says the value and not only the label.** A setting has no switch to land behind, so agreeing
+to the import is agreeing to every value in it, and "changing: Address for speakers" does not say to what. So each
+line in `adding` says the value the setting becomes, and each in `changing` the one it replaces too
+(`settingInWords` in `setting.words.ts`, the one place that decides how a value reads). The lines stay
+strings, so the contract and the four SDKs did not move. A long value is cut and says how long it is, and
+is cut around the first difference where that is further in, or a change at the end of a long text would
+read as no change. A list is its rows, in the columns it declares and never a secret one. The text between
+the quotation marks may be somebody else's, so marks of the same kind, line breaks and the characters that
+reorder text are taken out of it.
+
 ## A plugin's settings travel, and it stays off
 
 `PluginsFile` (`format: deadair.plugins`) is owned by the plugins module (`plugins.file.service.ts`).
@@ -116,6 +126,23 @@ denial (the operator may not configure it) or a fault (its credentials would not
 plugin skipped; it fails the import. A credential whose address the file moves is cleared and asked for
 again, as with settings. A list row's credential whose row address moves is not: the save refuses it
 (`splitRowSecrets`) and that plugin is dropped whole, its old settings untouched.
+
+**A credential to enter again says where it would be sent** (`sentToInWords` in
+`apps/api/src/modules/shared/credential.address.ts`, which the settings use as well). The notice that a credential was
+cleared appears only where this station held one, so on a fresh install nothing used to say that the
+address a key was about to be typed for had arrived in the file. The line names the address the import
+leaves in place, for a field or a cell that declares `sentTo`, and adds that it comes from the file unless
+this station already had it or it is the plugin's own default. A field with no `sentTo` goes to a fixed
+place and its line is only its name. Two rows given one id in the file share one credential, so both
+addresses are named. The address is written as the URL parser reads it, so `https://vendor.example@evil.example`
+shows the host that would be called. Its host is never cut, and a sign-in or a query in it is left out,
+because either can be a credential and the report may be shared.
+
+Only a credential the file names in `secrets` is asked for, so a file could set an address and leave its
+credential off the list. That address is pointed out in a notice instead (`unnamedAddresses`), unless this
+station already had it or holds that credential and keeps it. The cost is that an ordinary backup from a
+station whose own servers take no key carries the notice too, one for each such server, since nothing in the
+file tells the two apart.
 
 It never switches a plugin on. An enabled plugin with its credentials missing would fail its first
 call, and switching on is the step an operator takes once the credential is entered, so the report
@@ -303,7 +330,8 @@ pauses, so Import is only ever offered for the parts it was previewed with. A pr
 already started runs on after being cancelled ("One at a time", above), and a refusal does not say whose
 backup is running. So once the console has cancelled one, it takes a busy refusal for its own doing until
 a preview next succeeds, asking again for up to two minutes. One met without that is shown straight away. The credentials
-every part asks for again are gathered above the per-part answers, where they will be seen. A list in
+every part asks for again are gathered above the per-part answers, where they will be seen, each with the
+address it would be sent to. A list in
 an answer shows its first 200 names and counts the rest, because a big station's ratings are more rows
 than a browser will draw. Its
 `BACKUP_SECTIONS` is a copy of this module's order, used only to draw the checkboxes in the order the

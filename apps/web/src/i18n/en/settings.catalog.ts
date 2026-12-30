@@ -154,7 +154,7 @@ export const settings = {
             credentialsTitle_one: '{{count}} credential to enter again',
             credentialsTitle_other: '{{count}} credentials to enter again',
             credentialsBody:
-                'A backup never carries a password, a key or an account connection. These were set where the file came from and are not set here.',
+                'A backup never carries a password, a key or an account connection. These were set where the file came from and are not set here. Where a line says the address comes from the file, check that address before you enter the credential.',
             credential: '{{section}}: {{credential}}',
             nothing: 'Nothing to change',
             nothingBody: 'Everything in this part is already here.',

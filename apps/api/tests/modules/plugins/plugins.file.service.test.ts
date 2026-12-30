@@ -70,7 +70,52 @@ describe('PluginsFileService', () => {
             file([{ id: 'weather', enabled: false, config: { endpoint: 'https://new.example' }, secrets: ['apiKey'] }]),
         );
         expect(importPluginConfig).toHaveBeenCalledWith('weather', { endpoint: 'https://new.example', apiKey: null });
-        expect(reading.credentials).toEqual(['Weather: API key']);
+        expect(reading.credentials).toEqual(['Weather: API key, sent to “https://new.example”, an address that comes from the file']);
+    });
+
+    it('says on a fresh install that the file chose where a credential goes', async () => {
+        const { service } = harness(undefined);
+        const reading = await service.importFile(
+            file([{ id: 'weather', enabled: false, config: { endpoint: 'https://new.example' }, secrets: ['apiKey'] }]),
+        );
+        expect(reading.credentials).toEqual(['Weather: API key, sent to “https://new.example”, an address that comes from the file']);
+    });
+
+    it('points out an address the file sets for a credential it does not name, unless the credential is kept', async () => {
+        const entry = { id: 'weather', enabled: false, config: { endpoint: 'https://new.example/v2' }, secrets: [] };
+        const sentence =
+            'Weather: API key: the file sets the address it is sent to, “https://new.example/v2”. Check that address before you enter one';
+
+        const fresh = await harness(undefined).service.importFile(file([entry]));
+        expect(fresh).toMatchObject({ credentials: [], notices: [sentence] });
+
+        const moved = await harness({ config: { endpoint: 'https://old.example' }, secrets: { apiKey: 'x' } }).service.importFile(file([entry]));
+        expect(moved.notices).toEqual([expect.stringMatching(/was cleared/), sentence]);
+
+        const kept = await harness({ config: { endpoint: 'https://new.example/v1' }, secrets: { apiKey: 'x' } }).service.importFile(file([entry]));
+        expect(kept.notices).toEqual([]);
+    });
+
+    it('says where a credential goes when the address is this station’s own', async () => {
+        const { service } = harness({ config: { endpoint: 'https://own.example' } });
+        const reading = await service.importFile(file([{ id: 'weather', enabled: false, config: { units: 'metric' }, secrets: ['apiKey'] }]));
+        expect(reading.credentials).toEqual(['Weather: API key, sent to “https://own.example”']);
+    });
+
+    it('puts no credential in its answer, whether held, written into the file or part of an address', async () => {
+        const { service } = harness({ config: { endpoint: 'https://bob:hunter1@old.example' }, secrets: { apiKey: 'hunter2' } });
+        const reading = await service.importFile(
+            file([
+                {
+                    id: 'weather',
+                    enabled: true,
+                    config: { endpoint: 'https://bob:hunter3@new.example?key=hunter4', apiKey: 'hunter5' },
+                    secrets: ['apiKey'],
+                },
+            ]),
+        );
+        expect(reading.credentials).toHaveLength(1);
+        expect(JSON.stringify(reading)).not.toContain('hunter');
     });
 
     it('reports a plugin that is not installed, and one whose own schema refuses the form, without refusing the file', async () => {

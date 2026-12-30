@@ -90,6 +90,24 @@ describe('merging a backup in', () => {
         expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
     });
 
+    it('shows a value and an address as the station says them, two alike included', async () => {
+        const credential = 'Weather: API key, sent to “https://new.example”, an address that comes from the file';
+        const change = 'OTLP collector: from “http://old:4318” to “http://new:4318”';
+        previewStationBackupImport.mockResolvedValue({
+            ...REPORT,
+            sections: [part('settings', { changing: [change] }), part('plugins', { credentials: [credential, credential] })],
+        });
+        const user = setupUser();
+        render(<BackupCard />);
+
+        await choose(user);
+
+        expect(await screen.findAllByText(`Plugin settings: ${credential}`)).toHaveLength(2);
+        expect(screen.getByText(/check that address before you enter the credential/)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: /1 changed/ }));
+        expect(await screen.findByText(change)).toBeInTheDocument();
+    });
+
     it('asks again without a part the operator leaves out', async () => {
         previewStationBackupImport.mockResolvedValue(REPORT);
         const user = setupUser();

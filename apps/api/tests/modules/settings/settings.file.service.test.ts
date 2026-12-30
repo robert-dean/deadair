@@ -50,7 +50,11 @@ describe('SettingsFileService import', () => {
     it('writes what is new or different through the settings service and skips what is the same', async () => {
         const { files, write } = harness({ 'activity.retentionDays': '30' });
         const reading = await files.importFile(file({ 'metrics.otlpEndpoint': 'http://collector:4318', 'activity.retentionDays': 30 }));
-        expect(reading).toMatchObject({ adding: ['OTLP collector'], skipped: ['Keep the activity feed for (days)'], changing: [] });
+        expect(reading).toMatchObject({
+            adding: ['OTLP collector: “http://collector:4318”'],
+            skipped: ['Keep the activity feed for (days)'],
+            changing: [],
+        });
         expect(write).toHaveBeenCalledWith({ 'metrics.otlpEndpoint': 'http://collector:4318' });
     });
 
@@ -83,7 +87,7 @@ describe('SettingsFileService import', () => {
             expect.stringMatching(/^Identity providers: left as it is.*by hand/),
             expect.stringMatching(/^Who may join through a provider: left as it is.*by hand/),
         ]);
-        expect(reading).toMatchObject({ adding: ['Keep the activity feed for (days)'], changing: [], credentials: [] });
+        expect(reading).toMatchObject({ adding: ['Keep the activity feed for (days): 30'], changing: [], credentials: [] });
     });
 
     it('adds no provider or allowlist to a station that has none', async () => {
@@ -118,8 +122,41 @@ describe('SettingsFileService import', () => {
         const { files, write } = harness({ 'metrics.otlpEndpoint': 'http://old:4318', 'metrics.otlpHeaders': 'ciphertext' });
         const reading = await files.importFile(file({ 'metrics.otlpEndpoint': 'http://new:4318' }, ['metrics.otlpHeaders']));
         expect(write).toHaveBeenCalledWith({ 'metrics.otlpEndpoint': 'http://new:4318', 'metrics.otlpHeaders': '' });
-        expect(reading.credentials).toHaveLength(1);
+        expect(reading.changing).toEqual(['OTLP collector: from “http://old:4318” to “http://new:4318”']);
+        expect(reading.credentials).toEqual(['Headers, sent to “http://new:4318”, an address that comes from the file']);
         expect(reading.notices[0]).toMatch(/cleared/);
+    });
+
+    it('points out an address the file sets for a credential it does not name', async () => {
+        const { files } = harness({});
+        const reading = await files.importFile(file({ 'metrics.otlpEndpoint': 'http://new:4318' }));
+        expect(reading.credentials).toEqual([]);
+        expect(reading.notices).toEqual([
+            'Headers: the file sets the address it is sent to, “http://new:4318”. Check that address before you enter one',
+        ]);
+    });
+
+    it('says a credential goes to the address this station already had, where the file does not move it', async () => {
+        const { files } = harness({ 'metrics.otlpEndpoint': 'http://own:4318' });
+        const reading = await files.importFile(file({}, ['metrics.otlpHeaders']));
+        expect(reading.credentials).toEqual(['Headers, sent to “http://own:4318”']);
+    });
+
+    it('puts no credential in its answer, whether a setting, a cell in a list or part of an address', async () => {
+        const { files } = harness({ 'signin.providers': OWN_PROVIDER, 'metrics.otlpEndpoint': 'http://bob:hunter1@old:4318' });
+        const reading = await files.importFile(
+            file(
+                {
+                    'signin.providers': JSON.stringify([{ $id: 'own', name: 'google', clientSecret: 'hunter2' }]),
+                    'metrics.otlpHeaders': 'hunter3',
+                    'metrics.otlpEndpoint': 'http://bob:hunter4@new:4318?key=hunter5',
+                },
+                ['metrics.otlpHeaders', 'signin.providers/own/clientSecret'],
+            ),
+        );
+        expect(reading.changing).toHaveLength(1);
+        expect(reading.credentials).toHaveLength(1);
+        expect(JSON.stringify(reading)).not.toContain('hunter');
     });
 
     it('writes nothing when the file changes nothing', async () => {

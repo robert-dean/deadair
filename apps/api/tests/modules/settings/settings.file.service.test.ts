@@ -127,7 +127,7 @@ describe('SettingsFileService import', () => {
             expect.stringMatching(/^Public URL: left as it is, because this station accepts passkeys at that address.*by hand/),
             expect.stringMatching(/^OTLP collector: left as it is, because this station would send its metrics and traces.*by hand/),
         ]);
-        expect(reading).toMatchObject({ adding: ['Keep the activity feed for (days)'], notices: [], credentials: [] });
+        expect(reading).toMatchObject({ adding: ['Keep the activity feed for (days): 30'], notices: [], credentials: [] });
     });
 
     it('does not ask for the headers of a collector it did not write', async () => {

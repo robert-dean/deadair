@@ -163,7 +163,7 @@ describe('merging a backup in', () => {
         // The cancelled one answering all the same is not what is on screen.
         answers[0]!(REPORT);
         await waitFor(() => expect(previewStationBackupImport).toHaveBeenCalledTimes(2));
-        expect(previewStationBackupImport).toHaveBeenLastCalledWith(FILE, { include: ['topics'] });
+        expect(previewStationBackupImport).toHaveBeenLastCalledWith(onlyParts(FILE, ['topics']), { include: ['topics'] });
         expect(screen.queryByText('What this would do')).not.toBeInTheDocument();
         expect(screen.getByText('Working out what this would do')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Import 1 part' })).toBeDisabled();

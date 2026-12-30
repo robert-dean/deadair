@@ -281,17 +281,26 @@ export interface SettingDescriptor extends ConfigField {
      */
     group: SettingGroup;
     /**
-     * True for a setting that decides who can get into this station, so it is only ever typed here:
-     * a settings file leaves it out, and an import refuses it and says so.
+     * Set on a setting that is only ever typed here, and says why: a settings file leaves it out,
+     * and an import refuses it and gives the reason.
      *
      * A file can come from somebody else, and writing one of these from it can hand the station over.
      * An identity provider that vouches for the operator's address signs in as the operator, and so
      * does whoever runs the mail server an emailed sign-in link goes through. Everything in the
-     * `signin` group carries it (a test holds that), and so does the mail server. The server's own
-     * business: {@link SettingsService} takes it off what the console is sent.
+     * `signin` group carries it (a test holds that), and so does the mail server. So does every other
+     * setting passkey sign-in reads (another test), which is the public URL. The telemetry collector
+     * carries it for a different reason: the station would send its numbers and traces to a server the
+     * file named. The server's own business: {@link SettingsService} takes it off what the console is
+     * sent.
      */
-    neverFromFile?: true;
+    neverFromFile?: NeverFromFile;
 }
+
+/**
+ * Why a setting is never read from a file. `signIn` decides who can sign in, `passkeyAddress` is an
+ * address passkeys are accepted at, and `collector` is where the station sends its telemetry.
+ */
+export type NeverFromFile = 'signIn' | 'passkeyAddress' | 'collector';
 
 /**
  * The groups there are, in the order the settings page draws the ones it draws.
@@ -569,6 +578,8 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'stream',
         key: STREAM_KEYS.publicUrl,
+        // `PasskeyRelyingParty` accepts a passkey at this address, so a file must not name it.
+        neverFromFile: 'passkeyAddress',
         label: 'Public URL',
         type: 'url',
         default: STREAM_DEFAULTS.publicUrl,
@@ -697,6 +708,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'telemetry',
         key: OTLP_KEYS.endpoint,
+        neverFromFile: 'collector',
         label: 'OTLP collector',
         type: 'url',
         default: OTLP_DEFAULTS.endpoint,
@@ -706,6 +718,9 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'telemetry',
         key: OTLP_KEYS.headers,
+        // With its collector, or an import would ask for the headers of one it did not write. The two
+        // switches below do travel: they send nothing anywhere the operator has not typed here.
+        neverFromFile: 'collector',
         label: 'Headers',
         type: 'secret',
         dependsOn: OTLP_KEYS.endpoint,
@@ -2534,7 +2549,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.host,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'SMTP server',
         type: 'string',
         default: '',
@@ -2543,7 +2558,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.port,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Port',
         type: 'number',
         default: MAIL_DEFAULTS.port,
@@ -2555,7 +2570,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.secure,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'TLS from the first byte',
         type: 'boolean',
         default: MAIL_DEFAULTS.secure,
@@ -2565,7 +2580,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.verifyCertificate,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: "Check the server's certificate",
         type: 'boolean',
         default: MAIL_DEFAULTS.verifyCertificate,
@@ -2578,7 +2593,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.user,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Username',
         type: 'string',
         default: '',
@@ -2588,7 +2603,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.password,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Password',
         type: 'secret',
         dependsOn: MAIL_KEYS.host,
@@ -2599,7 +2614,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'mail',
         key: MAIL_KEYS.from,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Sends from',
         type: 'string',
         default: '',
@@ -2660,7 +2675,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: SIGNIN_KEYS.providers,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Identity providers',
         type: 'list',
         placeholder: 'No providers, so the sign-in page offers a password and an emailed link only.',
@@ -2676,7 +2691,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: SIGNIN_KEYS.allowlist,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Who may join through a provider',
         type: 'text',
         default: '',
@@ -2690,7 +2705,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: SIGNIN_KEYS.androidCertificates,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Android builds that may use passkeys',
         type: 'text',
         default: '',
@@ -2709,7 +2724,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: OAUTH_KEYS.enabled,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Let apps connect as you',
         type: 'boolean',
         default: OAUTH_DEFAULTS.enabled,
@@ -2721,7 +2736,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: OAUTH_KEYS.dynamicRegistration,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Apps may register themselves',
         type: 'boolean',
         default: OAUTH_DEFAULTS.dynamicRegistration,
@@ -2733,7 +2748,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'signin',
         key: OAUTH_KEYS.clientMetadataHosts,
-        neverFromFile: true,
+        neverFromFile: 'signIn',
         label: 'Hosts an app may describe itself from',
         type: 'string',
         default: '',

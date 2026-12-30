@@ -4,7 +4,7 @@ import { httpError } from '@maroonedsoftware/errors';
 import { isRowSecretKey } from '@deadair/plugin-sdk';
 import { holdsRowSecrets, movedSecretFields, secretColumnsOf } from '#modules/shared/config.rows.js';
 import { parseSetting, serializeSetting, type SettingValue } from './setting.values.js';
-import { findDescriptor, isSecretField, isValueField, SETTING_DESCRIPTORS, type SettingDescriptor } from './settings.registry.js';
+import { findDescriptor, isSecretField, isValueField, SETTING_DESCRIPTORS, type NeverFromFile, type SettingDescriptor } from './settings.registry.js';
 import { SettingsService } from './settings.service.js';
 import type { SettingsFile } from './types/settings.types.js';
 
@@ -15,7 +15,12 @@ export const SETTINGS_FILE_FORMAT = 'deadair.settings';
 export const SETTINGS_FILE_VERSION = 1;
 
 /** Why an import leaves a `neverFromFile` setting as it is, for the operator reading the report. */
-const LEFT_ALONE = 'left as it is, because it decides who can sign in to this station. Enter it by hand under Settings if you want it';
+const LEFT_ALONE: Readonly<Record<NeverFromFile, string>> = {
+    signIn: 'left as it is, because it decides who can sign in to this station. Enter it by hand under Settings if you want it',
+    passkeyAddress: 'left as it is, because this station accepts passkeys at that address. Enter it by hand under Settings if you want it',
+    collector:
+        'left as it is, because this station would send its metrics and traces to that address. Enter it by hand under Settings if you want it',
+};
 
 /** What a settings file did to this station, by each setting's label. */
 export interface SettingsFileReading {
@@ -37,9 +42,10 @@ export interface SettingsFileReading {
  * design's redacted default ([backup-and-restore](https://github.com/robert-dean/deadair/discussions/6)):
  * a checklist of credentials beats a file that is itself a credential.
  *
- * Nor does a setting that decides who can get in (`neverFromFile`): the identity providers, the
- * allowlist, the mail server. A file can come from somebody else, and one of those written from it
- * can sign its author in as the operator. The export leaves them out and the import refuses them.
+ * Nor does a setting marked `neverFromFile`: the identity providers, the allowlist, the mail server
+ * and the public URL, which decide who can get in, and the telemetry collector, which is sent the
+ * station's numbers. A file can come from somebody else, and one of the first written from it can
+ * sign its author in as the operator. The export leaves them out and the import refuses them.
  *
  * The import writes through {@link SettingsService.write} and nothing else, because that is where the
  * reload is deferred until the commit and the stream's files are rendered. Writing the rows directly
@@ -85,7 +91,7 @@ export class SettingsFileService {
      *
      * A stored credential whose address the file moves is CLEARED rather than kept, since a credential
      * is never sent to a new address, and is named among those to enter again. Refusing the save
-     * instead, as the settings page does, would refuse the whole backup over one collector.
+     * instead, as the settings page does, would refuse the whole backup over one address.
      *
      * A setting marked `neverFromFile` is left as it is whatever the file holds, and named with the
      * reason, since an older file still carries them. Its credentials are not asked for either: they
@@ -116,7 +122,7 @@ export class SettingsFileService {
             const stored = this.stored(key);
             if (descriptor.neverFromFile) {
                 if ('value' in serialized && stored === serialized.value) reading.skipped.push(descriptor.label);
-                else reading.dropped.push(`${descriptor.label}: ${LEFT_ALONE}`);
+                else reading.dropped.push(`${descriptor.label}: ${LEFT_ALONE[descriptor.neverFromFile]}`);
                 continue;
             }
             if ('rejected' in serialized) {

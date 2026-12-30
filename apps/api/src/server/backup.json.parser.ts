@@ -9,7 +9,7 @@ import { BackupGate } from '#modules/backup/backup.gate.js';
  *
  * What nginx lets through under `/api/` (`client_max_body_size 64m`, in all three of its configs), so
  * the two answer alike; moving one means moving the others, and the console's own copy
- * (`MAX_BACKUP_BYTES` in `apps/web/src/api/backup.queries.ts`). A file at the contract's limits, two
+ * (`MAX_BACKUP_BYTES` in `apps/web/src/api/backup.queries.ts`), which this one's test holds them all to. A file at the contract's limits, two
  * hundred thousand opinions at each of three levels, comes to 40 to 64 MB with names of ordinary length.
  */
 export const BACKUP_BODY_LIMIT_MB = 64;

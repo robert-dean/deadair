@@ -150,4 +150,10 @@ describe('BackupJsonParser', () => {
         const text = readFileSync(new URL(`../../../../${conf}`, import.meta.url), 'utf8');
         expect(text).toContain(`client_max_body_size ${BACKUP_BODY_LIMIT_MB}m;`);
     });
+
+    // Read as text, like the configs above: the console cannot import from the API, nor the API from it.
+    it('holds the limit the console refuses a file at', () => {
+        const text = readFileSync(new URL('../../../web/src/api/backup.queries.ts', import.meta.url), 'utf8');
+        expect(text).toContain(`export const MAX_BACKUP_BYTES = ${BACKUP_BODY_LIMIT_MB} * 1024 * 1024;`);
+    });
 });

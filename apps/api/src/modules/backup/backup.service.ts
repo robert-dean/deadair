@@ -37,6 +37,21 @@ export interface BackupQuery {
     include?: BackupSection[];
 }
 
+/** The file one part travels as: what {@link StationBackup} holds under that part's name. */
+type PartFile<S extends BackupSection> = NonNullable<StationBackup[S]>;
+
+/** One part's own export and import. */
+interface BackupPart<S extends BackupSection> {
+    export(): PartFile<S> | Promise<PartFile<S>>;
+    import(file: PartFile<S>): Promise<BackupSectionReport>;
+}
+
+/**
+ * Every part there is, keyed by the contract's own list. A part added there and not here does not
+ * compile, where a `switch` over the same list exported and imported it as nothing and said nothing.
+ */
+type BackupParts = { readonly [S in BackupSection]: BackupPart<S> };
+
 /**
  * The station as one file, and that file back in.
  *
@@ -70,6 +85,60 @@ export class BackupService {
         private readonly station: StationIdentity,
     ) {}
 
+    /** What each part's own service does for a backup. A part's rules are that service's, never this table's. */
+    private readonly parts: BackupParts = {
+        settings: {
+            export: () => this.settingsFile.exportFile(),
+            import: async file => settingsReport(await this.settingsFile.importFile(file)),
+        },
+        plugins: {
+            export: () => this.pluginsFile.exportFile(),
+            import: async file => pluginsReport(await this.pluginsFile.importFile(file)),
+        },
+        ratings: {
+            export: () => this.ratingsFile.exportFile(),
+            import: async file => ratingsReport(await this.ratingsFile.importFile(file)),
+        },
+        lexicon: {
+            export: () => this.lexiconFile.exportFile(),
+            import: async file => lexiconReport(await this.lexiconFile.importFile(file)),
+        },
+        soundboards: {
+            export: () => this.soundboardFile.exportFile(),
+            import: async file => soundboardsReport(await this.soundboardFile.importFile(file)),
+        },
+        topics: {
+            export: () => this.topics.exportPack(),
+            import: async file => packReport('topics', (await this.topics.importPack(file)).plan),
+        },
+        personas: {
+            export: async () => (await this.personaExport.exportPersonas()).body,
+            // Nothing named to replace: a character this station already holds is left exactly
+            // as it is, because a key match is not consent.
+            import: async file => personasReport((await this.personaImport.import(file)).plan),
+        },
+        playlists: {
+            export: () => this.exportPlaylists(),
+            import: files => this.importPlaylists(files),
+        },
+        breakKinds: {
+            export: async () => (await this.breakKinds.exportAll()).body,
+            import: async file => breakKindsReport((await this.breakKinds.import(file, {})).plan),
+        },
+        clock: {
+            export: () => this.clock.exportPack(),
+            import: async file => packReport('clock', (await this.clock.importPack(file)).plan),
+        },
+        occasions: {
+            export: () => this.occasions.exportPack(),
+            import: async file => occasionsReport((await this.occasions.importPack(file)).plan),
+        },
+        schedule: {
+            export: () => this.schedule.exportPack(),
+            import: async file => packReport('schedule', (await this.schedule.importPack(file)).plan),
+        },
+    };
+
     /** `GET /backup/export`. Every part asked for, whether or not it holds anything, so an empty part says so. */
     async exportBackup(query: BackupQuery = {}): Promise<{ body: StationBackup; headers: { contentDisposition: string } }> {
         const takenAt = new Date();
@@ -81,47 +150,7 @@ export class BackupService {
         };
 
         for (const section of sectionsAskedFor(query.include)) {
-            switch (section) {
-                case 'settings':
-                    body.settings = this.settingsFile.exportFile();
-                    break;
-                case 'plugins':
-                    body.plugins = await this.pluginsFile.exportFile();
-                    break;
-                case 'ratings':
-                    body.ratings = await this.ratingsFile.exportFile();
-                    break;
-                case 'lexicon':
-                    body.lexicon = await this.lexiconFile.exportFile();
-                    break;
-                case 'soundboards':
-                    body.soundboards = await this.soundboardFile.exportFile();
-                    break;
-                case 'topics':
-                    body.topics = await this.topics.exportPack();
-                    break;
-                case 'personas':
-                    body.personas = (await this.personaExport.exportPersonas()).body;
-                    break;
-                case 'playlists': {
-                    const { playlists } = await this.playlists.list();
-                    body.playlists = [];
-                    for (const playlist of playlists) body.playlists.push((await this.playlists.export(playlist.id)).body);
-                    break;
-                }
-                case 'breakKinds':
-                    body.breakKinds = (await this.breakKinds.exportAll()).body;
-                    break;
-                case 'clock':
-                    body.clock = await this.clock.exportPack();
-                    break;
-                case 'occasions':
-                    body.occasions = await this.occasions.exportPack();
-                    break;
-                case 'schedule':
-                    body.schedule = await this.schedule.exportPack();
-                    break;
-            }
+            await this.exportPart(section, body);
         }
 
         return { body, headers: { contentDisposition: `attachment; filename="${backupFileName(takenAt)}"` } };
@@ -152,49 +181,30 @@ export class BackupService {
         const reports: BackupSectionReport[] = [];
 
         for (const section of sectionsAskedFor(query.include)) {
-            switch (section) {
-                case 'settings':
-                    if (file.settings !== undefined) reports.push(settingsReport(await this.settingsFile.importFile(file.settings)));
-                    break;
-                case 'plugins':
-                    if (file.plugins !== undefined) reports.push(pluginsReport(await this.pluginsFile.importFile(file.plugins)));
-                    break;
-                case 'ratings':
-                    if (file.ratings !== undefined) reports.push(ratingsReport(await this.ratingsFile.importFile(file.ratings)));
-                    break;
-                case 'lexicon':
-                    if (file.lexicon !== undefined) reports.push(lexiconReport(await this.lexiconFile.importFile(file.lexicon)));
-                    break;
-                case 'soundboards':
-                    if (file.soundboards !== undefined) reports.push(soundboardsReport(await this.soundboardFile.importFile(file.soundboards)));
-                    break;
-                case 'topics':
-                    if (file.topics !== undefined) reports.push(packReport('topics', (await this.topics.importPack(file.topics)).plan));
-                    break;
-                case 'personas':
-                    // Nothing named to replace: a character this station already holds is left exactly
-                    // as it is, because a key match is not consent.
-                    if (file.personas !== undefined) reports.push(personasReport((await this.personaImport.import(file.personas)).plan));
-                    break;
-                case 'playlists':
-                    if (file.playlists !== undefined) reports.push(await this.importPlaylists(file.playlists));
-                    break;
-                case 'breakKinds':
-                    if (file.breakKinds !== undefined) reports.push(breakKindsReport((await this.breakKinds.import(file.breakKinds, {})).plan));
-                    break;
-                case 'clock':
-                    if (file.clock !== undefined) reports.push(packReport('clock', (await this.clock.importPack(file.clock)).plan));
-                    break;
-                case 'occasions':
-                    if (file.occasions !== undefined) reports.push(occasionsReport((await this.occasions.importPack(file.occasions)).plan));
-                    break;
-                case 'schedule':
-                    if (file.schedule !== undefined) reports.push(packReport('schedule', (await this.schedule.importPack(file.schedule)).plan));
-                    break;
-            }
+            const report = await this.importPart(section, file);
+            if (report !== undefined) reports.push(report);
         }
 
         return reports;
+    }
+
+    /** Generic in the part, so what a part exports can only land in that part's own field. */
+    private async exportPart<S extends BackupSection>(section: S, body: StationBackup): Promise<void> {
+        body[section] = await this.parts[section].export();
+    }
+
+    /** Undefined when the file does not carry the part, which is then not in the report either. */
+    private async importPart<S extends BackupSection>(section: S, file: StationBackup): Promise<BackupSectionReport | undefined> {
+        const part = file[section];
+        return part === undefined ? undefined : await this.parts[section].import(part);
+    }
+
+    /** The playlists, one file each. */
+    private async exportPlaylists(): Promise<PartFile<'playlists'>> {
+        const { playlists } = await this.playlists.list();
+        const files: PartFile<'playlists'> = [];
+        for (const playlist of playlists) files.push((await this.playlists.export(playlist.id)).body);
+        return files;
     }
 
     /**

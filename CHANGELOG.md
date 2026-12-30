@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.117.2] — 2026-12-30
+
+- A backup puts every playlist back whole. A playlist longer than 1,000 records lost everything past the first thousand when the backup was imported. Importing playlists is also much faster, both from a backup and from the Playlists page, because the station now looks up many records in its library at once. A playlist you import yourself still stops at its first 1,000 records and says so.
+
 ## [0.117.1] — 2026-12-30
 
 - The station works through one backup import or preview at a time. A second one, from another tab or another person, is refused straight away and says to wait for the first to finish. Several large ones running at once could use up the station's memory and cut the record playing.
@@ -2268,7 +2272,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.1...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.2...HEAD
+[0.117.2]: https://github.com/robert-dean/deadair/compare/v0.117.1...v0.117.2
 [0.117.1]: https://github.com/robert-dean/deadair/compare/v0.117.0...v0.117.1
 [0.117.0]: https://github.com/robert-dean/deadair/compare/v0.116.0...v0.117.0
 [0.116.0]: https://github.com/robert-dean/deadair/compare/v0.115.2...v0.116.0

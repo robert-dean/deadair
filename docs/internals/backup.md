@@ -223,8 +223,8 @@ pieces, and when one is chosen, before it is sent. The way out is the parts: a b
 imports like any other, and several import one after another. A single part over the limit on its own
 cannot be split this way, and cannot be imported. A 413 from a proxy in front of the station, whose
 limit may be lower, gets the same words. `backup.json.parser.test.ts` holds the API's limit to the
-three nginx configs. The console has its own copy (`MAX_BACKUP_BYTES` and the words in its catalog),
-which nothing checks against the API's, so they move together by hand.
+three nginx configs and to the console's own copy (`MAX_BACKUP_BYTES`). The figure in the words of the
+console's catalog is the one copy nothing checks, so it moves by hand.
 
 The ratings and the lexicon are written many rows to a statement, chunked because Postgres binds at
 most 65,535 parameters in one. A row at a time, 220,000 opinions took 52 seconds and now take 7, and
@@ -258,4 +258,6 @@ every part asks for again are gathered above the per-part answers, where they wi
 an answer shows its first 200 names and counts the rest, because a big station's ratings are more rows
 than a browser will draw. Its
 `BACKUP_SECTIONS` is a copy of this module's order, used only to draw the checkboxes in the order the
-report comes back in; a part added here is added there too.
+report comes back in; a part added here is added there too, with its name in the catalog
+(`backup.section`). `backup.file.test.ts` in the API reads the console's list as text and fails when the
+two differ, since neither app can import from the other.

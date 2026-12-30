@@ -132,7 +132,9 @@ export function usePreviewBackupImport() {
                 const giveUpAt = Date.now() + BUSY_PATIENCE_MS;
                 for (let attempt = 0; ; attempt++) {
                     try {
-                        const report = await abortableSdk(signal).backup.previewStationBackupImport(onlyParts(file, include), { include: [...include] });
+                        const report = await abortableSdk(signal).backup.previewStationBackupImport(onlyParts(file, include), {
+                            include: [...include],
+                        });
                         cancelledOne.current = false;
                         return report;
                     } catch (error) {

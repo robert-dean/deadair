@@ -57,7 +57,11 @@ describe('SettingsFileService import', () => {
     it('writes what is new or different through the settings service and skips what is the same', async () => {
         const { files, write } = harness({ 'activity.retentionDays': '30' });
         const reading = await files.importFile(file({ 'stream.speakerUrl': 'http://192.168.1.10:8080', 'activity.retentionDays': 30 }));
-        expect(reading).toMatchObject({ adding: ['Address for speakers: “http://192.168.1.10:8080”'], skipped: ['Keep the activity feed for (days)'], changing: [] });
+        expect(reading).toMatchObject({
+            adding: ['Address for speakers: “http://192.168.1.10:8080”'],
+            skipped: ['Keep the activity feed for (days)'],
+            changing: [],
+        });
         expect(write).toHaveBeenCalledWith({ 'stream.speakerUrl': 'http://192.168.1.10:8080' });
     });
 

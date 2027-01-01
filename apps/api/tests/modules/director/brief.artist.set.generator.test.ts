@@ -9,7 +9,12 @@ import type { Logger } from '@maroonedsoftware/logger';
 import type { ArtistTrack } from '@deadair/plugin-sdk';
 import { DateTime } from 'luxon';
 
-import { BRIEF_ARTIST_KEYS, BriefArtistSetGenerator, DEFAULT_BRIEF_ARTIST_MIX } from '../../../src/modules/director/brief.artist.set.generator.js';
+import {
+    ACTS_TRIED,
+    BRIEF_ARTIST_KEYS,
+    BriefArtistSetGenerator,
+    DEFAULT_BRIEF_ARTIST_MIX,
+} from '../../../src/modules/director/brief.artist.set.generator.js';
 import type { BriefArtist } from '../../../src/modules/director/brief.artists.js';
 import type { ShowActs } from '../../../src/modules/director/show.acts.js';
 import { SimilarPicker } from '../../../src/modules/director/similar.picker.js';
@@ -170,6 +175,17 @@ describe('BriefArtistSetGenerator', () => {
     it('plays from artist lists with no brief beside them', async () => {
         const picks = await build().generator.generate(inputs({ brief: undefined, artistListIds: ['thrash'] }));
         expect(picks.length).toBeGreaterThan(0);
+    });
+
+    it('stops asking after a bounded number of acts that come to nothing, and at once for a stopped refill', async () => {
+        const many = Array.from({ length: 300 }, (_, index) => ({ name: `Act${index}`, artistKey: `act${index}` }));
+        const fruitless = build({ named: many, tracks: Object.fromEntries(many.map(act => [act.name, []])) });
+        expect(await fruitless.generator.generate(inputs())).toEqual([]);
+        expect(fruitless.topTracks).toHaveBeenCalledTimes(ACTS_TRIED);
+
+        const stopped = build({ named: many });
+        expect(await stopped.generator.generate(inputs({ signal: AbortSignal.abort() }))).toEqual([]);
+        expect(stopped.topTracks).not.toHaveBeenCalled();
     });
 
     it('says once that nothing can name an artist’s records, and leaves the brief to the model', async () => {

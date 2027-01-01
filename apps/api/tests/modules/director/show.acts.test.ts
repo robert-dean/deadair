@@ -107,6 +107,16 @@ describe('ShowActs', () => {
         expect(names(await acts.of({ brief: 'Black metal. No Burzum, no TOOL.', artistListIds: ['black'] }))).toEqual(['Bathory']);
     });
 
+    it('rules an act out whatever the capitals, one the library has never heard of included', async () => {
+        const { acts } = build({ lists: { black: ['BURZUM', 'marduk', 'Bathory'] } });
+        expect(names(await acts.of({ brief: 'Black metal. No Burzum, no Marduk.', artistListIds: ['black'] }))).toEqual(['Bathory']);
+    });
+
+    it("does not read a brief's act with a negating word in its name as ruling out the next one", async () => {
+        const { acts } = build({ brief: [{ name: 'No Doubt', artistKey: 'no doubt' }], lists: { nineties: ['Garbage'] } });
+        expect(names(await acts.of({ brief: 'No Doubt, Garbage and friends.', artistListIds: ['nineties'] }))).toContain('Garbage');
+    });
+
     it("plays on with the brief's acts when the lists cannot be read, and with none when a list is gone", async () => {
         const broken = build({ fails: true, brief: [{ name: 'Kreator', artistKey: 'kreator' }] });
         expect(names(await broken.acts.of({ brief: 'Kreator', artistListIds: ['thrash'] }))).toEqual(['Kreator']);

@@ -595,7 +595,7 @@ function namedArtistsLine(named: SetPromptRequest['namedArtists'], listed: boole
 
     return (
         (listed
-            ? 'These are the artists this show is for. They are listed with the ones the station has neglected longest first: search ' +
+            ? 'These are the artists this show is for, in the order the station wants them: search ' +
               'for them in THIS order, and spread the records across as many of them as you can.\n'
             : 'The brief names these artists. They are listed with the ones the station has neglected longest first: search for them ' +
               'in THIS order, not the order the brief gives, and spread the records across as many of them as you can.\n') +

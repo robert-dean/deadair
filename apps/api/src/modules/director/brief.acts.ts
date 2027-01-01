@@ -65,7 +65,7 @@ export const MAX_ASKS_PER_RUN = 16;
  * and the list a model is shown has room for sixty. The order rotates, so whoever is past it gets a later
  * refill's turn.
  */
-export const ACTS_PER_RUN = 100;
+export const ACTS_PER_RUN = 60;
 
 /** One artist who sounds like a brief act, and which act led to them. */
 export interface BriefNeighbour {
@@ -120,12 +120,17 @@ export class BriefActs {
         let recordAsks = 0;
         const mayAsk = (): boolean => asks < MAX_ASKS_PER_RUN && signal?.aborted !== true;
 
-        // Who resembles each library act, first: it is what finds the acts the library lacks.
+        // An act off a list that the library lacks has no records at all until they are asked for, so up
+        // to half the questions are kept for those. A brief alone never has one here, and keeps none back.
+        const lacking = library.filter(act => !act.inLibrary).length;
+        const neighbourAsks = MAX_ASKS_PER_RUN - Math.min(MAX_ASKS_PER_RUN / 2, lacking);
+
+        // Who resembles each act the library holds, first: it is what finds the acts the library lacks.
         const libraryKeys = library.map(act => act.artistKey);
         const knownNeighbours = await this.store.askedWithin('artists', libraryKeys, STORED_ANSWER_TTL_MS, NEIGHBOURS_ASKED);
         for (const act of library) {
-            if (!mayAsk()) break;
-            if (knownNeighbours.has(act.artistKey)) continue;
+            if (!mayAsk() || asks >= neighbourAsks) break;
+            if (!act.inLibrary || knownNeighbours.has(act.artistKey)) continue;
             asks += 1;
             await this.similarity.similarTo({ name: act.name }, NEIGHBOURS_ASKED);
         }

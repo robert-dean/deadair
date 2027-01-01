@@ -58,7 +58,7 @@ export class ShowActs {
         if ((source.artistListIds ?? []).length === 0) return named;
 
         try {
-            const listed = await this.listed(source.artistListIds!, brief, new Set(named.map(act => act.artistKey)));
+            const listed = await this.listed(source.artistListIds!, brief, named);
             return inTurn([...named, ...listed], brief);
         } catch (error) {
             this.logger.warn(`director: could not read the show's artist lists; programming without them (${errorText(error)})`);
@@ -67,12 +67,20 @@ export class ShowActs {
     }
 
     /** The listed acts the brief did not already name, with when each last aired. */
-    private async listed(ids: readonly string[], brief: string, already: ReadonlySet<string>): Promise<ShowAct[]> {
+    private async listed(ids: readonly string[], brief: string, named: readonly ShowAct[]): Promise<ShowAct[]> {
+        const already = new Set(named.map(act => act.artistKey));
         const names = distinctArtists((await this.lists.findMany(ids)).flatMap(list => list.artists));
         if (names.length === 0) return [];
 
         const known = await this.artists.byNames(names);
-        const ruledOut = excludedByBrief(brief, [...names, ...[...known.values()].map(artist => artist.name)]);
+        // Whatever the capitals, unlike the brief's own reader: a list may say "BURZUM" where the brief says
+        // "No Burzum", and his records would be taken with no model in the room to read the "no". The
+        // brief's own acts go with them so that a negating word in one ("No Doubt") is not read as a ban.
+        const ruledOut = excludedByBrief(
+            brief.toLowerCase(),
+            [...names, ...[...known.values(), ...named].map(artist => artist.name)].map(name => name.toLowerCase()),
+        );
+        const isRuledOut = (name: string): boolean => ruledOut.has(name.toLowerCase());
 
         const acts = new Map<string, ShowAct>();
         for (const name of names) {
@@ -80,7 +88,7 @@ export class ShowActs {
             // No key is no act: nothing downstream could match a record to it. See `catalog.keys.ts`.
             const key = artist?.artistKey ?? normalizeKey(name);
             if (key.length === 0 || already.has(key) || acts.has(key) || artist?.barred === true) continue;
-            if (ruledOut.has(name) || (artist !== undefined && ruledOut.has(artist.name))) continue;
+            if (isRuledOut(name) || (artist !== undefined && isRuledOut(artist.name))) continue;
             acts.set(key, { name: artist?.name ?? name, artistKey: key, inLibrary: artist?.held === true });
         }
 

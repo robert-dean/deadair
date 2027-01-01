@@ -131,12 +131,13 @@ export class BriefArtistSetGenerator extends SetGenerator {
             ...(era === undefined ? {} : { era }),
             freshness: song => freshnessOf(lastAired.get(song), now, rankingDays),
             ...(smartShuffle.enabled ? { random: Math.random } : {}),
+            ...(inputs.signal === undefined ? {} : { signal: inputs.signal }),
         };
 
         const picks: TrackPick[] = [];
         try {
             await this.picker.pickFromArtists(
-                free.map(artist => artist.name),
+                free.slice(0, ACTS_TRIED).map(artist => artist.name),
                 want,
                 walk,
                 picks,
@@ -155,6 +156,14 @@ export class BriefArtistSetGenerator extends SetGenerator {
         return picks;
     }
 }
+
+/**
+ * The most acts one refill asks for a record. More than any brief names. The walk stops once it has its
+ * share, which takes a handful of acts, except when most of them come to nothing: a period a show's artist
+ * lists mostly fall outside, or names no source knows. Each of those is a provider's question, and a list
+ * of hundreds would spend the refill's whole time on them, ahead of the model and the library's own draw.
+ */
+export const ACTS_TRIED = 40;
 
 /**
  * Whether the cooldown holds this act: aired inside it, or queued inside it, or one the caller has

@@ -341,8 +341,9 @@ export class CandidatesRepository extends DataRepository {
      *
      * The same narrowing {@link sample} draws from, and no draw: a shortlist wants all of an act's
      * playable records so it can screen them and choose the freshest, and a brief's acts hold a few
-     * hundred between them. Ordered by artist and then at random, so an act's first rows are not the
-     * same ones every time. Bounded by `limit` all the same.
+     * hundred between them. Each act's own rows are in a random order, and the read takes one from
+     * every act, then a second from every act, so `limit` costs every act its tail and never costs the late
+     * alphabet its place: a show's artist lists hold enough acts to reach it.
      */
     async byArtists(
         artistKeys: readonly string[],
@@ -355,8 +356,7 @@ export class CandidatesRepository extends DataRepository {
 
         const rows = await this.playable(policy, era, bounds)
             .where('deadair.artists.artistKey', 'in', [...artistKeys])
-            .orderBy('deadair.artists.artistKey')
-            .orderBy(sql`random()`)
+            .orderBy(sql`row_number() over (partition by ${sql.ref('deadair.artists.artistKey')} order by random())`)
             .limit(limit)
             .execute();
         return rows.map(toCandidate);

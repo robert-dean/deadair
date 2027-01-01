@@ -49,6 +49,8 @@ export interface NeighbourWalk {
      * smart shuffle off.
      */
     random?: () => number;
+    /** The calling job's. Read between artists, so a stopped refill stops asking. */
+    signal?: AbortSignal;
 }
 
 @Injectable()
@@ -149,7 +151,7 @@ export class SimilarPicker {
         if (want <= 0) return into;
 
         for (const artist of artists) {
-            if (into.length >= target) break;
+            if (into.length >= target || walk.signal?.aborted === true) break;
 
             if (isArtistHeld(walk.takenArtists, artistKey([artist]), creditKey(artist))) continue;
             for (const key of spacingKeys(artist)) walk.takenArtists.add(key);

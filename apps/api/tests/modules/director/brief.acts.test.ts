@@ -7,7 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DateTime } from 'luxon';
 import type { Logger } from '@maroonedsoftware/logger';
 
-import { BriefActs, MAX_ASKS_PER_RUN, NEIGHBOURS_ASKED, RECORDS_PER_ACT, RECORDS_PER_NEIGHBOUR } from '../../../src/modules/director/brief.acts.js';
+import {
+    ACTS_PER_RUN,
+    BriefActs,
+    MAX_ASKS_PER_RUN,
+    NEIGHBOURS_ASKED,
+    RECORDS_PER_ACT,
+    RECORDS_PER_NEIGHBOUR,
+} from '../../../src/modules/director/brief.acts.js';
 import type { BriefArtist } from '../../../src/modules/director/brief.artists.js';
 import type { ShowActs } from '../../../src/modules/director/show.acts.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
@@ -22,7 +29,7 @@ const stubLogger = (): Logger => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn()
 const neighbour = (name: string): StoredNeighbour => ({ name, source: 'deadair.lastfm' });
 
 interface Options {
-    library?: BriefArtist[];
+    library?: (BriefArtist & { inLibrary?: boolean })[];
     neighbours?: Record<string, StoredNeighbour[]>;
     /** Artists whose answer is already stored, per kind. */
     stored?: { artists?: string[]; records?: string[] };
@@ -35,7 +42,7 @@ function build(options: Options = {}) {
         { name: 'Bathory', artistKey: 'bathory' },
         { name: 'Behemoth', artistKey: 'behemoth', lastAiredAt: DateTime.utc().minus({ hours: 2 }) },
     ];
-    const showActs = { of: vi.fn(async () => library.map(act => ({ ...act, inLibrary: true }))) };
+    const showActs = { of: vi.fn(async () => library.map(act => ({ inLibrary: true, ...act }))) };
     const similarity = {
         hasSimilarity: () => options.similarity ?? true,
         similarTo: vi.fn(async () => []),
@@ -146,6 +153,32 @@ describe('BriefActs', () => {
         await acts.reach({ brief: library.map(act => act.name).join(', ') });
 
         expect(similarity.similarTo.mock.calls.length + similarity.topTracks.mock.calls.length).toBe(MAX_ASKS_PER_RUN);
+    });
+
+    it('keeps half its questions for the records of listed acts the library lacks, and asks no neighbours of those', async () => {
+        const act = (name: string, inLibrary: boolean) => ({ name, artistKey: name.toLowerCase(), inLibrary });
+        const { acts, similarity } = build({
+            library: [
+                ...Array.from({ length: 20 }, (_, index) => act(`Held${index}`, true)),
+                ...Array.from({ length: 20 }, (_, index) => act(`Lacking${index}`, false)),
+            ],
+            stored: { records: Array.from({ length: 20 }, (_, index) => `held${index}`) },
+        });
+
+        await acts.reach({ artistListIds: ['l1'] });
+
+        const asked = similarity.similarTo.mock.calls as unknown as [{ name: string }][];
+        expect(asked).toHaveLength(MAX_ASKS_PER_RUN / 2);
+        expect(asked.every(([seed]) => seed.name.startsWith('Held'))).toBe(true);
+        expect(similarity.topTracks).toHaveBeenCalledTimes(MAX_ASKS_PER_RUN / 2);
+    });
+
+    it('works with a bounded number of acts, however long the lists', async () => {
+        const { acts } = build({
+            library: Array.from({ length: 300 }, (_, index) => ({ name: `Act${index}`, artistKey: `act${index}` })),
+            similarity: false,
+        });
+        expect((await acts.reach({ artistListIds: ['l1'] })).acts).toHaveLength(ACTS_PER_RUN);
     });
 
     it('asks nothing for a refill that has been stopped', async () => {

@@ -210,7 +210,7 @@ export const schedule = {
         artistLists: {
             label: 'Artist lists',
             description:
-                'The show plays artists from these lists as well as the ones its brief names, starting with whoever it has gone longest without. What the brief rules out stays out. Make lists on the Artist lists tab.',
+                'The show plays artists from these lists as well as the ones its brief names, starting with whoever it has gone longest without. An artist the brief rules out is not taken from a list. Make lists on the Artist lists tab.',
             none: 'No lists',
             nothing: 'No list by that name',
             unavailable: 'The artist lists could not be loaded. Saving keeps the ones this show has.',
@@ -381,7 +381,7 @@ export const schedule = {
         countUnused_other: '{{count}} artists · no show uses it yet',
         countUsed_one: '{{count}} artist · used by {{shows}}',
         countUsed_other: '{{count}} artists · used by {{shows}}',
-        notHeld: 'Not in your library, so looked up with your music providers: {{artists}}',
+        notHeld: 'Not in your library, so they play only if the station may play records it does not own yet: {{artists}}',
         untitledShow: 'Untitled',
         edit: 'Edit {{name}}',
         remove: 'Remove {{name}}',

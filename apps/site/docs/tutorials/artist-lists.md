@@ -6,7 +6,7 @@ description: Keep a show's artists in lists of their own instead of in its brief
 # Give a show a list of artists
 
 By the end of this page a nightly metal show plays from three lists of artists, one for each style, and
-its brief is down to two sentences about how it should sound.
+its brief is down to a line or two about how it should sound.
 
 A brief that names its acts works, and [Two recurring shows](./recurring-shows.md) sets one up that way.
 It stops working as well when the show is on often. Thirty acts sound like plenty until the same thirty
@@ -14,10 +14,11 @@ come round six nights a week, and a brief naming two hundred is hard to read and
 **artist list** holds the names instead: up to 300 to a list, up to eight lists to a show, and any
 number of shows playing from the same list.
 
-**You need** a station on air with music, and a show on the timetable that the station fills itself
-([Make a show](./make-a-show.md)). To play artists your library does not hold, the station needs a
-plugin that can list an artist's top tracks: Deezer works with no key at all, and Last.fm (with a key
-on a Pro account), MusicBrainz and Spotify do too.
+**You need** a station on air with music, a show on the timetable that the station fills itself
+([Make a show](./make-a-show.md)), and a plugin that can list an artist's top tracks: Deezer works with
+no key at all, Last.fm does with a key on a Pro account, and MusicBrainz does with a ListenBrainz
+token. To hear artists your library does not hold, leave **Play records the station does not own yet**
+on under **Settings → Rotation**.
 
 ## 1. Make the lists
 
@@ -43,7 +44,8 @@ Open the show from **Programme → Timetable** and go to **Music**. Under **Arti
 three. The box beside the form now says **Plays from 3 artist lists**. A show on at different times on
 different nights is several blocks, so choose them on each.
 
-The lists do nothing while the show is set to play a playlist or a chart, which already say what plays.
+A block playing a playlist or a chart airs that first. The lists come in only if it runs out and the
+block is set to keep going.
 
 ## 3. Shorten the brief
 
@@ -52,8 +54,10 @@ With the names in lists, **Asked to play** is free to say what a list cannot:
 > All heavy metal, loud. Mix eras and styles across the hour, riffs first. No ballads, no Ghost.
 
 - **Names in the brief still count.** An artist named there joins the ones on the lists.
-- **"No" in the brief wins.** An artist the brief rules out stays off this show even when a list it
-  uses has them, so two shows can share a list and disagree about one name on it.
+- **"No" in the brief wins over a list.** An artist the brief rules out is not taken from a list on this
+  show, so two shows can share a list and disagree about one name on it. The brief cannot fence your
+  library in, though: to keep an artist off for certain,
+  [dislike them](./house-rules.md).
 
 Save. The show uses the lists the next time it comes round; **Save and apply now** uses them on a show
 already on air.
@@ -67,9 +71,9 @@ ones who did not. Your dislikes, never-play rules and the station's cooldowns st
 The lists are not balanced against each other. A list of forty artists is heard about twice as often as
 a list of twenty, so if one style takes over, shorten its list.
 
-**How much of each batch comes from a show's own artists** under **Settings → Rotation** sets how much
-of the show this is. The rest is chosen from the brief, with similar artists and your library filling
-in.
+**How much of each batch comes from a show's own artists** under **Settings → Rotation** sets the share
+the station takes straight from this pool. With a model choosing records, the numbered list it picks
+from is built around the same artists, so the show is usually more theirs than that share alone.
 
 ## Change a list later
 
@@ -90,8 +94,11 @@ With Claude connected and allowed to **Read and manage**
 
 - **A list will not save.** Another list has that name, or it holds more than 300 artists. Split a long
   one in two and choose both.
-- **An artist never plays.** The brief rules them out, you have disliked them, or your library has
-  nothing by them and no plugin could find any. Check the spelling on the list.
+- **An artist never plays.** The brief rules them out, you have disliked them, or no plugin could find
+  their records. If your library has nothing by them, **Play records the station does not own yet** has
+  to be on. Check the spelling on the list too.
+- **The lists make no difference.** No plugin that lists an artist's top tracks is switched on. Add
+  Deezer, which needs no key.
 - **The show still repeats itself.** Count the artists. At fourteen records an hour, a five-hour show
   gets through seventy, so a pool of thirty has to repeat. Add more, or raise **Artist rest** under
   **Repeat rules** once the pool is big enough to allow it.

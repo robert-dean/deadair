@@ -147,7 +147,7 @@ eras and styles across the hour") is what keeps five and a half hours from sound
 
 **Or keep them in lists.** On six nights a week even thirty acts come round often. An artist list holds
 hundreds without touching the brief, and is easier to change:
-[Give a show a list of artists](./artist-lists.md) moves this show's acts into three.
+[Give a show a list of artists](./artist-lists.md) shows how to split a show like this into three.
 
 The period does a different job. A brief steers the model but cannot fence it in; a year is a number,
 so every way the station picks a record honours it, the model and the library draw alike.

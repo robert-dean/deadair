@@ -47,7 +47,9 @@ describe('ArtistListsPanel', () => {
         render(<ArtistListsPanel />);
 
         expect(await screen.findByText('3 artists · used by The Boneyard, Untitled')).toBeInTheDocument();
-        expect(screen.getByText('Not in your library, so looked up with your music providers: Amon Amarth')).toBeInTheDocument();
+        expect(
+            screen.getByText('Not in your library, so they play only if the station may play records it does not own yet: Amon Amarth'),
+        ).toBeInTheDocument();
         expect(screen.getByText('1 artist · no show uses it yet')).toBeInTheDocument();
     });
 

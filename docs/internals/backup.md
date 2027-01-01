@@ -23,8 +23,9 @@ sessions and the running order are never in it; onboarding is the restore path f
 
 `StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
 exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
-`ClockPack`, `SchedulePack` and `OccasionPack`. The artist lists are the one part with no export of their
-own in the console: their `ArtistListPack` travels only in a backup. The parts that had no file of their own before the backup
+`ClockPack`, `SchedulePack` and `OccasionPack`. The artist lists are an
+`ArtistListPack`, which like the settings' and the plugins' files has no export of its own and travels only
+in a backup. The parts that had no file of their own before the backup
 now have one, each owned by its own area: the settings as a `SettingsFile`, each plugin's settings as
 a `PluginsFile`, the operator's opinions of records as a `RatingsFile`, the lexicon as a `LexiconFile`
 and the soundboards' racks as a `SoundboardFile`. The module owns no table and no rule. Export calls
@@ -292,10 +293,10 @@ naming them. A single part over the limit on its own cannot be split this way an
 and the console names that part. A 413 from a proxy in front of the station, whose limit may be lower,
 gets the same words, except that among several parts it cannot say which is too large alone.
 
-**Pieces have an order, and the console says it rather than enforcing it.** A show whose host or playlist
+**Pieces have an order, and the console says it rather than enforcing it.** A show whose host, playlist or artist list
 is not here yet arrives without them, and importing the timetable again does not repair it: a show is
 known by its name and its hours, so the second import skips it as already here. So whenever some of a
-file's parts are left out, the console says to work down the list, with characters and playlists before
+file's parts are left out, the console says to work down the list, with characters, playlists and artist lists before
 the timetable or together with it. It does not refuse another order, because leaving a part out for good
 is an ordinary choice and the preview already names every host and playlist a show would lose.
 

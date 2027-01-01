@@ -8,7 +8,8 @@ import { DateTime } from 'luxon';
 import type { Logger } from '@maroonedsoftware/logger';
 
 import { BriefActs, MAX_ASKS_PER_RUN, NEIGHBOURS_ASKED, RECORDS_PER_ACT, RECORDS_PER_NEIGHBOUR } from '../../../src/modules/director/brief.acts.js';
-import type { BriefArtist, BriefArtists } from '../../../src/modules/director/brief.artists.js';
+import type { BriefArtist } from '../../../src/modules/director/brief.artists.js';
+import type { ShowActs } from '../../../src/modules/director/show.acts.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
 import type { SimilarityService } from '../../../src/modules/similarity/similarity.service.js';
 import type { SimilarityStoreRepository, StoredNeighbour } from '../../../src/modules/similarity/similarity.store.repository.js';
@@ -34,7 +35,7 @@ function build(options: Options = {}) {
         { name: 'Bathory', artistKey: 'bathory' },
         { name: 'Behemoth', artistKey: 'behemoth', lastAiredAt: DateTime.utc().minus({ hours: 2 }) },
     ];
-    const briefArtists = { named: vi.fn(async () => library) };
+    const showActs = { of: vi.fn(async () => library.map(act => ({ ...act, inLibrary: true }))) };
     const similarity = {
         hasSimilarity: () => options.similarity ?? true,
         similarTo: vi.fn(async () => []),
@@ -70,7 +71,7 @@ function build(options: Options = {}) {
 
     return {
         acts: new BriefActs(
-            briefArtists as unknown as BriefArtists,
+            showActs as unknown as ShowActs,
             similarity as unknown as SimilarityService,
             store as unknown as SimilarityStoreRepository,
             history as unknown as PlayHistoryRepository,
@@ -86,7 +87,7 @@ describe('BriefActs', () => {
     it('finds the acts the library lacks among the neighbours, and leaves out the one the brief rules out', async () => {
         const { acts } = build();
 
-        const reach = await acts.reach(BRIEF);
+        const reach = await acts.reach({ brief: BRIEF });
 
         // Never aired first, in the brief's own order; then by how long ago.
         expect(reach.acts.map(act => [act.name, act.inLibrary])).toEqual([
@@ -102,7 +103,7 @@ describe('BriefActs', () => {
     it('keeps the closest few neighbours of each act that are not acts themselves, and never one the brief rules out', async () => {
         const { acts } = build();
 
-        const reach = await acts.reach(BRIEF);
+        const reach = await acts.reach({ brief: BRIEF });
 
         expect(reach.neighbours.map(entry => [entry.name, entry.of])).toEqual([
             ['Venom', 'bathory'],
@@ -115,7 +116,7 @@ describe('BriefActs', () => {
     it('asks who resembles each library act only when that is not stored, and then fills records acts first', async () => {
         const { acts, similarity } = build({ stored: { artists: ['bathory'], records: ['behemoth'] } });
 
-        await acts.reach(BRIEF);
+        await acts.reach({ brief: BRIEF });
 
         expect(similarity.similarTo.mock.calls).toEqual([[{ name: 'Behemoth' }, NEIGHBOURS_ASKED]]);
         expect(similarity.topTracks.mock.calls).toEqual([
@@ -134,7 +135,7 @@ describe('BriefActs', () => {
         const library = Array.from({ length: 30 }, (_, index) => ({ name: `Act ${index}`, artistKey: `act ${index}` }));
         const { acts, similarity } = build({ library, neighbours: {} });
 
-        await acts.reach(library.map(act => act.name).join(', '));
+        await acts.reach({ brief: library.map(act => act.name).join(', ') });
 
         expect(similarity.similarTo.mock.calls.length + similarity.topTracks.mock.calls.length).toBe(MAX_ASKS_PER_RUN);
     });
@@ -144,7 +145,7 @@ describe('BriefActs', () => {
         const stopped = new AbortController();
         stopped.abort();
 
-        await acts.reach(BRIEF, stopped.signal);
+        await acts.reach({ brief: BRIEF }, stopped.signal);
 
         expect(similarity.similarTo).not.toHaveBeenCalled();
         expect(similarity.topTracks).not.toHaveBeenCalled();
@@ -153,7 +154,7 @@ describe('BriefActs', () => {
     it("answers with the library's acts alone when nothing can say who sounds alike", async () => {
         const { acts, store } = build({ similarity: false });
 
-        const reach = await acts.reach(BRIEF);
+        const reach = await acts.reach({ brief: BRIEF });
 
         expect(reach).toEqual({
             acts: [expect.objectContaining({ name: 'Bathory', inLibrary: true }), expect.objectContaining({ name: 'Behemoth', inLibrary: true })],
@@ -165,7 +166,7 @@ describe('BriefActs', () => {
     it("answers with the library's acts alone when the store cannot be read", async () => {
         const { acts } = build({ failingStore: true });
 
-        const reach = await acts.reach(BRIEF);
+        const reach = await acts.reach({ brief: BRIEF });
 
         expect(reach.acts.map(act => act.name)).toEqual(['Bathory', 'Behemoth']);
         expect(reach.neighbours).toEqual([]);
@@ -174,7 +175,7 @@ describe('BriefActs', () => {
     it('answers with nobody for a brief that names no act the library holds', async () => {
         const { acts, store } = build({ library: [] });
 
-        expect(await acts.reach('Loud and fast')).toEqual({ acts: [], neighbours: [] });
+        expect(await acts.reach({ brief: 'Loud and fast' })).toEqual({ acts: [], neighbours: [] });
         expect(store.askedWithin).not.toHaveBeenCalled();
     });
 });

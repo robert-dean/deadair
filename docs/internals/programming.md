@@ -71,6 +71,10 @@ model reading the "no". A negating word opens a stretch that runs to the end of 
 a turning "but"; a negating word inside a library name ("No Doubt") is not one, and an act is dropped
 only when every mention of it is negated. The model still reads the brief's own prose.
 
+**Everything that programmes by a show's acts asks `ShowActs` who they are**: the generator below, the model
+through `BriefActs`, and the similar walk's seeds. Each used to read the brief for itself, which could not
+disagree only because the brief was the one place an act could be named.
+
 **`BriefArtistSetGenerator` plays the brief's neglected acts with no model in the room, and sits AHEAD of the
 model for its share.** The prompt line above only helps a model that finishes. This binding takes
 `BriefArtists`' list, skips any act the cooldown holds (aired or queued inside it, or one the caller said to

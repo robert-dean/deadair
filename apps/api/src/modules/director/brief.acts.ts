@@ -5,8 +5,9 @@ import { errorText } from '#modules/shared/error.text.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { SimilarityService, STORED_ANSWER_TTL_MS } from '#modules/similarity/similarity.service.js';
 import { SimilarityStoreRepository } from '#modules/similarity/similarity.store.repository.js';
-import { BriefArtists, excludedByBrief, namedInBrief, orderByNeglect, type BriefArtist } from './brief.artists.js';
+import { excludedByBrief, namedInBrief, orderByNeglect } from './brief.artists.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
+import { ShowActs, type ActSource, type ShowAct } from './show.acts.js';
 
 /**
  * Everyone a brief reaches: the acts it names, including ones the library has never held, and a few
@@ -59,12 +60,6 @@ export const NEIGHBOURS_KEPT = 3;
  */
 export const MAX_ASKS_PER_RUN = 16;
 
-/** One act a brief names, and whether the library holds anything by it. */
-export interface BriefAct extends BriefArtist {
-    /** False for an act found among a library act's neighbours. */
-    inLibrary: boolean;
-}
-
 /** One artist who sounds like a brief act, and which act led to them. */
 export interface BriefNeighbour {
     name: string;
@@ -76,7 +71,7 @@ export interface BriefNeighbour {
 /** Everyone a brief reaches. */
 export interface BriefReach {
     /** The acts the brief names, longest off air first. */
-    acts: BriefAct[];
+    acts: ShowAct[];
     /** A few neighbours per act, closest first, none of them an act or one the brief rules out. */
     neighbours: BriefNeighbour[];
 }
@@ -86,7 +81,7 @@ const NOBODY: BriefReach = { acts: [], neighbours: [] };
 @Injectable()
 export class BriefActs {
     constructor(
-        private readonly briefArtists: BriefArtists,
+        private readonly showActs: ShowActs,
         private readonly similarity: SimilarityService,
         private readonly store: SimilarityStoreRepository,
         private readonly history: PlayHistoryRepository,
@@ -95,26 +90,25 @@ export class BriefActs {
     ) {}
 
     /**
-     * Who `brief` reaches, filling the store for them within {@link MAX_ASKS_PER_RUN}.
+     * Who the show's acts reach, filling the store for them within {@link MAX_ASKS_PER_RUN}.
      *
      * @param signal - The calling job's. Read between questions, so a stopped refill stops asking.
      */
-    async reach(brief: string | undefined, signal?: AbortSignal): Promise<BriefReach> {
-        const library = await this.briefArtists.named(brief);
+    async reach(source: ActSource, signal?: AbortSignal): Promise<BriefReach> {
+        const library = await this.showActs.of(source);
         if (library.length === 0) return NOBODY;
 
-        const asLibrary = library.map(act => ({ ...act, inLibrary: true }));
-        if (!this.similarity.hasSimilarity()) return { acts: asLibrary, neighbours: [] };
+        if (!this.similarity.hasSimilarity()) return { acts: library, neighbours: [] };
 
         try {
-            return await this.fill(brief!.trim(), asLibrary, signal);
+            return await this.fill((source.brief ?? '').trim(), library, signal);
         } catch (error) {
             this.logger.warn(`director: could not reach past the library for the brief's acts; using the library's alone (${errorText(error)})`);
-            return { acts: asLibrary, neighbours: [] };
+            return { acts: library, neighbours: [] };
         }
     }
 
-    private async fill(brief: string, library: BriefAct[], signal: AbortSignal | undefined): Promise<BriefReach> {
+    private async fill(brief: string, library: ShowAct[], signal: AbortSignal | undefined): Promise<BriefReach> {
         let asks = 0;
         let recordAsks = 0;
         const mayAsk = (): boolean => asks < MAX_ASKS_PER_RUN && signal?.aborted !== true;
@@ -138,7 +132,7 @@ export class BriefActs {
         const foundKeys = foundNames.map(name => normalizeKey(name));
         for (const key of foundKeys) named.add(key);
         const lastAired = await this.history.lastAiredByArtist(foundKeys, this.identity.stationKey);
-        const found: BriefAct[] = foundNames.map((name, index) => {
+        const found: ShowAct[] = foundNames.map((name, index) => {
             const at = lastAired.get(foundKeys[index]!);
             return { name, artistKey: foundKeys[index]!, inLibrary: false, ...(at === undefined ? {} : { lastAiredAt: at }) };
         });

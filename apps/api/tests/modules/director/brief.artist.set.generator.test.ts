@@ -10,7 +10,8 @@ import type { ArtistTrack } from '@deadair/plugin-sdk';
 import { DateTime } from 'luxon';
 
 import { BRIEF_ARTIST_KEYS, BriefArtistSetGenerator, DEFAULT_BRIEF_ARTIST_MIX } from '../../../src/modules/director/brief.artist.set.generator.js';
-import type { BriefArtist, BriefArtists } from '../../../src/modules/director/brief.artists.js';
+import type { BriefArtist } from '../../../src/modules/director/brief.artists.js';
+import type { ShowActs } from '../../../src/modules/director/show.acts.js';
 import { SimilarPicker } from '../../../src/modules/director/similar.picker.js';
 import type { SimilarityService } from '../../../src/modules/similarity/similarity.service.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
@@ -23,7 +24,7 @@ import { StationIdentity } from '../../../src/modules/shared/station.identity.js
 
 const BRIEF = 'Thrash: Metallica, Kreator, Sodom. Death: Obituary, Behemoth.';
 
-/** The acts in the brief, longest off air first, as `BriefArtists` would answer. */
+/** The acts in the brief, longest off air first, as `ShowActs` would answer. */
 const NAMED: BriefArtist[] = [
     { name: 'Behemoth', artistKey: 'behemoth' },
     { name: 'Obituary', artistKey: 'obituary', lastAiredAt: DateTime.utc().minus({ days: 9 }) },
@@ -49,13 +50,13 @@ function build(options: Options = {}) {
             options.tracks?.[ref.name] ?? [{ title: `${ref.name} Song`, artist: ref.name }],
     );
     const similarity = { canNameTracks: () => options.canNameTracks ?? true, topTracks, similarTo: vi.fn() } as unknown as SimilarityService;
-    const named = vi.fn(async () => options.named ?? NAMED);
+    const named = vi.fn(async () => (options.named ?? NAMED).map(act => ({ ...act, inLibrary: true })));
     const lastAiredSince = vi.fn(async (_days: number, _stationKey: string) => options.lastAired ?? new Map<string, DateTime>());
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 
     return {
         generator: new BriefArtistSetGenerator(
-            { named } as unknown as BriefArtists,
+            { of: named } as unknown as ShowActs,
             similarity,
             new SimilarPicker(similarity),
             { lastAiredSince } as unknown as PlayHistoryRepository,

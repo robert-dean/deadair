@@ -18,7 +18,7 @@ import { songKey } from '../../../src/modules/director/rotation.keys.js';
 import type { SetInputs } from '../../../src/modules/director/set.generator.js';
 import { StationIdentity } from '../../../src/modules/shared/station.identity.js';
 import { SMART_SHUFFLE_KEYS } from '../../../src/modules/director/smart.shuffle.js';
-import type { BriefArtists } from '../../../src/modules/director/brief.artists.js';
+import type { ShowActs } from '../../../src/modules/director/show.acts.js';
 
 const stubLogger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() });
 
@@ -78,7 +78,7 @@ function build(options: Options = {}) {
     const identity = new StationIdentity();
     if (options.broadcast !== undefined) identity.began(options.broadcast);
 
-    const briefNamed = vi.fn(async () => (options.named ?? []).map(name => ({ name, artistKey: name.toLowerCase() })));
+    const briefNamed = vi.fn(async () => (options.named ?? []).map(name => ({ name, artistKey: name.toLowerCase(), inLibrary: true })));
 
     return {
         generator: new SimilarSetGenerator(
@@ -89,8 +89,8 @@ function build(options: Options = {}) {
             config,
             logger as unknown as Logger,
             {
-                named: briefNamed,
-            } as unknown as BriefArtists,
+                of: briefNamed,
+            } as unknown as ShowActs,
         ),
         briefNamed,
         similarTo,
@@ -210,7 +210,7 @@ describe('seeding', () => {
 
         await generator.generate(inputs({ brief: 'Thrash: Metallica, Kreator, Sodom. Death: Obituary, Behemoth.' }));
 
-        expect(briefNamed).toHaveBeenCalledWith('Thrash: Metallica, Kreator, Sodom. Death: Obituary, Behemoth.');
+        expect(briefNamed).toHaveBeenCalledWith(expect.objectContaining({ brief: 'Thrash: Metallica, Kreator, Sodom. Death: Obituary, Behemoth.' }));
         expect(recentArtists).not.toHaveBeenCalled();
         expect(similarTo.mock.calls.map(([ref]) => ref.name)).toEqual(expect.arrayContaining(['Behemoth']));
         expect(similarTo.mock.calls.map(([ref]) => ref.name)).not.toContain('Metallica');

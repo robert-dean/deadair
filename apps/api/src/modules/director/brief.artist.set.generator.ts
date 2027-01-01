@@ -7,7 +7,8 @@ import { StationIdentity } from '#modules/shared/station.identity.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
 import { bindsAnything } from './candidates.repository.js';
-import { BriefArtists, type BriefArtist } from './brief.artists.js';
+import type { BriefArtist } from './brief.artists.js';
+import { ShowActs } from './show.acts.js';
 import { SetGenerator, type SetInputs, type TrackPick } from './set.generator.js';
 import { SimilarPicker, type NeighbourWalk } from './similar.picker.js';
 import { freshnessOf, rankingDaysFor, resolveSmartShuffle } from './smart.shuffle.js';
@@ -73,7 +74,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
     private saidItCannotName = false;
 
     constructor(
-        private readonly briefArtists: BriefArtists,
+        private readonly showActs: ShowActs,
         private readonly similarity: SimilarityService,
         private readonly picker: SimilarPicker,
         private readonly history: PlayHistoryRepository,
@@ -101,7 +102,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
             return [];
         }
 
-        const named = await this.briefArtists.named(inputs.brief);
+        const named = await this.showActs.of(inputs);
         const free = named.filter(artist => !heldByCooldown(artist, inputs));
         if (free.length === 0) {
             this.logger.debug('director: the brief names no act that is free to air', { named: named.length });

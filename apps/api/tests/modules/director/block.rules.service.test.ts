@@ -8,7 +8,7 @@ import { DateTime } from 'luxon';
 import { BlockRulesService } from '../../../src/modules/director/block.rules.service.js';
 import type { BlockRule } from '../../../src/modules/director/block.rules.js';
 
-function build(options: { rules?: BlockRule[]; mode?: 'rotation' | 'setlist' | 'feature'; slotId?: string } = {}) {
+function build(options: { rules?: BlockRule[]; mode?: 'rotation' | 'setlist' | 'feature'; slotId?: string; chartId?: string } = {}) {
     const rules = {
         list: vi.fn(async () => options.rules ?? []),
         add: vi.fn(async () => undefined),
@@ -19,7 +19,7 @@ function build(options: { rules?: BlockRule[]; mode?: 'rotation' | 'setlist' | '
         clearSteer: vi.fn(async () => undefined),
     };
     const director = {
-        order: vi.fn(() => (options.mode === undefined ? undefined : { mode: options.mode })),
+        order: vi.fn(() => (options.mode === undefined ? undefined : { mode: options.mode, sourceChartId: options.chartId })),
         status: vi.fn(() => ({ active: true, ...(options.slotId === undefined ? {} : { slotId: options.slotId }) })),
     };
     const config = { get: vi.fn((key: string, fallback: unknown) => (key === 'station.timezone' ? 'UTC' : fallback)) };
@@ -82,6 +82,26 @@ describe('BlockRulesService', () => {
             ['b', false],
             ['c', false],
         ]);
+    });
+
+    it('says a rule that leaves charts alone is not holding while a chart is on', async () => {
+        const rules: BlockRule[] = [{ id: 'a', field: 'genre', value: 'christmas', exceptCharts: true }];
+
+        const onChart = await build({ mode: 'setlist', chartId: 'deadair.billboard:hot-100', rules }).service.list();
+        const onRotation = await build({ mode: 'rotation', rules }).service.list();
+
+        expect(onChart.rules[0]).toMatchObject({ exceptCharts: true, inForce: false });
+        expect(onRotation.rules[0]).toMatchObject({ exceptCharts: true, inForce: true });
+    });
+
+    it('stores leaving charts alone only when it is asked for', async () => {
+        const { service, rules } = build();
+
+        await service.add({ field: 'genre', value: 'christmas', exceptCharts: true });
+        expect(rules.add).toHaveBeenLastCalledWith({ field: 'genre', value: 'christmas', exceptCharts: true });
+
+        await service.add({ field: 'genre', value: 'christmas', exceptCharts: false });
+        expect(rules.add).toHaveBeenLastCalledWith({ field: 'genre', value: 'christmas' });
     });
 
     it('answers a rule this station does not have with a 404', async () => {

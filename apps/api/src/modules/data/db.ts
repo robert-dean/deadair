@@ -266,6 +266,7 @@ export interface DeadairAsRun {
 export interface DeadairBlockRules {
   createdAt: Generated<DateTime>;
   endsAt: DateTime | null;
+  exceptCharts: Generated<boolean>;
   field: "genre" | "tag" | "version" | "holiday";
   fromHour: number | null;
   id: Generated<string>;

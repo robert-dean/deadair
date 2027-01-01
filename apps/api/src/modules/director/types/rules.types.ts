@@ -46,6 +46,12 @@ export const BlockRule = z.strictObject({
         .optional()
         .describe('Only while the station is in one of these modes. Absent or empty means every mode'),
     slotIds: z.array(z.string().min(1).max(100)).optional().describe('Only during these schedule blocks. Absent or empty means whatever is on'),
+    exceptCharts: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .optional()
+        .describe(
+            "Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too",
+        ),
     endsAt: _ZodDatetime.optional().describe('When it stops holding. Absent means until it is removed'),
     inForce: z
         .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
@@ -86,6 +92,12 @@ export const BlockRuleInput = z.strictObject({
         .optional()
         .describe('Only while the station is in one of these modes. Absent or empty means every mode'),
     slotIds: z.array(z.string().min(1).max(100)).optional().describe('Only during these schedule blocks. Absent or empty means whatever is on'),
+    exceptCharts: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .optional()
+        .describe(
+            "Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too",
+        ),
     endsAt: _ZodDatetime.optional().describe('When it stops holding. Absent means until it is removed'),
 });
 export type BlockRuleInput = z.infer<typeof BlockRuleInput>;

@@ -57,6 +57,12 @@ describe('ruleActive', () => {
         expect(ruleActive(rule({ slotIds: ['breakfast'] }), context({ slotId: 'drive' }))).toBe(false);
         expect(ruleActive(rule({ modes: [], slotIds: [] }), context())).toBe(true);
     });
+
+    it("leaves a chart's own records alone only when it says so", () => {
+        expect(ruleActive(rule({ exceptCharts: true }), context({ chart: true }))).toBe(false);
+        expect(ruleActive(rule({ exceptCharts: true }), context())).toBe(true);
+        expect(ruleActive(rule({}), context({ chart: true }))).toBe(true);
+    });
 });
 
 describe('blockedBy', () => {

@@ -59,6 +59,11 @@ public sealed record BlockRule
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? SlotIds { get; init; }
 
+    /// <summary>Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too</summary>
+    [JsonPropertyName("exceptCharts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ExceptCharts { get; init; }
+
     /// <summary>When it stops holding. Absent means until it is removed</summary>
     [JsonPropertyName("endsAt")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -113,6 +118,11 @@ public sealed record BlockRuleInput
     [JsonPropertyName("slotIds")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? SlotIds { get; init; }
+
+    /// <summary>Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too</summary>
+    [JsonPropertyName("exceptCharts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ExceptCharts { get; init; }
 
     /// <summary>When it stops holding. Absent means until it is removed</summary>
     [JsonPropertyName("endsAt")]

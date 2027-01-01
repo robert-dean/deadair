@@ -1152,7 +1152,8 @@ export class DirectorConsoleService {
             preference: address.pluginId === STATION_CHART_QUALIFIER ? [] : [address.pluginId],
             discoveries: picks.length,
             keepOrder: true,
-            broadcast,
+            // The chart's own records, which a never-play rule may be told to leave alone.
+            broadcast: { ...broadcast, chart: true },
         });
         if (tracks.length === 0) {
             // Said in the operator's terms rather than the resolver's, and the two cases are named

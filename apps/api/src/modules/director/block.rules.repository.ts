@@ -196,6 +196,7 @@ type RuleRow = {
     untilHour: number | null;
     modes: string[];
     slotIds: string[];
+    exceptCharts: boolean;
     endsAt: DateTime | null;
 };
 
@@ -212,6 +213,7 @@ function toRule(row: RuleRow): BlockRule {
         ...(row.untilHour == null ? {} : { untilHour: row.untilHour }),
         ...(modes.length === 0 ? {} : { modes }),
         ...((row.slotIds ?? []).length === 0 ? {} : { slotIds: row.slotIds }),
+        ...(row.exceptCharts ? { exceptCharts: true } : {}),
         ...(row.endsAt == null ? {} : { endsAt: iso(row.endsAt) }),
     };
 }
@@ -227,6 +229,7 @@ function columnsOf(draft: BlockRuleDraft) {
         untilHour: draft.untilHour ?? null,
         modes: [...(draft.modes ?? [])],
         slotIds: [...(draft.slotIds ?? [])],
+        exceptCharts: draft.exceptCharts ?? false,
         endsAt: draft.endsAt === undefined ? null : DateTime.fromISO(draft.endsAt),
     };
 }

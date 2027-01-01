@@ -79,3 +79,25 @@ describe('BlockRulesRepository seasons', () => {
         expect(await new BlockRulesRepository(fakeDb([], [], 0n), station).removeSeason('s9')).toBe(false);
     });
 });
+
+describe('BlockRulesRepository rules', () => {
+    const stored = { id: 'r1', field: 'genre', value: 'christmas', modes: [], slot_ids: [], except_charts: false };
+
+    it('reads back leaving charts alone only when the rule says so', async () => {
+        const rows = [stored, { ...stored, id: 'r2', except_charts: true }];
+        const rules = await new BlockRulesRepository(fakeDb([], rows), station).list();
+
+        expect(rules).toEqual([
+            { id: 'r1', field: 'genre', value: 'christmas' },
+            { id: 'r2', field: 'genre', value: 'christmas', exceptCharts: true },
+        ]);
+    });
+
+    it('writes the column either way, so a change can switch it back off', async () => {
+        const captured: Captured[] = [];
+        await new BlockRulesRepository(fakeDb(captured, [stored]), station).change('r1', { field: 'genre', value: 'christmas' });
+
+        expect(captured[0]!.sql).toContain('"except_charts" = $');
+        expect(captured[0]!.parameters).toContain(false);
+    });
+});

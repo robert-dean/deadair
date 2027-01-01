@@ -109,6 +109,14 @@ describe('PrepareSlotJob', () => {
         expect(generate.mock.calls[0]![0].festivalId).toBe('f1');
     });
 
+    it('hands the generator the artist lists the slot plays from', async () => {
+        const { run, generate } = build({ slot: { ...glam, artistListIds: ['l1', 'l2'] } });
+
+        await run();
+
+        expect(generate.mock.calls[0]![0].artistListIds).toEqual(['l1', 'l2']);
+    });
+
     it("chooses the show's opening records from its own brief and period, and keeps them for tonight", async () => {
         const { run, prepared, generate, recorded } = build();
 

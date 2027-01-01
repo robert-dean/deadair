@@ -135,6 +135,13 @@ changed chooses the planned records again). Unlike a festival it is kept through
 every limit on a show because somebody corrected its name, so a client clears one by sending a flow with no
 nodes. It travels in a schedule file, since it names nothing of this station's. What it does to the picks is
 `docs/internals/programming.md` § "A show's mix flow".
+**A slot's ARTIST LISTS ride the order's rules the same way** (`schedule_slot_artist_lists`; `slotInput` to
+`PutOnAirInput.artistListIds` to `StationLineupRules.artistListIds`, and in `CHOICE_RULES`). Up to eight, as rows
+with foreign keys on `schedule_slot_hosts`' argument, so removing a list takes it off every slot, and an order
+still naming it leaves it out. The ids rather than the artists, so a change to a list reaches the show on air at
+its next refill. Kept through a save that leaves them out (`keepingArtistLists`) and cleared by an empty set, as
+the mix flow is, and refused at the save when the station does not hold one, as a festival is. What they do to
+the picks is `docs/internals/programming.md` § "How a pick is made".
 A festival can also be LOOKED UP (`GET /festivals/lookup`): `ConcertService.findFestivals` asks every
 `concerts` plugin with the optional `findFestivals` (Ticketmaster's lists festivals by keyword), and the
 console fills its form from a listing. The import is a starting point, kept as the row's

@@ -21,11 +21,15 @@ export class ArtistListService {
 
     /** `GET /artist-lists`. */
     async list(): Promise<ArtistLists> {
-        const lists = await this.lists.list();
+        const [lists, shows] = await Promise.all([this.lists.list(), this.lists.shows()]);
         const known = await this.artists.byNames(lists.flatMap(list => list.artists));
 
         return {
-            lists: lists.map(list => ({ ...list, notHeld: list.artists.filter(artist => known.get(normalizeKey(artist))?.held !== true) })),
+            lists: lists.map(list => ({
+                ...list,
+                shows: shows.get(list.id) ?? [],
+                notHeld: list.artists.filter(artist => known.get(normalizeKey(artist))?.held !== true),
+            })),
         };
     }
 

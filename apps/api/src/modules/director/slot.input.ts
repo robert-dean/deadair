@@ -40,6 +40,8 @@ export function slotInput(slot: ScheduleSlot, options: { withoutSource?: boolean
         ...(slot.beds === undefined ? {} : { beds: slot.beds }),
         // On the order's rules rather than in a batch, for the brief's reason: `onEnd: 'extend'` keeps asking.
         ...(slot.festivalId === undefined ? {} : { festivalId: slot.festivalId }),
+        // On the order's rules for the same reason.
+        ...(slot.artistListIds === undefined ? {} : { artistListIds: [...slot.artistListIds] }),
         // On the order's rules for the festival's reason. An empty flow is no flow, and is not carried.
         ...(slot.mixFlow === undefined || slot.mixFlow.nodes.length === 0 ? {} : { mixFlow: slot.mixFlow }),
         // On the order's rules beside the mix flow, and for its reason: every refill has to lean, not the first.

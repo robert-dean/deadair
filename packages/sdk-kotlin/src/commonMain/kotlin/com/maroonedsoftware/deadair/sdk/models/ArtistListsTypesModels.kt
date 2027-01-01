@@ -7,6 +7,15 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.serialization.Serializable
 
+/** A schedule slot that plays from an artist list */
+@Serializable
+data class ArtistListShow(
+    /** The slot's id */
+    val id: String,
+    /** What the show is called. Empty for one nobody named */
+    val label: String,
+)
+
 /** A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all */
 @Serializable
 data class ArtistList(
@@ -15,6 +24,8 @@ data class ArtistList(
     val name: String,
     /** Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents */
     val artists: List<String>,
+    /** The schedule slots that play from it, by when they start */
+    val shows: List<ArtistListShow>,
     /** Which of them the library holds no record by. Their records come from the music providers, so one the providers do not know either never airs */
     val notHeld: List<String>,
 )

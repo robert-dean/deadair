@@ -75,6 +75,7 @@ describe('packOfSchedule', () => {
                     coHosts: [{ personaId: HOST_B, days: [5] }],
                     guestHosts: [{ personaId: HOST_B, everyN: 7 }],
                     festivalId: '55555555-5555-4555-8555-555555555555',
+                    artistListIds: ['66666666-6666-4666-8666-666666666666'],
                 }),
             ],
             ground(),
@@ -88,7 +89,7 @@ describe('packOfSchedule', () => {
             coHosts: [{ personaKey: 'peter', days: [5] }],
             guestHosts: [{ personaKey: 'peter', everyN: 7 }],
         });
-        for (const gone of ['id', 'enabled', 'nextDate', 'personaId', 'sourceStationPlaylistId', 'festivalId'])
+        for (const gone of ['id', 'enabled', 'nextDate', 'personaId', 'sourceStationPlaylistId', 'festivalId', 'artistListIds'])
             expect(entry).not.toHaveProperty(gone);
     });
 });

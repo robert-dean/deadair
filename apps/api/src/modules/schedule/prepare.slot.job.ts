@@ -103,6 +103,7 @@ export class PrepareSlotJob extends PlainJob<PrepareSlotPayload> {
             // The opening airs in the first stretch of the slot, so its first energy stage.
             ...(slot.energyStages === undefined ? {} : { energy: slot.energyStages[0]! }),
             ...(slot.festivalId === undefined ? {} : { festivalId: slot.festivalId }),
+            ...(slot.artistListIds === undefined ? {} : { artistListIds: slot.artistListIds }),
             // The show's mix flow with nothing counted yet: its opening is its start, in its first hour.
             ...(hasMixFlow(slot.mixFlow)
                 ? { mix: { flow: slot.mixFlow, ctx: { hour: Math.floor(slot.startsAtMinutes / 60), showProgress: 0, counted: [] } } }

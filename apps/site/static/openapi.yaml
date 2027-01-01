@@ -18520,14 +18520,31 @@ components:
                         maxLength: 200
                     maxItems: 300
                     description: 'Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents'
+                shows:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/ArtistListShow'
+                    readOnly: true
+                    description: 'The schedule slots that play from it, by when they start'
                 notHeld:
                     type: array
                     items:
                         type: string
                     readOnly: true
                     description: 'Which of them the library holds no record by. Their records come from the music providers, so one the providers do not know either never airs'
-            required: [id, name, artists, notHeld]
+            required: [id, name, artists, shows, notHeld]
             description: 'A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all'
+        ArtistListShow:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: "The slot's id"
+                label:
+                    type: string
+                    description: 'What the show is called. Empty for one nobody named'
+            required: [id, label]
+            description: 'A schedule slot that plays from an artist list'
         ArtistLists:
             type: object
             properties:
@@ -19243,6 +19260,13 @@ components:
                     type: string
                     format: uuid
                     description: 'The festival this stretch of the day is built around, from `GET /festivals`. Its show plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival. Removing the festival clears this'
+                artistListIds:
+                    type: array
+                    items:
+                        type: string
+                        format: uuid
+                    maxItems: 8
+                    description: 'The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot'
                 requestShow:
                     type: boolean
                     description: 'Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away'

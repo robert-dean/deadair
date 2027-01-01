@@ -122,6 +122,7 @@ public sealed record SlotDraft
                 ChartPositions = slot.ChartPositions,
                 Concerts = slot.Concerts,
                 FestivalId = slot.FestivalId,
+                ArtistListIds = slot.ArtistListIds,
                 MixFlow = slot.MixFlow,
                 RequestShow = slot.RequestShow,
                 RequestFollowOn = slot.RequestFollowOn,
@@ -251,6 +252,7 @@ public sealed record SlotDraft
             ChartPositions = Kept.ChartPositions,
             Concerts = Kept.Concerts,
             FestivalId = Kept.FestivalId,
+            ArtistListIds = Kept.ArtistListIds,
             MixFlow = Kept.MixFlow,
             RequestShow = Kept.RequestShow,
             RequestFollowOn = Kept.RequestFollowOn,
@@ -386,6 +388,9 @@ public sealed record SlotPassthrough
 
     /// <summary>The festival the slot is built around; set on the web console.</summary>
     public Guid? FestivalId { get; init; }
+
+    /// <summary>The artist lists the show plays from; picked on the web console.</summary>
+    public List<Guid>? ArtistListIds { get; init; }
 
     /// <summary>The show's mix flow, the rules its records pass before they air; drawn on the web console.</summary>
     public MixFlow? MixFlow { get; init; }

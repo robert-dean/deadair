@@ -1097,6 +1097,12 @@ export interface DeadairSchedulePreparedSets {
   tracks: Json;
 }
 
+export interface DeadairScheduleSlotArtistLists {
+  listId: string;
+  position: number;
+  slotId: string;
+}
+
 export interface DeadairScheduleSlotHosts {
   cooldownDays: number | null;
   createdAt: Generated<DateTime>;
@@ -1629,6 +1635,7 @@ export interface DB {
   "deadair.scheduleLiveArms": DeadairScheduleLiveArms;
   "deadair.schedulePlaylistPositions": DeadairSchedulePlaylistPositions;
   "deadair.schedulePreparedSets": DeadairSchedulePreparedSets;
+  "deadair.scheduleSlotArtistLists": DeadairScheduleSlotArtistLists;
   "deadair.scheduleSlotHosts": DeadairScheduleSlotHosts;
   "deadair.scheduleSlots": DeadairScheduleSlots;
   "deadair.scriptHistory": DeadairScriptHistory;

@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
 /**
+ * A schedule slot that plays from an artist list
+ * generated from [ArtistListShow](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistListShow = z.strictObject({
+    id: z.string().describe("The slot's id"),
+    label: z.string().describe('What the show is called. Empty for one nobody named'),
+});
+export type ArtistListShow = z.infer<typeof ArtistListShow>;
+
+/**
  * A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
  * generated from [ArtistList](../../../../data/contracts/schedule/artist.lists.types.ck)
  */
@@ -15,6 +25,7 @@ export const ArtistList = z.strictObject({
         .array(z.string().min(1).max(200))
         .max(300)
         .describe('Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents'),
+    shows: z.array(ArtistListShow).describe('The schedule slots that play from it, by when they start'),
     notHeld: z
         .array(z.string())
         .describe(

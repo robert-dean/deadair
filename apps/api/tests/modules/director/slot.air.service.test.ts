@@ -144,6 +144,13 @@ describe('SlotAirService.apply', () => {
         expect(jobs.send).toHaveBeenCalled();
     });
 
+    it('replans when the slot gains an artist list, since its acts change which records are chosen', async () => {
+        const { service, jobs } = build({ slot: { ...church, artistListIds: ['0a0b0c0d-0000-4000-8000-0000000000a1'] } });
+
+        expect((await service.apply(SLOT)).replanning).toBe(true);
+        expect(jobs.send).toHaveBeenCalled();
+    });
+
     it('does not replan a show whose mix flow is unchanged, though the slot and the order each hold their own copy', async () => {
         const flow = {
             version: 1,

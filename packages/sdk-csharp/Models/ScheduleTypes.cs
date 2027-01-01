@@ -415,6 +415,11 @@ public sealed record ScheduleSlot
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? FestivalId { get; init; }
 
+    /// <summary>The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot</summary>
+    [JsonPropertyName("artistListIds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Guid>? ArtistListIds { get; init; }
+
     /// <summary>Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away</summary>
     [JsonPropertyName("requestShow")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -635,6 +640,11 @@ public sealed record ScheduleSlotInput
     [JsonPropertyName("festivalId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? FestivalId { get; init; }
+
+    /// <summary>The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot</summary>
+    [JsonPropertyName("artistListIds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Guid>? ArtistListIds { get; init; }
 
     /// <summary>Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away</summary>
     [JsonPropertyName("requestShow")]

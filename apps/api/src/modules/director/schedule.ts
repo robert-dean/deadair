@@ -285,6 +285,8 @@ export interface ScheduleSlot {
      * festival from the stored row. Absent is no festival. See `StationLineupRules.festivalId`.
      */
     festivalId?: string;
+    /** The artist lists this slot's show plays from, by id. Absent is none. See `StationLineupRules.artistListIds`. */
+    artistListIds?: readonly string[];
     /**
      * The rules this slot's records pass before they air, as the canvas draws them. Absent is no flow.
      * See `StationLineupRules.mixFlow`.

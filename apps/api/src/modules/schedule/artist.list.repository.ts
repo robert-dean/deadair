@@ -47,6 +47,22 @@ export class ArtistListRepository extends DataRepository {
         return [...new Set(ids)].flatMap(id => found.get(id) ?? []);
     }
 
+    /** The slots that play from each list, by when they start. A list no show uses is absent. */
+    async shows(): Promise<Map<string, { id: string; label: string }[]>> {
+        const rows = await this.db
+            .selectFrom('deadair.scheduleSlotArtistLists as used')
+            .innerJoin('deadair.scheduleSlots as slot', 'slot.id', 'used.slotId')
+            .select(['used.listId', 'slot.id', 'slot.label'])
+            .where('slot.stationKey', '=', this.station.stationKey)
+            .orderBy('slot.startsAtMinutes')
+            .orderBy('slot.id')
+            .execute();
+
+        const byList = new Map<string, { id: string; label: string }[]>();
+        for (const { listId, id, label } of rows) byList.set(listId, [...(byList.get(listId) ?? []), { id, label }]);
+        return byList;
+    }
+
     /** The new list's id. */
     async add(draft: ArtistListDraft): Promise<string> {
         const row = await this.db

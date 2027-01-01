@@ -172,6 +172,8 @@ export interface ScheduleSlot {
     mixFlow?: MixFlow;
     /** The festival this stretch of the day is built around, from `GET /festivals`. Its show plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival. Removing the festival clears this */
     festivalId?: string;
+    /** The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot */
+    artistListIds?: string[];
     /** Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away */
     requestShow?: boolean;
     /** How many records follow each request on a request show. Absent is 4. Ignored unless `requestShow` is true */
@@ -262,6 +264,8 @@ export interface ScheduleSlotInput {
     mixFlow?: MixFlow;
     /** The festival this stretch of the day is built around, from `GET /festivals`. Its show plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival. Removing the festival clears this */
     festivalId?: string;
+    /** The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot */
+    artistListIds?: string[];
     /** Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away */
     requestShow?: boolean;
     /** How many records follow each request on a request show. Absent is 4. Ignored unless `requestShow` is true */

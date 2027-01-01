@@ -63,7 +63,7 @@ export class ScheduleRepository extends DataRepository {
             .orderBy('id', 'asc')
             .execute();
 
-        return this.withPeople(rows.map(toSlot));
+        return this.withArtistLists(await this.withPeople(rows.map(toSlot)));
     }
 
     /**
@@ -92,7 +92,8 @@ export class ScheduleRepository extends DataRepository {
             .executeTakeFirstOrThrow();
 
         await this.writePeople(row.id, draft);
-        return { ...toSlot(row), ...peopleOf(draft) };
+        await this.writeArtistLists(row.id, draft);
+        return { ...toSlot(row), ...peopleOf(draft), ...artistListsOf(draft) };
     }
 
     /** Answers `undefined` for a slot this station does not have, which is a 404 and not a throw. */
@@ -117,6 +118,7 @@ export class ScheduleRepository extends DataRepository {
         if (row === undefined) return undefined;
 
         await this.writePeople(row.id, draft);
+        await this.writeArtistLists(row.id, draft);
         // A set prepared for this slot was chosen against the brief this edit replaced. Deleting a
         // slot needs no line of its own: the foreign key cascades. See migration 0080.
         await this.db.deleteFrom('deadair.schedulePreparedSets').where('slotId', '=', row.id).execute();
@@ -127,7 +129,7 @@ export class ScheduleRepository extends DataRepository {
         if (before !== undefined && sourceChanged(before, row)) {
             await this.db.deleteFrom('deadair.schedulePlaylistPositions').where('slotId', '=', row.id).execute();
         }
-        return { ...toSlot(row), ...peopleOf(draft) };
+        return { ...toSlot(row), ...peopleOf(draft), ...artistListsOf(draft) };
     }
 
     /**
@@ -191,6 +193,39 @@ export class ScheduleRepository extends DataRepository {
                     cooldownDays: person.cooldownDays ?? null,
                 })),
             )
+            .execute();
+    }
+
+    /** The artist lists on each slot, read in one query, in the order the operator picked them. */
+    private async withArtistLists(slots: ScheduleSlot[]): Promise<ScheduleSlot[]> {
+        if (slots.length === 0) return slots;
+
+        const rows = await this.db
+            .selectFrom('deadair.scheduleSlotArtistLists')
+            .select(['slotId', 'listId'])
+            .where(
+                'slotId',
+                'in',
+                slots.map(slot => slot.id),
+            )
+            .orderBy('position', 'asc')
+            .execute();
+
+        return slots.map(slot => ({
+            ...slot,
+            ...artistListsOf({ artistListIds: rows.filter(row => row.slotId === slot.id).map(row => row.listId) }),
+        }));
+    }
+
+    /** A slot's artist lists replaced by the draft's, which is what a `PUT` of the whole slot means. */
+    private async writeArtistLists(slotId: string, draft: ScheduleSlotDraft): Promise<void> {
+        await this.db.deleteFrom('deadair.scheduleSlotArtistLists').where('slotId', '=', slotId).execute();
+
+        const ids = draft.artistListIds ?? [];
+        if (ids.length === 0) return;
+        await this.db
+            .insertInto('deadair.scheduleSlotArtistLists')
+            .values(ids.map((listId, position) => ({ slotId, listId, position })))
             .execute();
     }
 
@@ -271,6 +306,10 @@ const peopleOf = (draft: ScheduleSlotDraft): Pick<ScheduleSlot, 'guestHosts' | '
     ...(draft.coHosts === undefined || draft.coHosts.length === 0 ? {} : { coHosts: draft.coHosts }),
     ...(draft.rotatingHosts === undefined || draft.rotatingHosts.length === 0 ? {} : { rotatingHosts: draft.rotatingHosts }),
 });
+
+/** The artist lists of a draft, as the slot written back carries them: none is absent, never empty. */
+const artistListsOf = (draft: Pick<ScheduleSlotDraft, 'artistListIds'>): Pick<ScheduleSlot, 'artistListIds'> =>
+    draft.artistListIds === undefined || draft.artistListIds.length === 0 ? {} : { artistListIds: draft.artistListIds };
 
 /** The columns that name a slot's source. */
 interface SourceColumns {

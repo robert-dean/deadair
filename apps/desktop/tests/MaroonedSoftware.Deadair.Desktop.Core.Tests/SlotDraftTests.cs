@@ -245,6 +245,15 @@ public class SlotDraftTests
     }
 
     [Fact]
+    public void AShowKeepsItsArtistListsAfterASave_ThoughTheEditorDoesNotDrawThem()
+    {
+        List<Guid> lists = [Guid.Parse("0a0b0c0d-0000-4000-8000-0000000000a1"), Guid.Parse("0a0b0c0d-0000-4000-8000-0000000000a2")];
+        var input = SlotDraft.From(Slot() with { ArtistListIds = lists }).ToInput()!;
+
+        Assert.Equal(lists, input.ArtistListIds);
+    }
+
+    [Fact]
     public void AShowKeepsItsMixFlowAfterASave_ThoughTheEditorDoesNotDrawIt()
     {
         var flow = new MixFlow

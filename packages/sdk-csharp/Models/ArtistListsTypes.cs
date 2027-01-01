@@ -11,6 +11,18 @@ using MaroonedSoftware.Deadair.Sdk.Runtime;
 
 namespace MaroonedSoftware.Deadair.Sdk.Models;
 
+/// <summary>A schedule slot that plays from an artist list</summary>
+public sealed record ArtistListShow
+{
+    /// <summary>The slot's id</summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    /// <summary>What the show is called. Empty for one nobody named</summary>
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+}
+
 /// <summary>A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all</summary>
 public sealed record ArtistList
 {
@@ -24,6 +36,10 @@ public sealed record ArtistList
     /// <summary>Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents</summary>
     [JsonPropertyName("artists")]
     public required List<string> Artists { get; init; }
+
+    /// <summary>The schedule slots that play from it, by when they start</summary>
+    [JsonPropertyName("shows")]
+    public required List<ArtistListShow> Shows { get; init; }
 
     /// <summary>Which of them the library holds no record by. Their records come from the music providers, so one the providers do not know either never airs</summary>
     [JsonPropertyName("notHeld")]

@@ -441,6 +441,8 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
     public var mixFlow: MixFlow?
     /// The festival this stretch of the day is built around, from `GET /festivals`. Its show plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival. Removing the festival clears this
     public var festivalId: UUID?
+    /// The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot
+    public var artistListIds: [UUID]?
     /// Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away
     public var requestShow: Bool?
     /// How many records follow each request on a request show. Absent is 4. Ignored unless `requestShow` is true
@@ -480,7 +482,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
     public var mode: ScheduleSlotMode
     public var onEnd: ScheduleSlotOnEnd
 
-    public init(id: String, label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, nextDate: String? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, rotatingHosts: [String]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
+    public init(id: String, label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, artistListIds: [UUID]? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, nextDate: String? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, rotatingHosts: [String]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
         self.id = id
         self.label = label
         self.startsAtMinutes = startsAtMinutes
@@ -507,6 +509,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         self.concerts = concerts
         self.mixFlow = mixFlow
         self.festivalId = festivalId
+        self.artistListIds = artistListIds
         self.requestShow = requestShow
         self.requestFollowOn = requestFollowOn
         self.repeatWindowDays = repeatWindowDays
@@ -556,6 +559,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         case concerts = "concerts"
         case mixFlow = "mixFlow"
         case festivalId = "festivalId"
+        case artistListIds = "artistListIds"
         case requestShow = "requestShow"
         case requestFollowOn = "requestFollowOn"
         case repeatWindowDays = "repeatWindowDays"
@@ -606,6 +610,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         self.concerts = try container.decodeIfPresent(Bool.self, forKey: .concerts)
         self.mixFlow = try container.decodeIfPresent(MixFlow.self, forKey: .mixFlow)
         self.festivalId = try container.decodeIfPresent(UUID.self, forKey: .festivalId)
+        self.artistListIds = try container.decodeIfPresent([UUID].self, forKey: .artistListIds)
         self.requestShow = try container.decodeIfPresent(Bool.self, forKey: .requestShow)
         self.requestFollowOn = try container.decodeIfPresent(Int.self, forKey: .requestFollowOn)
         self.repeatWindowDays = try container.decodeIfPresent(Int.self, forKey: .repeatWindowDays)
@@ -656,6 +661,7 @@ public struct ScheduleSlot: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.concerts, forKey: .concerts)
         try container.encodeIfPresent(self.mixFlow, forKey: .mixFlow)
         try container.encodeIfPresent(self.festivalId, forKey: .festivalId)
+        try container.encodeIfPresent(self.artistListIds, forKey: .artistListIds)
         try container.encodeIfPresent(self.requestShow, forKey: .requestShow)
         try container.encodeIfPresent(self.requestFollowOn, forKey: .requestFollowOn)
         try container.encodeIfPresent(self.repeatWindowDays, forKey: .repeatWindowDays)
@@ -730,6 +736,8 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
     public var mixFlow: MixFlow?
     /// The festival this stretch of the day is built around, from `GET /festivals`. Its show plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival. Removing the festival clears this
     public var festivalId: UUID?
+    /// The lists of artists this stretch of the day plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent when the show uses none. On a write, leaving it out keeps the lists the slot has and an empty one clears them. Removing a list takes it off every slot
+    public var artistListIds: [UUID]?
     /// Whether this stretch of the day is a request show: each listener request placed in it is followed by records that sound like it, in place of what was planned. Absent is no. A `setlist` or a `feature` never has a request followed, since that would throw its own sequence away
     public var requestShow: Bool?
     /// How many records follow each request on a request show. Absent is 4. Ignored unless `requestShow` is true
@@ -767,7 +775,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
     public var mode: ScheduleSlotMode
     public var onEnd: ScheduleSlotOnEnd
 
-    public init(label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, rotatingHosts: [String]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
+    public init(label: String, startsAtMinutes: Int, endsAtMinutes: Int, days: [Int]? = nil, sourcePluginId: String? = nil, sourcePlaylistId: String? = nil, sourceChartId: String? = nil, sourceChartOrder: ScheduleSlotSourceChartOrder? = nil, sourceStationPlaylistId: UUID? = nil, personaId: String? = nil, brief: String? = nil, description: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [ScheduleSlotMoods]? = nil, energyStages: [ScheduleSlotEnergyStages]? = nil, avoidMoods: [ScheduleSlotAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, artistListIds: [UUID]? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: ScheduleSlotWriterOrder? = nil, startsOn: String? = nil, endsOn: String? = nil, recurrence: SpecialRecurrence? = nil, coHosts: [SlotCoHost]? = nil, guestHosts: [SlotGuestHost]? = nil, rotatingHosts: [String]? = nil, yearly: Bool? = nil, live: Bool? = nil, resumePlaylist: Bool? = nil, shufflePlaylist: Bool? = nil, enabled: Bool? = nil, mode: ScheduleSlotMode, onEnd: ScheduleSlotOnEnd) {
         self.label = label
         self.startsAtMinutes = startsAtMinutes
         self.endsAtMinutes = endsAtMinutes
@@ -793,6 +801,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         self.concerts = concerts
         self.mixFlow = mixFlow
         self.festivalId = festivalId
+        self.artistListIds = artistListIds
         self.requestShow = requestShow
         self.requestFollowOn = requestFollowOn
         self.repeatWindowDays = repeatWindowDays
@@ -840,6 +849,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         case concerts = "concerts"
         case mixFlow = "mixFlow"
         case festivalId = "festivalId"
+        case artistListIds = "artistListIds"
         case requestShow = "requestShow"
         case requestFollowOn = "requestFollowOn"
         case repeatWindowDays = "repeatWindowDays"
@@ -888,6 +898,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         self.concerts = try container.decodeIfPresent(Bool.self, forKey: .concerts)
         self.mixFlow = try container.decodeIfPresent(MixFlow.self, forKey: .mixFlow)
         self.festivalId = try container.decodeIfPresent(UUID.self, forKey: .festivalId)
+        self.artistListIds = try container.decodeIfPresent([UUID].self, forKey: .artistListIds)
         self.requestShow = try container.decodeIfPresent(Bool.self, forKey: .requestShow)
         self.requestFollowOn = try container.decodeIfPresent(Int.self, forKey: .requestFollowOn)
         self.repeatWindowDays = try container.decodeIfPresent(Int.self, forKey: .repeatWindowDays)
@@ -936,6 +947,7 @@ public struct ScheduleSlotInput: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.concerts, forKey: .concerts)
         try container.encodeIfPresent(self.mixFlow, forKey: .mixFlow)
         try container.encodeIfPresent(self.festivalId, forKey: .festivalId)
+        try container.encodeIfPresent(self.artistListIds, forKey: .artistListIds)
         try container.encodeIfPresent(self.requestShow, forKey: .requestShow)
         try container.encodeIfPresent(self.requestFollowOn, forKey: .requestFollowOn)
         try container.encodeIfPresent(self.repeatWindowDays, forKey: .repeatWindowDays)

@@ -13,6 +13,7 @@ function build(initial: ArtistList[] = [], known: Record<string, Partial<KnownAr
     let next = 0;
     const repository = {
         list: async () => [...rows.values()],
+        shows: async () => new Map([['thrash', [{ id: 's1', label: 'Loud' }]]]),
         add: async (draft: ArtistListDraft) => {
             const id = `l${++next}`;
             rows.set(id, { id, ...draft });
@@ -51,11 +52,17 @@ describe('artistListDraftOf', () => {
 });
 
 describe('ArtistListService', () => {
-    it('says which artists the library holds nothing by, a guest credit alone included', async () => {
+    it('says which shows use a list, and which artists the library holds nothing by, a guest credit alone included', async () => {
         const service = build([{ ...thrash, artists: ['KREATOR', 'Sodom', 'Opeth'] }], { kreator: {}, sodom: { held: false } });
 
         expect((await service.list()).lists).toEqual([
-            { id: 'thrash', name: 'Thrash', artists: ['KREATOR', 'Sodom', 'Opeth'], notHeld: ['Sodom', 'Opeth'] },
+            {
+                id: 'thrash',
+                name: 'Thrash',
+                artists: ['KREATOR', 'Sodom', 'Opeth'],
+                shows: [{ id: 's1', label: 'Loud' }],
+                notHeld: ['Sodom', 'Opeth'],
+            },
         ]);
     });
 

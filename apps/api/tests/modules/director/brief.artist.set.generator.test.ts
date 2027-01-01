@@ -14,6 +14,8 @@ import type { BriefArtist, BriefArtists } from '../../../src/modules/director/br
 import { SimilarPicker } from '../../../src/modules/director/similar.picker.js';
 import type { SimilarityService } from '../../../src/modules/similarity/similarity.service.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
+import { PLAY_HISTORY_RETENTION_DAYS } from '../../../src/modules/director/play.history.repository.js';
+import { SMART_SHUFFLE_KEYS } from '../../../src/modules/director/smart.shuffle.js';
 import { DEFAULT_RULES } from '../../../src/modules/director/rotation.rules.js';
 import { artistKey, songKey } from '../../../src/modules/director/rotation.keys.js';
 import type { SetInputs } from '../../../src/modules/director/set.generator.js';
@@ -48,7 +50,7 @@ function build(options: Options = {}) {
     );
     const similarity = { canNameTracks: () => options.canNameTracks ?? true, topTracks, similarTo: vi.fn() } as unknown as SimilarityService;
     const named = vi.fn(async () => options.named ?? NAMED);
-    const lastAiredSince = vi.fn(async () => options.lastAired ?? new Map<string, DateTime>());
+    const lastAiredSince = vi.fn(async (_days: number, _stationKey: string) => options.lastAired ?? new Map<string, DateTime>());
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 
     return {
@@ -63,6 +65,7 @@ function build(options: Options = {}) {
         ),
         named,
         topTracks,
+        lastAiredSince,
         logger,
     };
 }
@@ -70,7 +73,7 @@ function build(options: Options = {}) {
 const inputs = (overrides: Partial<SetInputs> = {}): SetInputs => ({ count: 10, rules: DEFAULT_RULES, brief: BRIEF, ...overrides });
 
 beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('BriefArtistSetGenerator', () => {
@@ -120,6 +123,41 @@ describe('BriefArtistSetGenerator', () => {
         const picks = await generator.generate(inputs({ count: 2, avoidSongKeys: new Set([songKey('Ov Fire and the Void', ['Behemoth'])]) }));
 
         expect(picks[0]).toEqual({ title: 'Conquer All', artist: 'Behemoth' });
+    });
+
+    it('leads with a record never aired over one that has only rested past the smart shuffle’s horizon', async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const { generator, lastAiredSince } = build({
+            named: [NAMED[0]!],
+            tracks: {
+                Behemoth: [
+                    { title: 'Ov Fire and the Void', artist: 'Behemoth' },
+                    { title: 'Conquer All', artist: 'Behemoth' },
+                ],
+            },
+            lastAired: new Map([[songKey('Ov Fire and the Void', ['Behemoth']), DateTime.utc().minus({ days: 20 })]]),
+        });
+
+        expect(await generator.generate(inputs({ count: 1 }))).toEqual([{ title: 'Conquer All', artist: 'Behemoth' }]);
+        expect(lastAiredSince).toHaveBeenCalledWith(PLAY_HISTORY_RETENTION_DAYS, 'main');
+    });
+
+    it('takes each act’s best known, and draws nothing, with smart shuffle off in the row', async () => {
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+        const { generator, lastAiredSince } = build({
+            settings: { [SMART_SHUFFLE_KEYS.enabled]: 'false' },
+            named: [NAMED[0]!],
+            tracks: {
+                Behemoth: [
+                    { title: 'Ov Fire and the Void', artist: 'Behemoth' },
+                    { title: 'Conquer All', artist: 'Behemoth' },
+                ],
+            },
+        });
+
+        expect(await generator.generate(inputs({ count: 1 }))).toEqual([{ title: 'Ov Fire and the Void', artist: 'Behemoth' }]);
+        expect(random).not.toHaveBeenCalled();
+        expect(lastAiredSince).toHaveBeenCalledWith(0, 'main');
     });
 
     it('steps aside with no brief, with the share at 0, and when the brief names nobody', async () => {

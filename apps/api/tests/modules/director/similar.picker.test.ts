@@ -289,6 +289,36 @@ describe('SimilarPicker.pickFromArtists', () => {
         expect(picks).toEqual([{ title: 'Phobia', artist: 'Kreator' }]);
     });
 
+    it('looks past the best known few, to the depth the store holds for a brief’s act', async () => {
+        const songs = Array.from({ length: 25 }, (_, index) => ({ title: `Song ${index + 1}`, artist: 'Kreator' }));
+        const { picker, topTracks } = build({ tracks: { Kreator: songs } });
+        const fresh = songKey('Song 20', ['Kreator']);
+
+        const picks = await picker.pickFromArtists(['Kreator'], 1, walk({ freshness: song => (song === fresh ? 1 : 0.5) }));
+
+        expect(topTracks).toHaveBeenCalledWith({ name: 'Kreator' }, 25);
+        expect(picks).toEqual([{ title: 'Song 20', artist: 'Kreator' }]);
+    });
+
+    it('leads with the freshest when it draws, and can still reach a playable record once only unplayable ones are fresh', async () => {
+        const tracks = {
+            Kreator: [
+                { title: 'Unfindable', artist: 'Kreator' },
+                { title: 'Phobia', artist: 'Kreator' },
+                { title: 'Aired', artist: 'Kreator' },
+            ],
+        };
+        const freshness = (song: string): number => (song === songKey('Aired', ['Kreator']) ? 0.5 : 1);
+        const pick = async (random: (() => number) | undefined) =>
+            (await build({ tracks }).picker.pickFromArtists(['Kreator'], 1, walk({ freshness, ...(random === undefined ? {} : { random }) })))[0]
+                ?.title;
+
+        expect(await pick(undefined)).toBe('Unfindable');
+        expect(await pick(() => 0)).toBe('Unfindable');
+        expect(await pick(() => 0.7)).toBe('Phobia');
+        expect(await pick(() => 0.999)).toBe('Aired');
+    });
+
     it('applies the period, and moves on from an artist with nothing in it', async () => {
         const { picker } = build({
             tracks: {

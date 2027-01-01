@@ -2,6 +2,8 @@ import { Injectable } from 'injectkit';
 import type { ArtistTrack } from '@deadair/plugin-sdk';
 import { SimilarityService } from '#modules/similarity/similarity.service.js';
 import { CandidatesRepository, namedRecordKey, withinPeriod, type EraWindow } from './candidates.repository.js';
+import { RECORDS_PER_ACT } from './brief.acts.js';
+import { drawRanked } from './ranked.draw.js';
 import { artistKey, creditKey, isArtistHeld, songKey, spacingKeys } from './rotation.keys.js';
 import type { TrackPick } from './set.generator.js';
 
@@ -41,6 +43,12 @@ export interface NeighbourWalk {
     era?: EraWindow;
     /** How fresh a song is, from 0 (just aired) to 1. Always 1 with smart shuffle off. */
     freshness: (song: string) => number;
+    /**
+     * Draws from an artist's records in {@link SimilarPicker.pickFromArtists}, leaning to the freshest and
+     * then to the source's ranking (`drawRanked`). Absent takes the highest ranked, which is the walk with
+     * smart shuffle off.
+     */
+    random?: () => number;
 }
 
 @Injectable()
@@ -128,6 +136,12 @@ export class SimilarPicker {
      * step, so an artist the walk has given a record is skipped, the period is applied here, and each
      * artist gives the freshest of their top tracks. Appended as found, for the same reason.
      *
+     * Chosen from {@link RECORDS_PER_ACT} records rather than a neighbour's {@link TRACKS_PER_ARTIST}. A
+     * neighbour is met now and then, where an act a brief names is asked again on every show that names
+     * it, and three records each was a rut: measured on the live station, 2027-01-01, 45% of a metal
+     * show's plays in four weeks were one of its acts' three best known, while the store held
+     * twenty-five by each. The same depth `BriefActs` fills the store to, so this asks no more of a source.
+     *
      * @returns `into`, for a caller that had nothing to append to.
      */
     async pickFromArtists(artists: readonly string[], want: number, walk: NeighbourWalk, into: TrackPick[] = []): Promise<TrackPick[]> {
@@ -140,8 +154,8 @@ export class SimilarPicker {
             if (isArtistHeld(walk.takenArtists, artistKey([artist]), creditKey(artist))) continue;
             for (const key of spacingKeys(artist)) walk.takenArtists.add(key);
 
-            const tracks = await this.datedByCatalog(await this.similarity.topTracks({ name: artist }, TRACKS_PER_ARTIST), walk);
-            const chosen = freshestFirst(eligibleOf(tracks, walk), entry => walk.freshness(entry.song));
+            const tracks = await this.datedByCatalog(await this.similarity.topTracks({ name: artist }, RECORDS_PER_ACT), walk);
+            const chosen = freshestDrawn(eligibleOf(tracks, walk), entry => walk.freshness(entry.song), walk.random);
             if (chosen === undefined) continue;
 
             walk.takenSongs.add(chosen.song);
@@ -262,4 +276,20 @@ const freshestFirst = <T>(eligible: readonly T[], freshnessOf: (entry: T) => num
         }
     }
     return best;
+};
+
+/**
+ * {@link freshestFirst}, drawn when there is a `random` to draw with: every record in order of freshness,
+ * ties in the source's order, and `drawRanked` over the whole of it.
+ *
+ * Over ALL of them and not only the freshest few, because a record that can never air (no provider
+ * carries it, the operator dislikes it, it is too long) stays as fresh as a record can be. Once an act's
+ * playable records have each aired, those are the whole of the tie, and the act would name nothing else
+ * until one of its own had been off air for the rotation's entire history.
+ */
+const freshestDrawn = <T>(eligible: readonly T[], freshnessOf: (entry: T) => number, random: (() => number) | undefined): T | undefined => {
+    if (random === undefined) return freshestFirst(eligible, freshnessOf);
+    const ranked = eligible.map(entry => ({ entry, freshness: freshnessOf(entry) })).sort((left, right) => right.freshness - left.freshness);
+    const drawn = drawRanked(ranked.length, random);
+    return drawn === undefined ? undefined : ranked[drawn]!.entry;
 };

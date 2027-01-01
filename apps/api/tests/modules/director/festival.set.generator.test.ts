@@ -18,6 +18,8 @@ import type { FestivalBill } from '../../../src/modules/director/festival.bill.j
 import { SimilarPicker } from '../../../src/modules/director/similar.picker.js';
 import type { SimilarityService } from '../../../src/modules/similarity/similarity.service.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
+import { PLAY_HISTORY_RETENTION_DAYS } from '../../../src/modules/director/play.history.repository.js';
+import { songKey } from '../../../src/modules/director/rotation.keys.js';
 import { DEFAULT_RULES } from '../../../src/modules/director/rotation.rules.js';
 import { artistKey } from '../../../src/modules/director/rotation.keys.js';
 import type { SetInputs } from '../../../src/modules/director/set.generator.js';
@@ -54,7 +56,7 @@ function build(options: Options = {}) {
     const similarity = { canNameTracks: () => options.canNameTracks ?? true, topTracks, similarTo: vi.fn() } as unknown as SimilarityService;
     const of = vi.fn(async (id: string | undefined) => (id === 'f1' ? (options.festival ?? FESTIVAL) : undefined));
     const history = {
-        lastAiredSince: vi.fn(async () => new Map<string, DateTime>()),
+        lastAiredSince: vi.fn(async (_days: number, _stationKey: string) => new Map<string, DateTime>()),
         lastAiredByArtist: vi.fn(async () => options.lastAiredByArtist ?? new Map<string, DateTime>()),
     };
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -71,6 +73,7 @@ function build(options: Options = {}) {
         ),
         of,
         topTracks,
+        history,
         logger,
     };
 }
@@ -78,7 +81,7 @@ function build(options: Options = {}) {
 const inputs = (overrides: Partial<SetInputs> = {}): SetInputs => ({ count: 10, rules: DEFAULT_RULES, festivalId: 'f1', ...overrides });
 
 beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('FestivalSetGenerator', () => {
@@ -106,6 +109,19 @@ describe('FestivalSetGenerator', () => {
         const picks = await generator.generate(inputs({ count: 10 }));
 
         expect(picks.map(pick => pick.artist)).toEqual(['Foo Fighters', 'The Struts', 'Wet Leg', 'Fontaines D.C.']);
+    });
+
+    it('leads with a record never aired over one that has only rested past the smart shuffle’s horizon', async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const { generator, history, topTracks } = build({ festival: { ...FESTIVAL, acts: [{ artist: 'Wet Leg', headliner: false }] } });
+        topTracks.mockResolvedValue([
+            { title: 'Chaise Longue', artist: 'Wet Leg' },
+            { title: 'Catch These Fists', artist: 'Wet Leg' },
+        ]);
+        history.lastAiredSince.mockResolvedValue(new Map([[songKey('Chaise Longue', ['Wet Leg']), DateTime.utc().minus({ days: 20 })]]));
+
+        expect(await generator.generate(inputs())).toEqual([{ title: 'Catch These Fists', artist: 'Wet Leg' }]);
+        expect(history.lastAiredSince).toHaveBeenCalledWith(PLAY_HISTORY_RETENTION_DAYS, 'main');
     });
 
     it('skips an act the cooldown holds', async () => {

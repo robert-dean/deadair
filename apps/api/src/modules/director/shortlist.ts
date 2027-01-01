@@ -1,3 +1,5 @@
+import { drawRanked } from './ranked.draw.js';
+import { resolveSmartShuffle } from './smart.shuffle.js';
 import { Injectable } from 'injectkit';
 import { AppConfig } from '@maroonedsoftware/appconfig';
 import { Logger } from '@maroonedsoftware/logger';
@@ -41,7 +43,8 @@ import { trackLengthBounds } from './track.length.js';
  *
  * Up to {@link SHORTLIST_MAX} lines, one record per artist per turn, the acts in the order the
  * station has neglected them and their neighbours after them, each artist's records never-aired
- * first and then longest off air (`AiredRecords`, the smart shuffle's read). An act gives up to
+ * first (the library's before a source's, and the source's drawn into order), then longest off air
+ * (`AiredRecords`), with unheld records past {@link NOT_HELD_SHARE} behind the held ones. An act gives up to
  * {@link PER_ACT} records and a neighbour {@link PER_NEIGHBOUR}: enough choice that the model, not
  * this, decides which of an act's records make the batch, and few enough that the list stays short.
  *
@@ -61,6 +64,13 @@ export const PER_ACT = 4;
 /** How many records a neighbour may give: a lead toward the brief, not the brief. */
 export const PER_NEIGHBOUR = 2;
 
+/**
+ * What share of an artist's turns may go to records the library does not hold, while it holds others that
+ * may air: two of an act's four, one of a neighbour's two. Nothing says a provider carries a record a similarity source named, and one it does not is
+ * dropped after the model has chosen it, so a list made only of those could cost most of a batch.
+ */
+export const NOT_HELD_SHARE = 0.5;
+
 /** A ceiling on the library read, which a brief's acts never come near. */
 const LIBRARY_READ = 2_000;
 
@@ -69,7 +79,7 @@ export interface ShortlistEntry extends ScreenCandidate {
     /** For a neighbour, the brief act that led to them, for the line's `like` note. */
     like?: string;
     album?: string;
-    /** Whole days since it last aired, inside the smart shuffle's horizon. Absent for never. */
+    /** Whole days since it last aired, inside the history the rotation reads. Absent for never. */
     airedDaysAgo?: number;
     /**
      * Which third of THIS LIST the record's measured energy falls in, while the refill leans to an energy
@@ -97,8 +107,10 @@ export class Shortlist {
      * The list for this refill, or `undefined` when there is not enough to choose a batch from.
      *
      * A read that fails answers `undefined`, which is the refill as it was before this existed.
+     *
+     * @param random - For tests. Anything answering in `[0, 1)`; zero keeps a source's own order.
      */
-    async build(inputs: SetInputs, reach: BriefReach): Promise<ShortlistEntry[] | undefined> {
+    async build(inputs: SetInputs, reach: BriefReach, random: () => number = Math.random): Promise<ShortlistEntry[] | undefined> {
         if (reach.acts.length === 0) return undefined;
 
         try {
@@ -175,7 +187,9 @@ export class Shortlist {
                     );
                 }
             }
-            for (const [key, own] of byArtist) byArtist.set(key, freshestFirst(own));
+            // With smart shuffle off nothing is known to have aired, so the source's order stands.
+            const draw = resolveSmartShuffle(this.config).enabled ? random : () => 0;
+            for (const [key, own] of byArtist) byArtist.set(key, freshestFirst(own, draw));
 
             const offered = artists.flatMap(artist => byArtist.get(artist.key) ?? []);
             const screened = new Set(
@@ -193,7 +207,10 @@ export class Shortlist {
             const lists = artists.map(artist => ({
                 turns: artist.turns,
                 like: artist.like,
-                records: (byArtist.get(artist.key) ?? []).filter(entry => screened.has(entry)),
+                records: heldWithin(
+                    (byArtist.get(artist.key) ?? []).filter(entry => screened.has(entry)),
+                    artist.turns * NOT_HELD_SHARE,
+                ),
             }));
             const chosen = spread(lists);
 
@@ -229,10 +246,33 @@ export class Shortlist {
     }
 }
 
-/** Never aired first, then longest off air; ties keep their order (the library's before a source's). */
-function freshestFirst(entries: readonly ShortlistEntry[]): ShortlistEntry[] {
-    const age = (entry: ShortlistEntry): number => entry.airedDaysAgo ?? Number.POSITIVE_INFINITY;
-    return [...entries].sort((left, right) => age(right) - age(left));
+/**
+ * Never aired first, the library's before a source's, then longest off air.
+ *
+ * The source's never-aired records are drawn into order, leaning to its ranking (`drawRanked`), because
+ * one no provider can find never airs and would otherwise head the artist's turns on every refill.
+ */
+function freshestFirst(entries: readonly ShortlistEntry[], random: () => number): ShortlistEntry[] {
+    const never = entries.filter(entry => entry.airedDaysAgo === undefined);
+    const aired = entries.filter(entry => entry.airedDaysAgo !== undefined).sort((left, right) => right.airedDaysAgo! - left.airedDaysAgo!);
+
+    const notHeld = never.filter(entry => entry.trackId === undefined);
+    const drawn: ShortlistEntry[] = [];
+    while (notHeld.length > 0) drawn.push(...notHeld.splice(drawRanked(notHeld.length, random)!, 1));
+
+    return [...never.filter(entry => entry.trackId !== undefined), ...drawn, ...aired];
+}
+
+/** The same records, with those the library lacks past `most` moved behind the ones it holds. */
+function heldWithin(entries: readonly ShortlistEntry[], most: number): ShortlistEntry[] {
+    let notHeld = 0;
+    const late: ShortlistEntry[] = [];
+    const first = entries.filter(entry => {
+        if (entry.trackId !== undefined || ++notHeld <= most) return true;
+        late.push(entry);
+        return false;
+    });
+    return [...first, ...late];
 }
 
 /** One record per artist per turn, in artist order, each up to its own turns, to {@link SHORTLIST_MAX}. */

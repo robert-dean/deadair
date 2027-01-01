@@ -18,7 +18,7 @@ import { RefillEnergy } from '#modules/shared/refill.energy.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { DateTime } from 'luxon';
 import { PlayHistoryRepository } from './play.history.repository.js';
-import { resolveSmartShuffle } from './smart.shuffle.js';
+import { rankingDaysFor, resolveSmartShuffle } from './smart.shuffle.js';
 import { writeCapture } from '#modules/llm/llm.capture.js';
 import { LlmService } from '#modules/llm/llm.service.js';
 import { captureWrites } from '#modules/render/script.history.settings.js';
@@ -723,7 +723,7 @@ export class ModelSetGenerator extends SetGenerator {
         if (!smartShuffle.enabled) return;
 
         try {
-            this.aired.remember(await this.history.lastAiredSince(smartShuffle.horizonDays, this.identity.stationKey), DateTime.utc());
+            this.aired.remember(await this.history.lastAiredSince(rankingDaysFor(smartShuffle), this.identity.stationKey), DateTime.utc());
         } catch (error) {
             this.logger.debug(
                 `director: the model's search will not say what aired lately, because the history could not be read (${errorText(error)})`,

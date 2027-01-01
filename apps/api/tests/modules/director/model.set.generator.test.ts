@@ -34,6 +34,7 @@ import type { Shortlist, ShortlistEntry } from '../../../src/modules/director/sh
 import { AiredRecords } from '../../../src/modules/shared/aired.records.js';
 import { StationIdentity } from '../../../src/modules/shared/station.identity.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
+import { PLAY_HISTORY_RETENTION_DAYS } from '../../../src/modules/director/play.history.repository.js';
 import { SMART_SHUFFLE_KEYS } from '../../../src/modules/director/smart.shuffle.js';
 import { DateTime } from 'luxon';
 import type { Festival } from '../../../src/modules/schedule/festival.rules.js';
@@ -1093,7 +1094,8 @@ describe('smart shuffle, as the model sees it', () => {
 
         await generator.generate(inputs(5));
 
-        expect(lastAiredSince).toHaveBeenCalledWith(14, 'main');
+        // All the rotation reads, not the fortnight's horizon: the rows are ranked by it, not weighted.
+        expect(lastAiredSince).toHaveBeenCalledWith(PLAY_HISTORY_RETENTION_DAYS, 'main');
         expect(aired.daysAgo('metallica:master of puppets')).toBe(1);
     });
 

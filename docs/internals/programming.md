@@ -127,6 +127,15 @@ the brief's acts, a festival's bill and the rows a model is shown (`AiredRecords
 rotation reads (`rankingDaysFor`), and lead with what never aired and then what has been off air longest. The catalog draw and the similar walk
 keep the horizon.
 
+**A list is ordered by all the history, and only a weight stops at the horizon.** Past
+`rotation.smartShuffleDays` a record weighs what one never aired does, which is right for a draw and wrong for
+anything that takes the first of a list: a record fifteen days off air tied with one never aired, and the tie
+went to the library's. Measured on the live station, 2027-01-01: on The Boneyard a song came back after a
+median of seventeen days, while some 420 of the 709 records the store named by its acts had never aired. So
+the brief's acts, a festival's bill and the rows a model is shown (`AiredRecords`) read the 120 days the
+rotation reads (`rankingDaysFor`), and lead with what never aired and then what has been off air longest. The catalog draw and the similar walk
+keep the horizon.
+
 **A festival show plays its bill, and the bill goes FIRST in the chain.** A slot or a broadcast can name a
 festival (`director.md`), and `SetInputs.festivalId` carries it into every refill from the order's rules.
 `FestivalSetGenerator` (`rotation.festivalMix`, 0.6) is the brief's binding read off a list instead of prose:

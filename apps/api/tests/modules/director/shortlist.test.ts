@@ -117,7 +117,7 @@ describe('Shortlist', () => {
     it('spreads one record per artist per turn, acts first, the library before what only a source named', async () => {
         const { shortlist } = build();
 
-        const list = await shortlist.build(inputs(3), REACH);
+        const list = await shortlist.build(inputs(3), REACH, () => 0);
 
         expect(list?.map(entry => `${entry.artist}: ${entry.title}`)).toEqual([
             'Mayhem: Freezing Moon',
@@ -152,6 +152,24 @@ describe('Shortlist', () => {
             ['South of Heaven', 20],
             ['Raining Blood', 1],
         ]);
+    });
+
+    it('leads with what never aired, but leaves turns for records the library holds', async () => {
+        const source = Array.from({ length: 6 }, (_, index) => named(`New ${index}`, 'Slayer'));
+        const { shortlist } = build({ stored: { slayer: source }, aired: { 'slayer:raining blood': 30, 'slayer:south of heaven': 60 } });
+
+        const list = await shortlist.build(inputs(1), { acts: [REACH.acts[1]!], neighbours: [] }, () => 0);
+
+        expect(list?.map(entry => entry.title)).toEqual(['New 0', 'New 1', 'South of Heaven', 'Raining Blood']);
+    });
+
+    it('does not lead with the same unheld record every time, since one no provider carries would never leave', async () => {
+        const { shortlist } = build({ library: [], stored: { slayer: [named('Unfindable', 'Slayer'), named('Findable', 'Slayer')] } });
+        const first = async (random: () => number) =>
+            (await shortlist.build(inputs(1), { acts: [REACH.acts[1]!], neighbours: [] }, random))?.[0]?.title;
+
+        expect(await first(() => 0)).toBe('Unfindable');
+        expect(await first(() => 0.9)).toBe('Findable');
     });
 
     it('gives an act and a neighbour their own number of turns, and stops at the most it shows', async () => {
@@ -217,7 +235,7 @@ describe('Shortlist, for a refill leaning to an energy stage', () => {
     it('marks nothing and reads no energy for a refill with no stage', async () => {
         const { shortlist } = build({ energies: { t1: 90, t2: 10 } });
 
-        const list = await shortlist.build(inputs(3), REACH);
+        const list = await shortlist.build(inputs(3), REACH, () => 0);
 
         expect(list?.some(entry => entry.energy !== undefined)).toBe(false);
     });
@@ -301,7 +319,7 @@ describe('Shortlist listing what a source named', () => {
     it('still lists by name when the catalog cannot be read', async () => {
         const { shortlist } = build({ heldFails: true });
 
-        const list = await shortlist.build(inputs(3), REACH);
+        const list = await shortlist.build(inputs(3), REACH, () => 0);
 
         expect(list?.map(entry => entry.title)).toContain('Freezing Moon');
     });

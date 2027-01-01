@@ -13,7 +13,7 @@ import { heldByCooldown, readMix } from './brief.artist.set.generator.js';
 import { FestivalBill } from './festival.bill.js';
 import { SetGenerator, type SetInputs, type TrackPick } from './set.generator.js';
 import { SimilarPicker, type NeighbourWalk } from './similar.picker.js';
-import { freshnessOf, historyDaysFor, resolveSmartShuffle } from './smart.shuffle.js';
+import { freshnessOf, rankingDaysFor, resolveSmartShuffle } from './smart.shuffle.js';
 import { artistKey } from './rotation.keys.js';
 
 /**
@@ -105,8 +105,11 @@ export class FestivalSetGenerator extends SetGenerator {
 
         const want = Math.max(1, Math.round(inputs.count * mix));
         const smartShuffle = resolveSmartShuffle(this.config);
-        const lastAired = await this.history.lastAiredSince(historyDaysFor(smartShuffle), this.identity.stationKey).catch((error: unknown) => {
-            this.logger.debug(`director: the festival's acts give their first track, because the history could not be read (${errorText(error)})`);
+        const rankingDays = rankingDaysFor(smartShuffle);
+        const lastAired = await this.history.lastAiredSince(rankingDays, this.identity.stationKey).catch((error: unknown) => {
+            this.logger.debug(
+                `director: the festival's acts are chosen without knowing what aired, because the history could not be read (${errorText(error)})`,
+            );
             return new Map<string, DateTime>();
         });
         const now = DateTime.utc();
@@ -115,7 +118,7 @@ export class FestivalSetGenerator extends SetGenerator {
             takenSongs: new Set(inputs.avoidSongKeys ?? []),
             takenArtists: new Set<string>(),
             ...(era === undefined ? {} : { era }),
-            freshness: song => freshnessOf(lastAired.get(song), now, smartShuffle.horizonDays),
+            freshness: song => freshnessOf(lastAired.get(song), now, rankingDays),
             ...(smartShuffle.enabled ? { random: Math.random } : {}),
         };
 

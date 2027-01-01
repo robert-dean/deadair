@@ -44,8 +44,8 @@ export interface NeighbourWalk {
     /** How fresh a song is, from 0 (just aired) to 1. Always 1 with smart shuffle off. */
     freshness: (song: string) => number;
     /**
-     * Draws between an artist's equally fresh records in {@link SimilarPicker.pickFromArtists}, leaning
-     * to the source's ranking (`drawRanked`). Absent takes the highest ranked, which is the walk with
+     * Draws from an artist's records in {@link SimilarPicker.pickFromArtists}, leaning to the freshest and
+     * then to the source's ranking (`drawRanked`). Absent takes the highest ranked, which is the walk with
      * smart shuffle off.
      */
     random?: () => number;
@@ -278,12 +278,18 @@ const freshestFirst = <T>(eligible: readonly T[], freshnessOf: (entry: T) => num
     return best;
 };
 
-/** {@link freshestFirst}, with ties drawn by {@link drawRanked} when there is a `random` to draw with. */
+/**
+ * {@link freshestFirst}, drawn when there is a `random` to draw with: every record in order of freshness,
+ * ties in the source's order, and `drawRanked` over the whole of it.
+ *
+ * Over ALL of them and not only the freshest few, because a record that can never air (no provider
+ * carries it, the operator dislikes it, it is too long) stays as fresh as a record can be. Once an act's
+ * playable records have each aired, those are the whole of the tie, and the act would name nothing else
+ * until one of its own had been off air for the rotation's entire history.
+ */
 const freshestDrawn = <T>(eligible: readonly T[], freshnessOf: (entry: T) => number, random: (() => number) | undefined): T | undefined => {
     if (random === undefined) return freshestFirst(eligible, freshnessOf);
-    const scored = eligible.map(entry => ({ entry, freshness: freshnessOf(entry) }));
-    const best = Math.max(...scored.map(item => item.freshness));
-    const tied = scored.filter(item => item.freshness === best);
-    const drawn = drawRanked(tied.length, random);
-    return drawn === undefined ? undefined : tied[drawn]!.entry;
+    const ranked = eligible.map(entry => ({ entry, freshness: freshnessOf(entry) })).sort((left, right) => right.freshness - left.freshness);
+    const drawn = drawRanked(ranked.length, random);
+    return drawn === undefined ? undefined : ranked[drawn]!.entry;
 };

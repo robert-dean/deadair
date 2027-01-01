@@ -159,7 +159,7 @@ interface MusicTrack {
     queued?: boolean;
     /**
      * How many whole days ago this record aired on the station, `0` being today. Absent when it has
-     * not aired inside the smart shuffle's horizon, or smart shuffle is off, for the reason `queued`
+     * not aired inside the history the rotation reads, or smart shuffle is off, for the reason `queued`
      * is absent rather than false.
      *
      * Information and never a veto, which is the whole of smart shuffle's rule: a model filling a

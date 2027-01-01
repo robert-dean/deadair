@@ -75,6 +75,7 @@ function systemPrompt(settings: ShortlistPromptSettings): string {
         ...(cap !== undefined && cap > 0 ? [`- At most ${cap} record${cap === 1 ? '' : 's'} by any one artist will be used.`] : []),
         ...(settings.mixRules ?? []),
         '- Records marked "like" an artist are neighbours of the acts the operator named. Use them to vary the hour, not to replace those acts.',
+        '- Between records that fit equally well, prefer one marked "not played lately", then the one that played longest ago.',
         '- Order them so the set flows: think about what follows what.',
         '- If the operator asks for a particular record or a style the list does not have, you may search for it with search_music and add it as',
         settings.reasons

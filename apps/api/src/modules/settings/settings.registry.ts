@@ -850,6 +850,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
             'before it comes back round. It is a lean and never a refusal: anything outside the repeat window above can still be drawn, and a ' +
             'small library still plays everything it holds. It shapes the draw from your own library, the similarity mix takes a fresher record ' +
             'from each similar artist rather than always their best known, and a model choosing records is told which ones it heard lately. ' +
+            'Records by the acts a brief names, or on a festival’s bill, lean to what has never aired and then to what has been off air longest. ' +
             'Off, the draw is a plain random one that favours only what you have liked.',
     },
     {
@@ -866,7 +867,8 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
         dependsOn: SMART_SHUFFLE_KEYS.enabled,
         help:
             'A record that has just aired starts at a quarter of its usual chance of being drawn and warms up evenly until this many days ' +
-            'have passed, when it is back to full. A fortnight suits most libraries. The rotation reads 120 days of play history, so that is the longest this can be.',
+            'have passed, when it is back to full. A fortnight suits most libraries. The rotation reads 120 days of play history, so that is the longest this can be. ' +
+            'It does not change the order for the acts a brief or a festival names, or what a model is told, which look at all 120 days.',
     },
     {
         group: 'rotation',

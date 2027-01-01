@@ -43,7 +43,7 @@ export class AiredRecords {
         }
     }
 
-    /** How many whole days ago this record aired, or undefined when it has not aired inside the horizon. */
+    /** How many whole days ago this record aired, or undefined when the history read has no airing of it. */
     daysAgo(key: string): number | undefined {
         return this.daysAgoByKey.get(key);
     }

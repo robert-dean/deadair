@@ -300,7 +300,7 @@ describe('SimilarPicker.pickFromArtists', () => {
         expect(picks).toEqual([{ title: 'Song 20', artist: 'Kreator' }]);
     });
 
-    it('draws between equally fresh records when it may, never reaching a staler one', async () => {
+    it('leads with the freshest when it draws, and can still reach a playable record once only unplayable ones are fresh', async () => {
         const tracks = {
             Kreator: [
                 { title: 'Unfindable', artist: 'Kreator' },
@@ -315,7 +315,8 @@ describe('SimilarPicker.pickFromArtists', () => {
 
         expect(await pick(undefined)).toBe('Unfindable');
         expect(await pick(() => 0)).toBe('Unfindable');
-        expect(await pick(() => 0.999)).toBe('Phobia');
+        expect(await pick(() => 0.7)).toBe('Phobia');
+        expect(await pick(() => 0.999)).toBe('Aired');
     });
 
     it('applies the period, and moves on from an artist with nothing in it', async () => {

@@ -96,6 +96,17 @@ export function resolveSmartShuffle(config: AppConfig): SmartShuffle {
 export const historyDaysFor = (shuffle: SmartShuffle): number => (shuffle.enabled ? shuffle.horizonDays : 0);
 
 /**
+ * How many days of history to RANK records by: all the rotation reads when on, `0` when off.
+ *
+ * The horizon is right for a weight and wrong for an order. Past it a record is back to full weight, so
+ * one aired fifteen days ago and one never aired tie, and a caller taking the first of a list let its
+ * own order decide: on the live station, 2027-01-01, the median gap between two plays of a song on a
+ * metal show was seventeen days while four hundred records by the same acts had never aired. Asked for
+ * all of the history, never aired comes first and then longest off air, whatever the horizon is.
+ */
+export const rankingDaysFor = (shuffle: SmartShuffle): number => (shuffle.enabled ? PLAY_HISTORY_RETENTION_DAYS : 0);
+
+/**
  * How fresh a record is, from 0 (aired this instant) to 1 (a horizon ago or longer, or never).
  *
  * A straight ramp. Anything cleverer would be a curve nobody could state out loud, and the whole

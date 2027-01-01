@@ -36,3 +36,12 @@ export function canSaveArtistList(draft: ArtistListDraft): boolean {
     const count = artistsOfLines(draft.artists).length;
     return draft.name.trim() !== '' && count > 0 && count <= MAX_LIST_ARTISTS;
 }
+
+/** The box with these artists added on lines of their own, after what is there. */
+export function withArtists(text: string, names: readonly string[]): string {
+    return [text.trimEnd(), ...names].filter(line => line !== '').join('\n');
+}
+
+/** Whether an artist is in the box already, whatever the capitals. */
+export const isListed = (text: string, name: string): boolean =>
+    artistsOfLines(text).some(listed => listed.toLowerCase() === name.trim().toLowerCase());

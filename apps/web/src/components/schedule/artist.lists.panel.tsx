@@ -10,6 +10,7 @@ import { ConfirmModal } from '../shared/confirm.modal';
 import { EmptyState } from '../shared/empty.state';
 import { ErrorAlert } from '../shared/error.alert';
 import { Eyebrow } from '../shared/eyebrow';
+import { ArtistSuggestions } from './artist.suggestions';
 import {
     artistsOfLines,
     BLANK_ARTIST_LIST,
@@ -17,6 +18,7 @@ import {
     draftOfArtistList,
     inputOfArtistListDraft,
     MAX_LIST_ARTISTS,
+    withArtists,
     type ArtistListDraft,
 } from './artist.lists.edits';
 
@@ -187,6 +189,10 @@ function ArtistListForm({ editing, onDone }: { editing: ArtistList | undefined; 
                 <Text size="xs" c="dimmed">
                     {t('artistLists.form.count', { count })}
                 </Text>
+                <ArtistSuggestions
+                    artists={draft.artists}
+                    onAdd={names => setDraft(current => ({ ...current, artists: withArtists(current.artists, names) }))}
+                />
 
                 <Group gap="sm">
                     <Button disabled={!canSaveArtistList(draft)} loading={write.isPending} onClick={save}>

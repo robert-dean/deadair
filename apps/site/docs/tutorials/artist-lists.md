@@ -38,6 +38,17 @@ Each list then shows how many artists are on it, which shows use it, and any it 
 library**. Those are not a mistake to fix. The station asks your music providers for their records as
 the show needs them. Do check the spelling of any you were sure you had.
 
+### Let the station suggest the rest
+
+You need not think of everybody. Put five or six artists on a list, then press **Suggest artists** under
+the box. The station looks up who sounds like them and offers up to forty others, starting with whoever
+the most of your artists lead to. Each says who it is like, and the ones you own records by are marked
+**In your library**.
+
+Tick the ones that belong and press **Add**. They join the box, and nothing is saved until you save the
+list. Press **Suggest artists** again to go on from the longer list. Leave off a name that only half
+fits, because every artist you add changes who is suggested next.
+
 ## 2. Choose them on the show
 
 Open the show from **Programme → Timetable** and go to **Music**. Under **Artist lists**, choose all
@@ -94,6 +105,9 @@ With Claude connected and allowed to **Read and manage**
 
 - **A list will not save.** Another list has that name, or it holds more than 300 artists. Split a long
   one in two and choose both.
+- **Suggest artists finds nobody.** No similarity plugin is on, or the ones that are have never heard of
+  the artists on the list. Deezer needs no key. If it says some artists have not been looked up yet,
+  press it again.
 - **An artist never plays.** The brief rules them out, you have disliked them, or no plugin could find
   their records. If your library has nothing by them, **Play records the station does not own yet** has
   to be on. Check the spelling on the list too.

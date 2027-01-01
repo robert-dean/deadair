@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ArtistListInput, ArtistLists } from '@deadair/sdk';
 
 import { sdk } from './client';
@@ -29,4 +29,9 @@ export function useChangeArtistList() {
 
 export function useRemoveArtistList() {
     return useArtistListWrite((id: string) => sdk.schedule.removeAnArtistList(id));
+}
+
+/** Who sounds like these artists, for filling a list. A mutation though it changes nothing, since it may ask other services and is asked by a press. */
+export function useSuggestArtists() {
+    return useMutation({ mutationFn: (artists: string[]) => sdk.schedule.suggestArtistsForAList({ artists }) });
 }

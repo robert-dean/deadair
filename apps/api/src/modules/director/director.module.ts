@@ -62,6 +62,7 @@ import { ChartSetGenerator } from './chart.set.generator.js';
 import { ModelSetGenerator } from './model.set.generator.js';
 import { BriefArtists } from './brief.artists.js';
 import { BriefActs } from './brief.acts.js';
+import { ShowActs } from './show.acts.js';
 import { Shortlist } from './shortlist.js';
 import { BriefArtistSetGenerator } from './brief.artist.set.generator.js';
 import { FestivalBill } from './festival.bill.js';
@@ -130,6 +131,8 @@ export const DirectorModule: ServerKitModule = {
         // that named six of fifteen has done most of the job — which is why a set is not a break.
         // The acts a brief names, longest off air first. Scoped with the two repositories it reads.
         registry.register(BriefArtists).useClass(BriefArtists).asScoped();
+        // What every binding that programmes by a show's acts asks, so they cannot disagree about who they are.
+        registry.register(ShowActs).useClass(ShowActs).asScoped();
         // Those acts plus the ones only a similarity source knows, with the store filled for them. See `brief.acts.ts`.
         registry.register(BriefActs).useClass(BriefActs).asScoped();
         // The screened list a model chooses from when a brief names its acts. See `shortlist.ts`.

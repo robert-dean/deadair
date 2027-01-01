@@ -206,6 +206,20 @@ export interface DeadairArtistGenreJudgements {
   version: string;
 }
 
+export interface DeadairArtistListArtists {
+  artist: string;
+  listId: string;
+  position: number;
+}
+
+export interface DeadairArtistLists {
+  createdAt: Generated<DateTime>;
+  id: Generated<string>;
+  name: string;
+  stationKey: Generated<string>;
+  updatedAt: Generated<DateTime>;
+}
+
 export interface DeadairArtistRecords {
   album: string | null;
   artist: string;
@@ -1083,6 +1097,12 @@ export interface DeadairSchedulePreparedSets {
   tracks: Json;
 }
 
+export interface DeadairScheduleSlotArtistLists {
+  listId: string;
+  position: number;
+  slotId: string;
+}
+
 export interface DeadairScheduleSlotHosts {
   cooldownDays: number | null;
   createdAt: Generated<DateTime>;
@@ -1548,6 +1568,8 @@ export interface DB {
   "deadair.artAssets": DeadairArtAssets;
   "deadair.artistEnrichment": DeadairArtistEnrichment;
   "deadair.artistGenreJudgements": DeadairArtistGenreJudgements;
+  "deadair.artistListArtists": DeadairArtistListArtists;
+  "deadair.artistLists": DeadairArtistLists;
   "deadair.artistRecords": DeadairArtistRecords;
   "deadair.artists": DeadairArtists;
   "deadair.artistSources": DeadairArtistSources;
@@ -1613,6 +1635,7 @@ export interface DB {
   "deadair.scheduleLiveArms": DeadairScheduleLiveArms;
   "deadair.schedulePlaylistPositions": DeadairSchedulePlaylistPositions;
   "deadair.schedulePreparedSets": DeadairSchedulePreparedSets;
+  "deadair.scheduleSlotArtistLists": DeadairScheduleSlotArtistLists;
   "deadair.scheduleSlotHosts": DeadairScheduleSlotHosts;
   "deadair.scheduleSlots": DeadairScheduleSlots;
   "deadair.scriptHistory": DeadairScriptHistory;

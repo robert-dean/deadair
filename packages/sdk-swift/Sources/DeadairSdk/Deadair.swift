@@ -44,6 +44,7 @@ public final class Deadair: Sendable {
     public let render: RenderClient
     public let requests: RequestsClient
     public let requestsParty: RequestsPartyClient
+    public let artistLists: ArtistListsClient
     public let festivals: FestivalsClient
     public let occasions: OccasionsClient
     public let schedule: ScheduleClient
@@ -100,6 +101,7 @@ public final class Deadair: Sendable {
         self.render = RenderClient(http: http)
         self.requests = RequestsClient(http: http)
         self.requestsParty = RequestsPartyClient(http: http)
+        self.artistLists = ArtistListsClient(http: http)
         self.festivals = FestivalsClient(http: http)
         self.occasions = OccasionsClient(http: http)
         self.schedule = ScheduleClient(http: http)

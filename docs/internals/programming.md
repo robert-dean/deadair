@@ -62,8 +62,8 @@ Behemoth, Mastodon and Queensrÿche were never searched, and six acts took 39 of
 then `hasWholeWords` case-sensitively, so "Sabbat" inside "Sabbath" and "Queen" inside "Queensrÿche" fall
 away and "loud" is not an act called "Loud"), ordered by `PlayHistoryRepository.lastAiredByArtist`, never
 aired first and ties in the brief's own order. Library artists found IN the brief rather than the brief
-parsed, because a brief is prose and the punctuation is one operator's; an act the library has never held
-is missed, and nothing downstream could look it up by name anyway. The model's user turn lists them in that
+parsed, because a brief is prose and the punctuation is one operator's; an act in a brief that the library has never held
+is missed here (`BriefActs` finds some of them, below). The model's user turn lists them in that
 order with how long ago each aired, and is told to search them in THAT order. A read that fails lists
 nothing, which is the prompt as it was. **An act the brief names only to rule out is not one of them**
 (`excludedByBrief`): "Britpop, but no Oasis" used to hand Oasis to the generator below as a lead, with no
@@ -71,9 +71,36 @@ model reading the "no". A negating word opens a stretch that runs to the end of 
 a turning "but"; a negating word inside a library name ("No Doubt") is not one, and an act is dropped
 only when every mention of it is negated. The model still reads the brief's own prose.
 
-**`BriefArtistSetGenerator` plays the brief's neglected acts with no model in the room, and sits AHEAD of the
+**A show's acts are the ones its brief names and the ones on its ARTIST LISTS, as one pool, and everything that
+programmes by them asks `ShowActs` who they are**: the generator below, the model through `BriefActs`, and the
+similar walk's seeds. A list (`deadair.artist_lists`, `GET /artist-lists`) is up to three hundred names an
+operator keeps in one place and any number of shows use, by id, off the order's rules
+(`SetInputs.artistListIds`, `director.md`). It exists because a brief does this job badly: its acts are found in
+prose, case as written and only among artists the library holds, and a show on three slots keeps three copies.
+Measured on the live station, 2027-01-01, thirty acts one brief named were 95% of that show's plays in four
+weeks, and its "Tool" missed the library's "TOOL". A listed act is matched by the catalog's key
+(`ArtistsRepository.byNames`), and one the library has no record by is still an act. What the brief rules out
+stays out of every list, whatever the capitals, and so does a disliked or suspended act. Lists are merged without a balance between
+them: the pool is ordered by neglect, so a longer list airs more. A list that cannot be read costs the show its
+lists and never its brief. `rotation.briefOnly` still reads the brief alone: a show with lists and no brief
+fills the rest of its hour as an unbriefed one does.
+
+**An act nothing has proved playable takes every other turn, never every turn** (`inTurn`). Never aired comes
+first, and an act the library lacks that has never aired may be a name misspelled on a list or one no provider
+carries: a handful of those would head every refill for good and spend the whole share on records that are then
+dropped. So they alternate with the rest, which come first, and their own order is drawn afresh each time.
+
+**A list can hold hundreds of acts where a brief names dozens, so four things are bounded for it.** `BriefActs`
+works with the first sixty of the pool, the lines a shortlist can show; the shortlist's library read takes one
+record from every act before a second from any (`byArtists`), since cut by name it dropped the late alphabet on
+every refill; the generator below asks at most forty acts for a record (`ACTS_TRIED`), since a list a show's
+period mostly rules out would otherwise spend the refill's time ahead of the model; and up to half of
+`BriefActs`' questions are kept for the records of acts the library lacks, which have none until they are asked
+for. The pool rotates, so whoever is past a bound gets a later refill.
+
+**`BriefArtistSetGenerator` plays the show's neglected acts with no model in the room, and sits AHEAD of the
 model for its share.** The prompt line above only helps a model that finishes. This binding takes
-`BriefArtists`' list, skips any act the cooldown holds (aired or queued inside it, or one the caller said to
+`ShowActs`' list, skips any act the cooldown holds (aired or queued inside it, or one the caller said to
 avoid, since the resolver would drop its record), and asks `SimilarPicker.pickFromArtists` for the freshest
 of each remaining act's provider top tracks, one per act, until it has `rotation.briefArtistMix` of the batch
 (0.4). It chooses from twenty-five records an act, the depth `BriefActs` already fills the store to, and not
@@ -87,9 +114,9 @@ thinnest on (that day Behemoth, Morbid Angel, Mastodon and Queensrÿche held one
 the repeat window rules out after a single airing). It is one of two bindings registered ahead of
 `ModelSetGenerator` (the other is `FestivalSetGenerator`, below): behind it, it would fill only what the model left, which on a model that answers in full
 is nothing, and the neglected acts would starve again. Ahead of it, the model is asked for the rest, with
-these records in its avoid list, and is likelier to finish inside its time. No brief, a share of 0, a brief
-naming nobody free to air, or no plugin able to name an artist's records (said once) all step aside. It does
-not declare `ignoresBrief`: everything it names is in the brief.
+these records in its avoid list, and is likelier to finish inside its time. No brief and no artist list,
+a share of 0, no act free to air, or no plugin able to name an artist's records (said once) all step aside. It does
+not declare `ignoresBrief`: everything it names is in the brief or on a list the show uses.
 
 **A list is ordered by all the history, and only a weight stops at the horizon.** Past
 `rotation.smartShuffleDays` a record weighs what one never aired does, which is right for a draw and wrong for
@@ -109,21 +136,21 @@ oldest airing, ties in the operator's order, skips an act the cooldown holds (`h
 per act, until it has its share. Provider top tracks rather than the library, because a festival's undercard
 is exactly what a library is thinnest on, and `PickResolver` takes in what it has never held. **Headliners
 are not favoured**: the neglect order reaches every act in turn, and weighting the top of the poster would
-make a festival show the five acts the station plays anyway. It sits ahead of the brief's acts and the model,
-for the brief's binding's reason, at a larger share because a festival show is made of its bill where a
+make a festival show the five acts the station plays anyway. It sits ahead of the show's own acts and the model,
+for their binding's reason, at a larger share because a festival show is made of its bill where a
 brief's acts are part of what it asks for; the model is asked for the rest and told, in its user turn, the
 festival's name and its bill in the operator's order (`festivalLine`; the plain prompt only, since a shortlist
-is built from the brief's acts). It plays the bill whether the festival is still to come, on or over: a
+is built from the show's acts). It plays the bill whether the festival is still to come, on or over: a
 record names nothing, and what the presenter may SAY about the dates is `breaks.md`'s business. A show naming
 no festival, one since removed, a read that fails, a share of 0 or no plugin able to name an artist's records
 (said once) all step aside, leaving the chain exactly as it was.
 
-**Under a brief that names its acts, the similarity walk seeds from the four off air longest.** It used to seed
+**A show with acts of its own seeds the similarity walk from the four off air longest.** It used to seed
 from this broadcast's four most recent artists, which is safe (they are the brief's own results) and was a rut:
 a brief read from the top airs the same few big names, so on The Boneyard the seeds were always four of the
-same six and their neighbours were each other. `SimilarSetGenerator.seeds` now asks `BriefArtists` first and
-walks from Kreator's and Behemoth's neighbours instead. A brief naming nobody the library holds ("Loud and
-fast") keeps the broadcast-scoped seeds, and a briefed hour with no broadcast still seeds nothing.
+same six and their neighbours were each other. `SimilarSetGenerator.seeds` now asks `ShowActs` first and
+walks from Kreator's and Behemoth's neighbours instead. A show with no acts at all (a brief naming nobody the
+library holds, "Loud and fast", and no artist list) keeps the broadcast-scoped seeds, and a briefed hour with no broadcast still seeds nothing.
 
 **What the similarity sources say is kept, and filled only on demand.** `SimilarityService` held who
 resembles whom in a day-long map and asked for an artist's top tracks every time, and the station
@@ -171,7 +198,7 @@ most) and the "Sounds like" card on an artist's page (its neighbourhood).
 **A brief's acts include the ones the library has never held, found among the neighbours of the ones it
 has.** Measured on the live station, 2026-10-25: The Church's brief names Mayhem, Darkthrone and Emperor
 and the library holds nothing by them, so `BriefArtists` never reached them. `BriefActs` asks who
-resembles each library act, keeps a neighbour the brief names as whole words (`namedInBrief`, with
+resembles each of the show's acts, keeps a neighbour the brief names as whole words (`namedInBrief`, with
 `excludedByBrief`'s negation, so "No Burzum" holds however often a source offers him), and keeps the three
 closest other neighbours of each act as leads. It is the one fill nobody asked for first, so it fills the
 store for the acts (25 records each) and the neighbours (10) at most `MAX_ASKS_PER_RUN` (16) provider
@@ -183,7 +210,7 @@ before it starts, while the broadcast on air is still the show before it, so "th
 meant the previous show's. Measured on the live station, 2026-10-15: Banjo Breakdown was prepared at 06:57
 while The Boneyard was still the broadcast, its brief named nobody the library held, and the walk seeded from
 Suffocation and opened a bluegrass hour with Nile. The job now sets `SetInputs.ahead`, and under it
-`SimilarSetGenerator.seeds` takes only the acts the brief names and otherwise nothing, briefed or not. The
+`SimilarSetGenerator.seeds` takes only the show's own acts and otherwise nothing, briefed or not. The
 first refill after the show opens seeds from its own records as usual.
 
 **A pick is judged where it becomes a track, never inside the generator that named it.** A `SetGenerator` pick is a NAME, so any binding that is not the catalog draw hands over titles nothing has judged, and a dislike is an INSTRUCTION no lineup may turn off, so a generator able to route around it airs a record the operator forbade. The rules therefore run in `PickResolver.resolve(picks, rules)`, the one step every pick from every source passes through. `CatalogSetGenerator` still filters before its own draw and that is NOT redundancy: filtering early keeps the draw from spending its weight on candidates that cannot air, filtering at the resolver makes the rules true for a generator that never read the catalog, and neither is safe to delete because the other exists. `applyRules` composes the four that decide whether a candidate may air; `spaceArtists` runs last and separately, because a batch spaced before its unplayable tracks are dropped closes the gap back up and puts one artist back on its own heels. The album cap (`rotation.maxPerAlbum`, `capPerAlbum`) is one BATCH's worth of variety, same as the per-artist cap beside it. Nothing here stops the record after it from picking the same release again, which is the cross-batch seam `avoidArtistKeys` and `queuedArtistKeys` already close for artists and a release has not needed yet.
@@ -556,7 +583,7 @@ predicate (`suspendedNow`, raw so both SQL dialects here can take it), and it re
 `track_artists` for `credited.dislike.ts`'s reason, so a suspended act is not back on air as somebody's
 guest. Every query that keeps a disliked record off the air carries it next to its rating clauses: the
 draw, `searchPlayable`, `ownership`, `dislikedArtistKeys`, `styleVocabulary`, the route reads, a listener's
-requestable records and the artists a brief names. In memory, `CandidatesRepository.standingsFor` (once
+requestable records and the artists a brief names or a show lists. In memory, `CandidatesRepository.standingsFor` (once
 `ratingsFor`) answers the rating and the suspension side by side, and `rejectBarred` (once `rejectDisliked`)
 drops both, so there is one filter rather than a second one that must always be called beside the first.
 The dislike veto that reaches into the running order (`vetoDisliked`) reads the rating alone on purpose: a
@@ -954,7 +981,7 @@ lately`, which replaces the weaker mark; `station_taste` carries them as `listen
 before `user-read-recently-played` was asked for answers `forbidden`, which costs this read and not the rankings,
 and the plugin's connection test asks for a reconnect.
 
-**A brief that names its acts is programmed from a numbered list, and the model answers with numbers.**
+**A show that has acts is programmed from a numbered list, and the model answers with numbers.**
 Measured on the live station, 2026-10-25, The Church, refill trace `51fea6af`: five `search_music` calls of
 about four seconds each, then the final answer generated for two minutes with no tools and ran out of the
 180-second budget having named nothing: 29,564 tokens, about 5,600 characters of reasoning, on `gemma4:26b`.
@@ -970,9 +997,9 @@ record no provider carries is dropped only after the model has chosen it and nev
 turn, and `readChoices` reads numbers off it, with a `{"title","artist"}` object beside them for a record the
 model searched for: the search stays, two rounds and nothing else (`SHORTLIST_TOOL_STEPS`), for what a list
 built from acts cannot hold, such as a song the brief names by title. A model that names nothing has the
-batch drawn from the list (`drawFromShortlist`: freshest and the brief's own acts first, at most the
+batch drawn from the list (`drawFromShortlist`: freshest and the show's own acts first, at most the
 per-artist cap) before the search rescue. **A list shorter than the batch is never offered**, nor one for a
-brief naming no acts, and `llm.setShortlist` (on) turns it off: each of those is the search-driven refill
+show with no acts, and `llm.setShortlist` (on) turns it off: each of those is the search-driven refill
 exactly as it was.
 
 **The model can be asked why it picked each record, and only the model ever is**

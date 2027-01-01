@@ -50,6 +50,8 @@ export interface PlanRequest {
     energy?: EnergyThird;
     /** The festival the broadcast is built around, read off the order's rules. See `SetInputs.festivalId`. */
     festivalId?: string;
+    /** The artist lists the broadcast plays from, read off the order's rules. See `SetInputs.artistListIds`. */
+    artistListIds?: readonly string[];
     /** The show's mix flow and its counts so far. See `SetInputs.mix`. */
     mix?: MixInForce;
     /** Songs not to choose again: what the order already holds, or what it is about to stop holding. */
@@ -201,6 +203,7 @@ export const planRecords = async (
             ...(request.avoidMoods === undefined || request.avoidMoods.length === 0 ? {} : { avoidMoods: request.avoidMoods }),
             ...(request.energy === undefined ? {} : { energy: request.energy }),
             ...(request.festivalId === undefined ? {} : { festivalId: request.festivalId }),
+            ...(request.artistListIds === undefined ? {} : { artistListIds: request.artistListIds }),
             ...(request.mix === undefined ? {} : { mix: request.mix }),
             avoidSongKeys: request.avoidSongKeys,
             ...(request.avoidArtistKeys === undefined ? {} : { avoidArtistKeys: request.avoidArtistKeys }),

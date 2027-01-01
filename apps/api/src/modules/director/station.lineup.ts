@@ -405,6 +405,13 @@ export interface StationLineupRules {
      */
     festivalId?: string;
     /**
+     * The artist lists the show plays from, by id: its acts, beside any its brief names.
+     *
+     * A show rule for `festivalId`'s reasons, and the ids for the same one: a change to a list reaches the
+     * show on air at its next refill. A list removed since is left out. Never empty: none is absent.
+     */
+    artistListIds?: string[];
+    /**
      * The show's mix flow: nodes and wires that every record the station proposes is followed down
      * before it may air, holding it at a block or at a limit it would take past its amount, and adding
      * records its `require` nodes say are due.

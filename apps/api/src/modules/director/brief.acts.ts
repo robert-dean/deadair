@@ -5,11 +5,12 @@ import { errorText } from '#modules/shared/error.text.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { SimilarityService, STORED_ANSWER_TTL_MS } from '#modules/similarity/similarity.service.js';
 import { SimilarityStoreRepository } from '#modules/similarity/similarity.store.repository.js';
-import { BriefArtists, excludedByBrief, namedInBrief, orderByNeglect, type BriefArtist } from './brief.artists.js';
+import { excludedByBrief, namedInBrief } from './brief.artists.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
+import { inTurn, ShowActs, type ActSource, type ShowAct } from './show.acts.js';
 
 /**
- * Everyone a brief reaches: the acts it names, including ones the library has never held, and a few
+ * Everyone a show's acts reach: the ones its brief and its artist lists name (`ShowActs`), including ones the library has never held, and a few
  * of the artists who sound like them, with the similarity store filled for them as it goes.
  *
  * ## The failure this exists for
@@ -59,11 +60,12 @@ export const NEIGHBOURS_KEPT = 3;
  */
 export const MAX_ASKS_PER_RUN = 16;
 
-/** One act a brief names, and whether the library holds anything by it. */
-export interface BriefAct extends BriefArtist {
-    /** False for an act found among a library act's neighbours. */
-    inLibrary: boolean;
-}
+/**
+ * The most acts one call works with. More than any brief names; a show's artist lists can hold hundreds,
+ * and the list a model is shown has room for sixty. The order rotates, so whoever is past it gets a later
+ * refill's turn.
+ */
+export const ACTS_PER_RUN = 60;
 
 /** One artist who sounds like a brief act, and which act led to them. */
 export interface BriefNeighbour {
@@ -75,8 +77,8 @@ export interface BriefNeighbour {
 
 /** Everyone a brief reaches. */
 export interface BriefReach {
-    /** The acts the brief names, longest off air first. */
-    acts: BriefAct[];
+    /** The acts the show is for, in `inTurn`'s order. */
+    acts: ShowAct[];
     /** A few neighbours per act, closest first, none of them an act or one the brief rules out. */
     neighbours: BriefNeighbour[];
 }
@@ -86,7 +88,7 @@ const NOBODY: BriefReach = { acts: [], neighbours: [] };
 @Injectable()
 export class BriefActs {
     constructor(
-        private readonly briefArtists: BriefArtists,
+        private readonly showActs: ShowActs,
         private readonly similarity: SimilarityService,
         private readonly store: SimilarityStoreRepository,
         private readonly history: PlayHistoryRepository,
@@ -95,36 +97,40 @@ export class BriefActs {
     ) {}
 
     /**
-     * Who `brief` reaches, filling the store for them within {@link MAX_ASKS_PER_RUN}.
+     * Who the show's acts reach, filling the store for them within {@link MAX_ASKS_PER_RUN}.
      *
      * @param signal - The calling job's. Read between questions, so a stopped refill stops asking.
      */
-    async reach(brief: string | undefined, signal?: AbortSignal): Promise<BriefReach> {
-        const library = await this.briefArtists.named(brief);
+    async reach(source: ActSource, signal?: AbortSignal): Promise<BriefReach> {
+        const library = (await this.showActs.of(source)).slice(0, ACTS_PER_RUN);
         if (library.length === 0) return NOBODY;
 
-        const asLibrary = library.map(act => ({ ...act, inLibrary: true }));
-        if (!this.similarity.hasSimilarity()) return { acts: asLibrary, neighbours: [] };
+        if (!this.similarity.hasSimilarity()) return { acts: library, neighbours: [] };
 
         try {
-            return await this.fill(brief!.trim(), asLibrary, signal);
+            return await this.fill((source.brief ?? '').trim(), library, signal);
         } catch (error) {
             this.logger.warn(`director: could not reach past the library for the brief's acts; using the library's alone (${errorText(error)})`);
-            return { acts: asLibrary, neighbours: [] };
+            return { acts: library, neighbours: [] };
         }
     }
 
-    private async fill(brief: string, library: BriefAct[], signal: AbortSignal | undefined): Promise<BriefReach> {
+    private async fill(brief: string, library: ShowAct[], signal: AbortSignal | undefined): Promise<BriefReach> {
         let asks = 0;
         let recordAsks = 0;
         const mayAsk = (): boolean => asks < MAX_ASKS_PER_RUN && signal?.aborted !== true;
 
-        // Who resembles each library act, first: it is what finds the acts the library lacks.
+        // An act off a list that the library lacks has no records at all until they are asked for, so up
+        // to half the questions are kept for those. A brief alone never has one here, and keeps none back.
+        const lacking = library.filter(act => !act.inLibrary).length;
+        const neighbourAsks = MAX_ASKS_PER_RUN - Math.min(MAX_ASKS_PER_RUN / 2, lacking);
+
+        // Who resembles each act the library holds, first: it is what finds the acts the library lacks.
         const libraryKeys = library.map(act => act.artistKey);
         const knownNeighbours = await this.store.askedWithin('artists', libraryKeys, STORED_ANSWER_TTL_MS, NEIGHBOURS_ASKED);
         for (const act of library) {
-            if (!mayAsk()) break;
-            if (knownNeighbours.has(act.artistKey)) continue;
+            if (!mayAsk() || asks >= neighbourAsks) break;
+            if (!act.inLibrary || knownNeighbours.has(act.artistKey)) continue;
             asks += 1;
             await this.similarity.similarTo({ name: act.name }, NEIGHBOURS_ASKED);
         }
@@ -138,11 +144,11 @@ export class BriefActs {
         const foundKeys = foundNames.map(name => normalizeKey(name));
         for (const key of foundKeys) named.add(key);
         const lastAired = await this.history.lastAiredByArtist(foundKeys, this.identity.stationKey);
-        const found: BriefAct[] = foundNames.map((name, index) => {
+        const found: ShowAct[] = foundNames.map((name, index) => {
             const at = lastAired.get(foundKeys[index]!);
             return { name, artistKey: foundKeys[index]!, inLibrary: false, ...(at === undefined ? {} : { lastAiredAt: at }) };
         });
-        const acts = orderByNeglect([...library, ...found], brief);
+        const acts = inTurn([...library, ...found], brief);
 
         // The closest few of each act's neighbours that are not acts and that the brief does not rule out.
         const ruledOut = excludedByBrief(brief, offered);

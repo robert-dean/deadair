@@ -3,6 +3,7 @@ import { ExpressionBuilder, sql } from 'kysely';
 import { DataRepository } from '../data/data.repository.js';
 import { DB } from '../data/db.js';
 import { CatalogListQuery, columnFor, directionFor, likeContains, namesAsAnAct } from './catalog.query.js';
+import { normalizeKey } from './catalog.keys.js';
 import { artistArtUrl } from './catalog.art.js';
 import { withStationCover } from '#modules/art/art.source.token.js';
 import { artistSuspendedNow, suspendedUntilColumn, suspensionValue } from './suspension.js';
@@ -56,6 +57,17 @@ const ARTIST_SORTS = {
     rating: 'deadair.artists.rating',
 } as const;
 
+/** What the library knows of an artist somebody named. */
+export interface KnownArtist {
+    /** As the library spells it. */
+    name: string;
+    artistKey: string;
+    /** Whether it holds a record by them. A row alone is not that: a guest credit makes one. */
+    held: boolean;
+    /** Disliked, or suspended for now, so nothing should lead with them. */
+    barred: boolean;
+}
+
 @Injectable()
 export class ArtistsRepository extends DataRepository {
     /**
@@ -94,6 +106,41 @@ export class ArtistsRepository extends DataRepository {
             .execute();
 
         return rows.filter(row => namesAsAnAct(text, row.name)).map(row => ({ name: row.name, artistKey: row.artistKey }));
+    }
+
+    /**
+     * What the library knows of each of these artists, by the key of the name asked for.
+     *
+     * For names an operator listed rather than wrote into prose, so the match is the catalog's own key
+     * and not {@link namedIn}'s case-sensitive reading: "Tool" finds "TOOL". A merged row answers as the
+     * artist it was merged into. A name the library has no row for is absent.
+     */
+    async byNames(names: readonly string[]): Promise<Map<string, KnownArtist>> {
+        const keys = [...new Set(names.map(name => normalizeKey(name)).filter(key => key.length > 0))];
+        if (keys.length === 0) return new Map();
+
+        const rows = await this.db
+            .selectFrom('deadair.artists as asked')
+            .innerJoin('deadair.artists as artist', join => join.on(sql<boolean>`artist.id = coalesce(asked.merged_into_id, asked.id)`))
+            .where('asked.artistKey', 'in', keys)
+            .select(['asked.artistKey as askedKey', 'artist.name', 'artist.artistKey'])
+            .select(sql<boolean>`artist.rating = -1 or ${artistSuspendedNow(sql.ref('artist.suspended_until'))}`.as('barred'))
+            .select(eb =>
+                eb
+                    .exists(
+                        eb
+                            .selectFrom('deadair.tracks')
+                            .select('deadair.tracks.id')
+                            .whereRef('deadair.tracks.artistId', '=', 'artist.id')
+                            .where('deadair.tracks.mergedIntoId', 'is', null),
+                    )
+                    .as('held'),
+            )
+            .execute();
+
+        return new Map(
+            rows.map(row => [row.askedKey, { name: row.name, artistKey: row.artistKey, held: row.held === true, barred: row.barred === true }]),
+        );
     }
 
     async listArtists(query: CatalogListQuery) {

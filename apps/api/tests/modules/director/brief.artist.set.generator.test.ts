@@ -9,8 +9,14 @@ import type { Logger } from '@maroonedsoftware/logger';
 import type { ArtistTrack } from '@deadair/plugin-sdk';
 import { DateTime } from 'luxon';
 
-import { BRIEF_ARTIST_KEYS, BriefArtistSetGenerator, DEFAULT_BRIEF_ARTIST_MIX } from '../../../src/modules/director/brief.artist.set.generator.js';
-import type { BriefArtist, BriefArtists } from '../../../src/modules/director/brief.artists.js';
+import {
+    ACTS_TRIED,
+    BRIEF_ARTIST_KEYS,
+    BriefArtistSetGenerator,
+    DEFAULT_BRIEF_ARTIST_MIX,
+} from '../../../src/modules/director/brief.artist.set.generator.js';
+import type { BriefArtist } from '../../../src/modules/director/brief.artists.js';
+import type { ShowActs } from '../../../src/modules/director/show.acts.js';
 import { SimilarPicker } from '../../../src/modules/director/similar.picker.js';
 import type { SimilarityService } from '../../../src/modules/similarity/similarity.service.js';
 import type { PlayHistoryRepository } from '../../../src/modules/director/play.history.repository.js';
@@ -23,7 +29,7 @@ import { StationIdentity } from '../../../src/modules/shared/station.identity.js
 
 const BRIEF = 'Thrash: Metallica, Kreator, Sodom. Death: Obituary, Behemoth.';
 
-/** The acts in the brief, longest off air first, as `BriefArtists` would answer. */
+/** The acts in the brief, longest off air first, as `ShowActs` would answer. */
 const NAMED: BriefArtist[] = [
     { name: 'Behemoth', artistKey: 'behemoth' },
     { name: 'Obituary', artistKey: 'obituary', lastAiredAt: DateTime.utc().minus({ days: 9 }) },
@@ -49,13 +55,13 @@ function build(options: Options = {}) {
             options.tracks?.[ref.name] ?? [{ title: `${ref.name} Song`, artist: ref.name }],
     );
     const similarity = { canNameTracks: () => options.canNameTracks ?? true, topTracks, similarTo: vi.fn() } as unknown as SimilarityService;
-    const named = vi.fn(async () => options.named ?? NAMED);
+    const named = vi.fn(async () => (options.named ?? NAMED).map(act => ({ ...act, inLibrary: true })));
     const lastAiredSince = vi.fn(async (_days: number, _stationKey: string) => options.lastAired ?? new Map<string, DateTime>());
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 
     return {
         generator: new BriefArtistSetGenerator(
-            { named } as unknown as BriefArtists,
+            { of: named } as unknown as ShowActs,
             similarity,
             new SimilarPicker(similarity),
             { lastAiredSince } as unknown as PlayHistoryRepository,
@@ -164,6 +170,22 @@ describe('BriefArtistSetGenerator', () => {
         expect(await build().generator.generate(inputs({ brief: undefined }))).toEqual([]);
         expect(await build({ settings: { [BRIEF_ARTIST_KEYS.mix]: '0' } }).generator.generate(inputs())).toEqual([]);
         expect(await build({ named: [] }).generator.generate(inputs())).toEqual([]);
+    });
+
+    it('plays from artist lists with no brief beside them', async () => {
+        const picks = await build().generator.generate(inputs({ brief: undefined, artistListIds: ['thrash'] }));
+        expect(picks.length).toBeGreaterThan(0);
+    });
+
+    it('stops asking after a bounded number of acts that come to nothing, and at once for a stopped refill', async () => {
+        const many = Array.from({ length: 300 }, (_, index) => ({ name: `Act${index}`, artistKey: `act${index}` }));
+        const fruitless = build({ named: many, tracks: Object.fromEntries(many.map(act => [act.name, []])) });
+        expect(await fruitless.generator.generate(inputs())).toEqual([]);
+        expect(fruitless.topTracks).toHaveBeenCalledTimes(ACTS_TRIED);
+
+        const stopped = build({ named: many });
+        expect(await stopped.generator.generate(inputs({ signal: AbortSignal.abort() }))).toEqual([]);
+        expect(stopped.topTracks).not.toHaveBeenCalled();
     });
 
     it('says once that nothing can name an artist’s records, and leaves the brief to the model', async () => {

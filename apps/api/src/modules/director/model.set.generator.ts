@@ -362,7 +362,7 @@ export class ModelSetGenerator extends SetGenerator {
         const steer = await this.steers.steer(inputs.broadcast);
         // Before the conversation, because it may ask the providers (a few, capped) and the model's
         // budget is for the model.
-        const reach = await this.briefActs.reach(inputs.brief, inputs.signal);
+        const reach = await this.briefActs.reach(inputs, inputs.signal);
         const festival = await this.festivals.of(inputs.festivalId);
         // In the operator's order; the first is what the request names, and the rest are who to ask
         // when it fails before answering. See `modelList`.
@@ -404,6 +404,7 @@ export class ModelSetGenerator extends SetGenerator {
                                   ? {}
                                   : { daysAgo: Math.max(0, Math.floor(-artist.lastAiredAt.diffNow('days').days)) }),
                           })),
+                          ...((inputs.artistListIds ?? []).length === 0 ? {} : { fromLists: true }),
                           ...(festival === undefined ? {} : { festival: { name: festival.name, acts: festival.acts.map(act => act.artist) } }),
                       },
                       {

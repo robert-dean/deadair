@@ -123,6 +123,12 @@ export interface SetInputs {
      */
     festivalId?: string;
     /**
+     * The artist lists this broadcast plays from, by id, from the order's rules or the slot. Read through
+     * `ShowActs`, which makes one pool of them and the acts the brief names. Absent or empty is none, and
+     * a list removed since is left out.
+     */
+    artistListIds?: readonly string[];
+    /**
      * The show's mix flow and what it has counted so far. `PickResolver` holds what the flow holds
      * whatever a generator did; a generator that talks to the model tells it the budget, and the
      * shortlist leaves out what would be held, so the model's picks are not spent on dropped records.

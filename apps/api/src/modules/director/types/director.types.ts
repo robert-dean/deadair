@@ -331,6 +331,13 @@ export const PutOnAirInput = z.strictObject({
         .describe(
             'The festival this broadcast is built around, from `GET /festivals`. It plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival',
         ),
+    artistListIds: z
+        .array(z.uuid())
+        .max(8)
+        .optional()
+        .describe(
+            'The lists of artists this broadcast plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent or empty is none',
+        ),
     albumId: z
         .uuid()
         .optional()

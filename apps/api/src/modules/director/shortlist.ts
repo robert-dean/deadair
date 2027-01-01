@@ -71,7 +71,7 @@ export const PER_NEIGHBOUR = 2;
  */
 export const NOT_HELD_SHARE = 0.5;
 
-/** A ceiling on the library read, which a brief's acts never come near. */
+/** A ceiling on the library read. Cut evenly across the acts, since a show's artist lists can reach it. */
 const LIBRARY_READ = 2_000;
 
 /** One line of the list. */

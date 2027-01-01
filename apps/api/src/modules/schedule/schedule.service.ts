@@ -43,6 +43,7 @@ import {
 import type { ScheduleNow, ScheduleSlotInput, ScheduleSlotList, ScheduleTimetable, ScheduleTimetableQuery } from './types/schedule.types.js';
 import { nextOccasionDate, occasionRuleFields, occasionRuleOf, type OccasionRule, type OccasionRuleFields } from './occasion.rule.js';
 import { project, stamp, type StationDate } from './schedule.occurrences.js';
+import { ArtistListRepository } from './artist.list.repository.js';
 import { FestivalRepository } from './festival.repository.js';
 import { ScheduleRepository, type ScheduleSlotDraft } from './schedule.repository.js';
 
@@ -189,6 +190,8 @@ export class ScheduleService {
         private readonly personas: PersonaRepository,
         // For refusing a festival that is not there, which the foreign key would answer as a 500.
         private readonly festivals: FestivalRepository,
+        // For the same refusal, for an artist list.
+        private readonly artistLists: ArtistListRepository,
         private readonly config: AppConfig,
         private readonly logger: Logger,
     ) {}
@@ -436,6 +439,7 @@ export class ScheduleService {
         await this.refuseOverlap(draft);
         await this.refusePeople(draft);
         await this.refuseFestival(draft);
+        await this.refuseArtistLists(draft);
         refuseMixFlow(draft);
 
         const created = await this.slots.create(draft);
@@ -449,7 +453,13 @@ export class ScheduleService {
         const draft = draftOf(
             keepingEnergyStages(
                 keepingDescription(
-                    keepingMixFlow(keepingBeds(keepingSwitch(keepingRecurrence(keepingRotatingHosts(body, stored), stored), stored), stored), stored),
+                    keepingMixFlow(
+                        keepingBeds(
+                            keepingSwitch(keepingRecurrence(keepingRotatingHosts(keepingArtistLists(body, stored), stored), stored), stored),
+                            stored,
+                        ),
+                        stored,
+                    ),
                     stored,
                 ),
                 stored,
@@ -458,6 +468,7 @@ export class ScheduleService {
         await this.refuseOverlap(draft, id);
         await this.refusePeople(draft);
         await this.refuseFestival(draft);
+        await this.refuseArtistLists(draft);
         refuseMixFlow(draft);
 
         const updated = await this.slots.update(id, draft);
@@ -537,6 +548,15 @@ export class ScheduleService {
         if ((await this.festivals.find(draft.festivalId)) === undefined) {
             throw httpError(400).withDetails({ message: `there is no festival "${draft.festivalId}" on this station` });
         }
+    }
+
+    /** An artist list named on a slot has to be one this station holds, on {@link refuseFestival}'s terms. */
+    private async refuseArtistLists(draft: ScheduleSlotDraft): Promise<void> {
+        const ids = draft.artistListIds ?? [];
+        if (ids.length === 0) return;
+        const held = new Set((await this.artistLists.findMany(ids)).map(list => list.id));
+        const missing = ids.find(id => !held.has(id));
+        if (missing !== undefined) throw httpError(400).withDetails({ message: `there is no artist list "${missing}" on this station` });
     }
 
     /**
@@ -651,6 +671,8 @@ export function draftOf(body: ScheduleSlotInput): ScheduleSlotDraft {
         ...(body.concerts === undefined ? {} : { concerts: body.concerts }),
         ...(body.beds === undefined ? {} : { beds: body.beds }),
         ...(body.festivalId === undefined ? {} : { festivalId: body.festivalId }),
+        // An empty set is how a client clears them, and is stored as none.
+        ...(body.artistListIds === undefined || body.artistListIds.length === 0 ? {} : { artistListIds: [...new Set(body.artistListIds)] }),
         // An empty flow is how a client clears one, and is stored as none.
         ...(hasMixFlow(body.mixFlow) ? { mixFlow: body.mixFlow } : {}),
         ...(body.breaks === undefined ? {} : { breaks: body.breaks }),
@@ -765,6 +787,16 @@ function keepingRecurrence(body: ScheduleSlotInput, stored: ScheduleSlot | undef
  */
 function keepingMixFlow(body: ScheduleSlotInput, stored: ScheduleSlot | undefined): ScheduleSlotInput {
     return body.mixFlow === undefined && stored?.mixFlow !== undefined ? { ...body, mixFlow: stored.mixFlow } : body;
+}
+
+/**
+ * A body that says nothing about the artist lists leaves the slot's where they are.
+ *
+ * `keepingMixFlow`'s argument: an older desktop build rewriting the row would otherwise take a show's
+ * acts away because somebody corrected its name. A client that means to clear them sends an empty set.
+ */
+function keepingArtistLists(body: ScheduleSlotInput, stored: ScheduleSlot | undefined): ScheduleSlotInput {
+    return body.artistListIds === undefined && stored?.artistListIds !== undefined ? { ...body, artistListIds: [...stored.artistListIds] } : body;
 }
 
 /**
@@ -944,6 +976,7 @@ function forTheWire(slot: ScheduleSlot, today: StationDate): ScheduleSlotList['s
         ...(slot.concerts === undefined ? {} : { concerts: slot.concerts }),
         ...(slot.beds === undefined ? {} : { beds: slot.beds }),
         ...(slot.festivalId === undefined ? {} : { festivalId: slot.festivalId }),
+        ...(slot.artistListIds === undefined ? {} : { artistListIds: [...slot.artistListIds] }),
         ...(slot.mixFlow === undefined ? {} : { mixFlow: slot.mixFlow }),
         ...(slot.breaks === undefined ? {} : { breaks: slot.breaks }),
         ...(slot.requestShow === undefined ? {} : { requestShow: slot.requestShow }),

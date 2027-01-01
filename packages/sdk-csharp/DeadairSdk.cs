@@ -57,6 +57,7 @@ public sealed class DeadairSdk : IDisposable
         Render = new RenderClient(Http);
         Requests = new RequestsClient(Http);
         RequestsParty = new RequestsPartyClient(Http);
+        ArtistLists = new ArtistListsClient(Http);
         Festivals = new FestivalsClient(Http);
         Occasions = new OccasionsClient(Http);
         Schedule = new ScheduleClient(Http);
@@ -150,6 +151,8 @@ public sealed class DeadairSdk : IDisposable
     public RequestsClient Requests { get; }
 
     public RequestsPartyClient RequestsParty { get; }
+
+    public ArtistListsClient ArtistLists { get; }
 
     public FestivalsClient Festivals { get; }
 

@@ -14,6 +14,7 @@ import { draftOf, ScheduleService } from '../../../src/modules/schedule/schedule
 import type { ScheduleRepository } from '../../../src/modules/schedule/schedule.repository.js';
 import type { DirectorService } from '../../../src/modules/director/director.service.js';
 import type { PersonaRepository } from '../../../src/modules/personas/persona.repository.js';
+import type { ArtistListRepository } from '../../../src/modules/schedule/artist.list.repository.js';
 import type { FestivalRepository } from '../../../src/modules/schedule/festival.repository.js';
 import type { ScheduleSlot } from '../../../src/modules/director/schedule.js';
 import type { ScheduleSlotInput } from '../../../src/modules/schedule/types/schedule.types.js';
@@ -38,6 +39,7 @@ function build(
         settings?: Record<string, string>;
         personas?: Record<string, { kinds: PersonaKind[]; label: string }>;
         festivals?: readonly string[];
+        artistLists?: readonly string[];
     } = {},
 ) {
     const slots = {
@@ -77,7 +79,13 @@ function build(
         find: vi.fn(async (id: string) => (options.festivals?.includes(id) ? { id } : undefined)),
     } as unknown as FestivalRepository;
 
-    return new ScheduleService(slots, director, personas, festivals, config, logger);
+    const artistLists = {
+        findMany: vi.fn(async (ids: readonly string[]) =>
+            ids.filter(id => options.artistLists?.includes(id)).map(id => ({ id, name: id, artists: [] })),
+        ),
+    } as unknown as ArtistListRepository;
+
+    return new ScheduleService(slots, director, personas, festivals, artistLists, config, logger);
 }
 
 describe('ScheduleService.current', () => {
@@ -1002,5 +1010,36 @@ describe("a slot's mix flow", () => {
         await expect(service.create(input({ mixFlow: loose }))).rejects.toMatchObject({
             details: { message: expect.stringContaining('Block "block" leads nowhere') },
         });
+    });
+});
+
+describe("a slot's artist lists", () => {
+    const THRASH = '0a0b0c0d-0000-4000-8000-0000000000a1';
+    const MODERN = '0a0b0c0d-0000-4000-8000-0000000000a2';
+    const input = (over: Partial<ScheduleSlotInput> = {}): ScheduleSlotInput => ({
+        label: 'Loud',
+        startsAtMinutes: 600,
+        endsAtMinutes: 720,
+        days: [],
+        mode: 'rotation',
+        onEnd: 'extend',
+        ...over,
+    });
+    const held = () => build({ slots: [{ ...slot('loud', 600, 720), artistListIds: [THRASH, MODERN] }], artistLists: [THRASH, MODERN] });
+
+    it('stores each once, in the order they were picked, and hands them back', async () => {
+        const service = build({ slots: [slot('loud', 600, 720)], artistLists: [THRASH, MODERN] });
+        const { slots } = await service.update('loud', input({ artistListIds: [MODERN, THRASH, MODERN] }));
+        expect(slots[0]!.artistListIds).toEqual([MODERN, THRASH]);
+    });
+
+    it('keeps them through a save that leaves them out, as an older client does, and clears them on an empty set', async () => {
+        expect((await held().update('loud', input())).slots[0]!.artistListIds).toEqual([THRASH, MODERN]);
+        expect((await held().update('loud', input({ artistListIds: [] }))).slots[0]).not.toHaveProperty('artistListIds');
+    });
+
+    it('refuses a list the station does not hold, rather than letting the key answer a 500', async () => {
+        const service = build({ slots: [slot('loud', 600, 720)], artistLists: [THRASH] });
+        await expect(service.update('loud', input({ artistListIds: [THRASH, MODERN] }))).rejects.toMatchObject({ statusCode: 400 });
     });
 });

@@ -839,6 +839,8 @@ public struct PutOnAirInput: Codable, Equatable, Sendable {
     public var mixFlow: MixFlow?
     /// The festival this broadcast is built around, from `GET /festivals`. It plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival
     public var festivalId: UUID?
+    /// The lists of artists this broadcast plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent or empty is none
+    public var artistListIds: [UUID]?
     /// An album the library holds, to play in the order it was made: by disc, then by track, with any record nobody numbered after the rest. An ALTERNATIVE to every source above, and like a station playlist its records air from whichever provider serves a copy. Pair it with `mode: feature` to play it whole, with no breaks and no blends
     public var albumId: UUID?
     /// Start a route at this artist and travel to `routeTo` through artists the library holds, one record each, every step a record two of them share or a similarity source naming them alike. Send both or neither, and nothing else that names a source. Preview it first with `/director/route/preview`, which also makes this quicker
@@ -888,7 +890,7 @@ public struct PutOnAirInput: Codable, Equatable, Sendable {
     public var mode: StationMode?
     public var onEnd: StationOnEnd?
 
-    public init(pluginId: String? = nil, playlistId: String? = nil, chartId: String? = nil, chartOrder: PutOnAirInputChartOrder? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, albumId: UUID? = nil, routeFrom: String? = nil, routeTo: String? = nil, stationPlaylistId: UUID? = nil, name: String? = nil, brief: String? = nil, personaId: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [PutOnAirInputMoods]? = nil, energyStages: [PutOnAirInputEnergyStages]? = nil, avoidMoods: [PutOnAirInputAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, requestCooldownMinutes: Int? = nil, requestMaxOpen: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: PutOnAirInputWriterOrder? = nil, mode: StationMode? = nil, onEnd: StationOnEnd? = nil) {
+    public init(pluginId: String? = nil, playlistId: String? = nil, chartId: String? = nil, chartOrder: PutOnAirInputChartOrder? = nil, chartPositions: Bool? = nil, beds: Bool? = nil, concerts: Bool? = nil, mixFlow: MixFlow? = nil, festivalId: UUID? = nil, artistListIds: [UUID]? = nil, albumId: UUID? = nil, routeFrom: String? = nil, routeTo: String? = nil, stationPlaylistId: UUID? = nil, name: String? = nil, brief: String? = nil, personaId: String? = nil, eraFrom: Int? = nil, eraTo: Int? = nil, moods: [PutOnAirInputMoods]? = nil, energyStages: [PutOnAirInputEnergyStages]? = nil, avoidMoods: [PutOnAirInputAvoidMoods]? = nil, breaks: Bool? = nil, callins: Bool? = nil, mixInSimilar: Bool? = nil, requestShow: Bool? = nil, requestFollowOn: Int? = nil, requestCooldownMinutes: Int? = nil, requestMaxOpen: Int? = nil, repeatWindowDays: Int? = nil, artistCooldownMinutes: Int? = nil, maxPerArtist: Int? = nil, writerOrder: PutOnAirInputWriterOrder? = nil, mode: StationMode? = nil, onEnd: StationOnEnd? = nil) {
         self.pluginId = pluginId
         self.playlistId = playlistId
         self.chartId = chartId
@@ -898,6 +900,7 @@ public struct PutOnAirInput: Codable, Equatable, Sendable {
         self.concerts = concerts
         self.mixFlow = mixFlow
         self.festivalId = festivalId
+        self.artistListIds = artistListIds
         self.albumId = albumId
         self.routeFrom = routeFrom
         self.routeTo = routeTo
@@ -935,6 +938,7 @@ public struct PutOnAirInput: Codable, Equatable, Sendable {
         case concerts = "concerts"
         case mixFlow = "mixFlow"
         case festivalId = "festivalId"
+        case artistListIds = "artistListIds"
         case albumId = "albumId"
         case routeFrom = "routeFrom"
         case routeTo = "routeTo"
@@ -973,6 +977,7 @@ public struct PutOnAirInput: Codable, Equatable, Sendable {
         self.concerts = try container.decodeIfPresent(Bool.self, forKey: .concerts)
         self.mixFlow = try container.decodeIfPresent(MixFlow.self, forKey: .mixFlow)
         self.festivalId = try container.decodeIfPresent(UUID.self, forKey: .festivalId)
+        self.artistListIds = try container.decodeIfPresent([UUID].self, forKey: .artistListIds)
         self.albumId = try container.decodeIfPresent(UUID.self, forKey: .albumId)
         self.routeFrom = try container.decodeIfPresent(String.self, forKey: .routeFrom)
         self.routeTo = try container.decodeIfPresent(String.self, forKey: .routeTo)
@@ -1011,6 +1016,7 @@ public struct PutOnAirInput: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.concerts, forKey: .concerts)
         try container.encodeIfPresent(self.mixFlow, forKey: .mixFlow)
         try container.encodeIfPresent(self.festivalId, forKey: .festivalId)
+        try container.encodeIfPresent(self.artistListIds, forKey: .artistListIds)
         try container.encodeIfPresent(self.albumId, forKey: .albumId)
         try container.encodeIfPresent(self.routeFrom, forKey: .routeFrom)
         try container.encodeIfPresent(self.routeTo, forKey: .routeTo)

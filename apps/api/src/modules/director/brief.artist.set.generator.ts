@@ -7,14 +7,16 @@ import { StationIdentity } from '#modules/shared/station.identity.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
 import { bindsAnything } from './candidates.repository.js';
-import { BriefArtists, type BriefArtist } from './brief.artists.js';
+import type { BriefArtist } from './brief.artists.js';
+import { ShowActs } from './show.acts.js';
 import { SetGenerator, type SetInputs, type TrackPick } from './set.generator.js';
 import { SimilarPicker, type NeighbourWalk } from './similar.picker.js';
 import { freshnessOf, rankingDaysFor, resolveSmartShuffle } from './smart.shuffle.js';
 import { creditKey, isArtistHeld } from './rotation.keys.js';
 
 /**
- * Records by the acts a brief names, the ones off air longest first, with no model in the room.
+ * Records by the acts a show is for, the ones off air longest first, with no model in the room: the acts its
+ * brief names and the ones on its artist lists, which `ShowActs` makes one pool of.
  *
  * ## The failure this exists for
  *
@@ -73,7 +75,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
     private saidItCannotName = false;
 
     constructor(
-        private readonly briefArtists: BriefArtists,
+        private readonly showActs: ShowActs,
         private readonly similarity: SimilarityService,
         private readonly picker: SimilarPicker,
         private readonly history: PlayHistoryRepository,
@@ -86,7 +88,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
 
     async generate(inputs: SetInputs): Promise<TrackPick[]> {
         if (inputs.count <= 0) return [];
-        if ((inputs.brief ?? '').trim().length === 0) return [];
+        if ((inputs.brief ?? '').trim().length === 0 && (inputs.artistListIds ?? []).length === 0) return [];
 
         const mix = readMix(this.config.get(BRIEF_ARTIST_KEYS.mix, DEFAULT_BRIEF_ARTIST_MIX));
         if (mix === 0) return [];
@@ -101,10 +103,10 @@ export class BriefArtistSetGenerator extends SetGenerator {
             return [];
         }
 
-        const named = await this.briefArtists.named(inputs.brief);
+        const named = await this.showActs.of(inputs);
         const free = named.filter(artist => !heldByCooldown(artist, inputs));
         if (free.length === 0) {
-            this.logger.debug('director: the brief names no act that is free to air', { named: named.length });
+            this.logger.debug('director: the show names no act that is free to air', { named: named.length });
             return [];
         }
 
@@ -129,12 +131,13 @@ export class BriefArtistSetGenerator extends SetGenerator {
             ...(era === undefined ? {} : { era }),
             freshness: song => freshnessOf(lastAired.get(song), now, rankingDays),
             ...(smartShuffle.enabled ? { random: Math.random } : {}),
+            ...(inputs.signal === undefined ? {} : { signal: inputs.signal }),
         };
 
         const picks: TrackPick[] = [];
         try {
             await this.picker.pickFromArtists(
-                free.map(artist => artist.name),
+                free.slice(0, ACTS_TRIED).map(artist => artist.name),
                 want,
                 walk,
                 picks,
@@ -144,7 +147,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
             this.logger.warn(`director: taking records from the brief's acts stopped early (${errorText(error)})`);
         }
 
-        this.logger.debug('director: took records from the acts the brief names, longest off air first', {
+        this.logger.debug("director: took records from the show's acts, longest off air first", {
             named: named.length,
             free: free.length,
             want,
@@ -153,6 +156,14 @@ export class BriefArtistSetGenerator extends SetGenerator {
         return picks;
     }
 }
+
+/**
+ * The most acts one refill asks for a record. More than any brief names. The walk stops once it has its
+ * share, which takes a handful of acts, except when most of them come to nothing: a period a show's artist
+ * lists mostly fall outside, or names no source knows. Each of those is a provider's question, and a list
+ * of hundreds would spend the refill's whole time on them, ahead of the model and the library's own draw.
+ */
+export const ACTS_TRIED = 40;
 
 /**
  * Whether the cooldown holds this act: aired inside it, or queued inside it, or one the caller has

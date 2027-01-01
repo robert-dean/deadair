@@ -364,7 +364,7 @@ describe('ModelSetGenerator', () => {
 
         await generator.generate(inputs(5, { brief: 'Thrash: Metallica, Kreator' }));
 
-        expect(briefActs.reach).toHaveBeenCalledWith('Thrash: Metallica, Kreator', undefined);
+        expect(briefActs.reach).toHaveBeenCalledWith(expect.objectContaining({ brief: 'Thrash: Metallica, Kreator' }), undefined);
         const [request] = converse.mock.calls[0] as unknown as [{ messages: { role: string; content: string }[] }];
         const user = request.messages.find(message => message.role === 'user')?.content ?? '';
         expect(user).toContain('Kreator (not played lately); Metallica (played 2 days ago)');

@@ -9,7 +9,7 @@ import { DISCOVER_DEFAULT, DISCOVER_KEY } from './pick.resolver.js';
 import { bindsAnything } from './candidates.repository.js';
 import { SetGenerator, type SetInputs, type TrackPick } from './set.generator.js';
 import { SimilarPicker, type NeighbourWalk } from './similar.picker.js';
-import { BriefArtists } from './brief.artists.js';
+import { ShowActs } from './show.acts.js';
 import { freshnessOf, historyDaysFor, resolveSmartShuffle } from './smart.shuffle.js';
 import { errorText } from '#modules/shared/error.text.js';
 import { settingIsOn } from '#modules/shared/setting.flags.js';
@@ -116,7 +116,7 @@ export class SimilarSetGenerator extends SetGenerator {
         private readonly config: AppConfig,
         private readonly logger: Logger,
         // Under a brief that names its acts, the seeds. See {@link SimilarSetGenerator.seeds}.
-        private readonly briefArtists: BriefArtists,
+        private readonly showActs: ShowActs,
     ) {
         super();
     }
@@ -254,10 +254,9 @@ export class SimilarSetGenerator extends SetGenerator {
         // live station, 2026-10-11, The Boneyard's last four artists were always four of the same six
         // big names, so their neighbours were each other and the walk deepened the rut it exists to
         // break. Seeding from Kreator and Behemoth reaches Kreator's and Behemoth's neighbours.
-        if (briefed) {
-            const named = await this.briefArtists.named(inputs.brief);
-            if (named.length > 0) return named.slice(0, MAX_SEEDS).map(artist => artist.name);
-        }
+        // A show's artist lists name its acts as plainly, with or without a brief beside them.
+        const acts = await this.showActs.of(inputs);
+        if (acts.length > 0) return acts.slice(0, MAX_SEEDS).map(artist => artist.name);
 
         // A show prepared AHEAD has aired nothing, and the broadcast on air while it is chosen is the
         // previous show, so every read below answers that show's records. Measured on the live

@@ -745,6 +745,11 @@ public sealed record PutOnAirInput
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? FestivalId { get; init; }
 
+    /// <summary>The lists of artists this broadcast plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent or empty is none</summary>
+    [JsonPropertyName("artistListIds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Guid>? ArtistListIds { get; init; }
+
     /// <summary>An album the library holds, to play in the order it was made: by disc, then by track, with any record nobody numbered after the rest. An ALTERNATIVE to every source above, and like a station playlist its records air from whichever provider serves a copy. Pair it with `mode: feature` to play it whole, with no breaks and no blends</summary>
     [JsonPropertyName("albumId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

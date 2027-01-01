@@ -1,0 +1,62 @@
+import { z } from 'zod';
+
+/**
+ * A schedule slot that plays from an artist list
+ * generated from [ArtistListShow](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistListShow = z.strictObject({
+    id: z.string().describe("The slot's id"),
+    label: z.string().describe('What the show is called. Empty for one nobody named'),
+});
+export type ArtistListShow = z.infer<typeof ArtistListShow>;
+
+/**
+ * A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
+ * generated from [ArtistList](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistList = z.strictObject({
+    id: z.uuid(),
+    name: z
+        .string()
+        .min(1)
+        .max(120)
+        .describe('What the list is called, such as `Thrash`. For the operator, and never said on air. No two lists share a name'),
+    artists: z
+        .array(z.string().min(1).max(200))
+        .max(300)
+        .describe('Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents'),
+    shows: z.array(ArtistListShow).describe('The schedule slots that play from it, by when they start'),
+    notHeld: z
+        .array(z.string())
+        .describe(
+            'Which of them the library holds no record by. Their records come from the music providers, so one the providers do not know either never airs',
+        ),
+});
+export type ArtistList = z.infer<typeof ArtistList>;
+
+export const ArtistListInput = z.strictObject({
+    name: z
+        .string()
+        .min(1)
+        .max(120)
+        .describe('What the list is called, such as `Thrash`. For the operator, and never said on air. No two lists share a name'),
+    artists: z
+        .array(z.string().min(1).max(200))
+        .max(300)
+        .describe('Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents'),
+});
+export type ArtistListInput = z.infer<typeof ArtistListInput>;
+
+/**
+ * Every artist list on the station, by name
+ * generated from [ArtistLists](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistLists = z.strictObject({
+    lists: z.array(ArtistList),
+});
+export type ArtistLists = z.infer<typeof ArtistLists>;
+
+export const ArtistListsInput = z.strictObject({
+    lists: z.array(ArtistListInput),
+});
+export type ArtistListsInput = z.infer<typeof ArtistListsInput>;

@@ -38,6 +38,20 @@ describe('slotInput, for a festival', () => {
     });
 });
 
+describe('rulesAskedFor, for artist lists', () => {
+    const input = (artistListIds: string[]) => ({ name: 'Loud', artistListIds }) as Parameters<typeof rulesAskedFor>[0];
+
+    it("carries a slot's lists onto the broadcast", () => {
+        expect(slotInput(slot({ artistListIds: ['l1', 'l2'] })).artistListIds).toEqual(['l1', 'l2']);
+        expect(slotInput(slot())).not.toHaveProperty('artistListIds');
+    });
+
+    it('carries each list once, and an empty set as none', () => {
+        expect(rulesAskedFor(input(['l1', 'l2', 'l1'])).rules).toEqual({ artistListIds: ['l1', 'l2'] });
+        expect(rulesAskedFor(input([]))).toEqual({});
+    });
+});
+
 describe('slotInput, for music beds', () => {
     it("carries a show's dry breaks onto its broadcast and its rules", () => {
         const input = slotInput(slot({ beds: false }));

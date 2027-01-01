@@ -1,7 +1,7 @@
 ---
 title: 'Read timetable'
 sidebar_label: 'Read timetable'
-sidebar_position: 17
+sidebar_position: 21
 mdx:
     format: 'md'
 ---

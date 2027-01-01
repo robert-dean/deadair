@@ -2,6 +2,7 @@ import { Injectable, type Container, type Registry } from 'injectkit';
 import { McpToolHandlerMap } from '@maroonedsoftware/mcp';
 import { registerActivityMcpCatalog, registerActivityMcpToolClasses } from './activity.mcp.js';
 import { registerArtBreaksMcpCatalog, registerArtBreaksMcpToolClasses } from './art.breaks.mcp.js';
+import { registerArtistListsMcpCatalog, registerArtistListsMcpToolClasses } from './artist.lists.mcp.js';
 import { registerArtPersonasMcpCatalog, registerArtPersonasMcpToolClasses } from './art.personas.mcp.js';
 import { registerAuthenticationSessionsMcpCatalog, registerAuthenticationSessionsMcpToolClasses } from './authentication.sessions.mcp.js';
 import { registerBreakKindsMcpCatalog, registerBreakKindsMcpToolClasses } from './break.kinds.mcp.js';
@@ -78,6 +79,7 @@ export function registerMcpCatalog(container: Container): McpToolCatalog {
     const map = new McpToolCatalog();
     registerActivityMcpCatalog(map, container);
     registerArtBreaksMcpCatalog(map, container);
+    registerArtistListsMcpCatalog(map, container);
     registerArtPersonasMcpCatalog(map, container);
     registerAuthenticationSessionsMcpCatalog(map, container);
     registerBreakKindsMcpCatalog(map, container);
@@ -128,6 +130,7 @@ export function registerMcpCatalog(container: Container): McpToolCatalog {
 export function registerMcpToolClasses(registry: Registry): void {
     registerActivityMcpToolClasses(registry);
     registerArtBreaksMcpToolClasses(registry);
+    registerArtistListsMcpToolClasses(registry);
     registerArtPersonasMcpToolClasses(registry);
     registerAuthenticationSessionsMcpToolClasses(registry);
     registerBreakKindsMcpToolClasses(registry);

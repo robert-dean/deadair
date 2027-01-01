@@ -1,6 +1,6 @@
 {
     "name": "@deadair/mediabrowser",
-    "version": "0.117.3",
+    "version": "0.118.0",
     "private": true,
     "type": "module",
     "main": "./dist/index.js",

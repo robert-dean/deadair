@@ -167,6 +167,11 @@ describe('BriefArtistSetGenerator', () => {
         expect(await build({ named: [] }).generator.generate(inputs())).toEqual([]);
     });
 
+    it('plays from artist lists with no brief beside them', async () => {
+        const picks = await build().generator.generate(inputs({ brief: undefined, artistListIds: ['thrash'] }));
+        expect(picks.length).toBeGreaterThan(0);
+    });
+
     it('says once that nothing can name an artist’s records, and leaves the brief to the model', async () => {
         const { generator, logger, named } = build({ canNameTracks: false });
 

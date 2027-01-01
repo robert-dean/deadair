@@ -223,7 +223,7 @@ export interface SetPromptRequest {
      */
     energy?: EnergyThird;
     /**
-     * The acts the brief names, longest off air first, from `BriefArtists`, with how many whole days
+     * The acts the show is for, longest off air first, from `BriefActs`, with how many whole days
      * ago each last aired (absent for none inside the history's retention).
      *
      * A model works down a brief in the order it was written, and a slow one runs out of time near
@@ -233,6 +233,8 @@ export interface SetPromptRequest {
      * judges every record named.
      */
     namedArtists?: readonly { name: string; daysAgo?: number }[];
+    /** Whether the show uses artist lists, so {@link namedArtists} are not all in the brief and are not said to be. */
+    fromLists?: boolean;
     /**
      * The festival this show is built around, and the acts on its bill in the operator's order.
      *
@@ -243,7 +245,7 @@ export interface SetPromptRequest {
     festival?: { name: string; acts: readonly string[] };
 }
 
-/** How many of the brief's own acts are listed. More than any brief names; a bound, not a budget. */
+/** How many of the show's acts are listed. More than any brief names, and less than an artist list may: the order rotates. */
 const MAX_NAMED_ARTISTS = 40;
 
 /**
@@ -579,7 +581,7 @@ function periodLine(era: { from?: number; to?: number } | undefined): string | u
  * order is the instruction. Each act says when it last aired so the order explains itself; a model
  * told only "search these first" with no reason reorders them back into the brief's.
  */
-function namedArtistsLine(named: SetPromptRequest['namedArtists']): string | undefined {
+function namedArtistsLine(named: SetPromptRequest['namedArtists'], listed: boolean): string | undefined {
     if (named === undefined || named.length === 0) return undefined;
 
     const when = (daysAgo: number | undefined): string =>
@@ -592,8 +594,11 @@ function namedArtistsLine(named: SetPromptRequest['namedArtists']): string | und
                 : `played ${daysAgo} days ago`;
 
     return (
-        'The brief names these artists. They are listed with the ones the station has neglected longest first: search for them ' +
-        'in THIS order, not the order the brief gives, and spread the records across as many of them as you can.\n' +
+        (listed
+            ? 'These are the artists this show is for. They are listed with the ones the station has neglected longest first: search ' +
+              'for them in THIS order, and spread the records across as many of them as you can.\n'
+            : 'The brief names these artists. They are listed with the ones the station has neglected longest first: search for them ' +
+              'in THIS order, not the order the brief gives, and spread the records across as many of them as you can.\n') +
         named
             .slice(0, MAX_NAMED_ARTISTS)
             .map(artist => `${artist.name} (${when(artist.daysAgo)})`)
@@ -633,7 +638,7 @@ function userPrompt(request: SetPromptRequest): string {
     const period = periodLine(request.era);
     if (period !== undefined) lines.push('', period);
 
-    const named = namedArtistsLine(request.namedArtists);
+    const named = namedArtistsLine(request.namedArtists, request.fromLists === true);
     if (named !== undefined) lines.push('', named);
 
     const festival = festivalLine(request.festival);

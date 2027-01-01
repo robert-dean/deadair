@@ -404,6 +404,7 @@ export class ModelSetGenerator extends SetGenerator {
                                   ? {}
                                   : { daysAgo: Math.max(0, Math.floor(-artist.lastAiredAt.diffNow('days').days)) }),
                           })),
+                          ...((inputs.artistListIds ?? []).length === 0 ? {} : { fromLists: true }),
                           ...(festival === undefined ? {} : { festival: { name: festival.name, acts: festival.acts.map(act => act.artist) } }),
                       },
                       {

@@ -1059,7 +1059,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
     {
         group: 'rotation',
         key: BRIEF_ARTIST_KEYS.mix,
-        label: 'How much of each batch comes from the artists a brief names',
+        label: "How much of each batch comes from a show's own artists",
         type: 'number',
         default: DEFAULT_BRIEF_ARTIST_MIX,
         // The similar mix's range, for its reason: one more copy of the same `readMix` behind it.
@@ -1068,7 +1068,7 @@ export const SETTING_DESCRIPTORS: readonly SettingDescriptor[] = [
         max: 1,
         step: 0.05,
         control: 'slider',
-        help: "When a show's brief names artists, a share between 0 and 1 of each hour taken from them, starting with the ones played least recently. Without it, the station tends to play the first few artists a brief names and rarely reaches the rest. 0 turns it off and leaves the whole brief to the model. Needs a similarity plugin that can list an artist's top tracks.",
+        help: "When a show's brief names artists, or the show uses artist lists, a share between 0 and 1 of each hour taken from them, starting with the ones played least recently. Without it, the station tends to play the first few artists named and rarely reaches the rest. 0 turns it off and leaves them to the model. Needs a similarity plugin that can list an artist's top tracks.",
     },
     {
         group: 'rotation',

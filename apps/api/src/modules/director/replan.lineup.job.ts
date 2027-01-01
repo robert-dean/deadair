@@ -192,6 +192,7 @@ export class ReplanLineupJob extends PlainJob<ReplanLineupPayload> {
                 ...(energy === undefined ? {} : { energy }),
                 // Off the order's rules, for the brief's reason: every refill of the show reads it.
                 ...(lineup.rules.festivalId === undefined ? {} : { festivalId: lineup.rules.festivalId }),
+                ...(lineup.rules.artistListIds === undefined ? {} : { artistListIds: lineup.rules.artistListIds }),
                 ...(mix === undefined ? {} : { mix }),
                 // What the broadcast is, for a never-play rule scoped to a mode or a schedule block.
                 broadcast: { mode: lineup.mode, ...(lineup.slotId === undefined ? {} : { slotId: lineup.slotId }) },

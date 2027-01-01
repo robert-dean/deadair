@@ -3,7 +3,7 @@
 // out; the neighbours kept are the closest few that are not acts; the store is filled acts first and
 // never past the cap; and every failure answers with the library's acts as before.
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DateTime } from 'luxon';
 import type { Logger } from '@maroonedsoftware/logger';
 
@@ -83,18 +83,26 @@ function build(options: Options = {}) {
     };
 }
 
+// `inTurn` draws the unproven acts' order; this leaves it as given.
+beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+});
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
 describe('BriefActs', () => {
     it('finds the acts the library lacks among the neighbours, and leaves out the one the brief rules out', async () => {
         const { acts } = build();
 
         const reach = await acts.reach({ brief: BRIEF });
 
-        // Never aired first, in the brief's own order; then by how long ago.
+        // Longest off air first, with the two nothing has proved playable taking every other turn.
         expect(reach.acts.map(act => [act.name, act.inLibrary])).toEqual([
-            ['Mayhem', false],
-            ['Emperor', false],
             ['Bathory', true],
+            ['Mayhem', false],
             ['Darkthrone', false],
+            ['Emperor', false],
             ['Behemoth', true],
         ]);
         expect(reach.acts.map(act => act.name)).not.toContain('Burzum');
@@ -120,10 +128,10 @@ describe('BriefActs', () => {
 
         expect(similarity.similarTo.mock.calls).toEqual([[{ name: 'Behemoth' }, NEIGHBOURS_ASKED]]);
         expect(similarity.topTracks.mock.calls).toEqual([
-            [{ name: 'Mayhem' }, RECORDS_PER_ACT],
-            [{ name: 'Emperor' }, RECORDS_PER_ACT],
             [{ name: 'Bathory' }, RECORDS_PER_ACT],
+            [{ name: 'Mayhem' }, RECORDS_PER_ACT],
             [{ name: 'Darkthrone' }, RECORDS_PER_ACT],
+            [{ name: 'Emperor' }, RECORDS_PER_ACT],
             [{ name: 'Venom' }, RECORDS_PER_NEIGHBOUR],
             [{ name: 'Watain' }, RECORDS_PER_NEIGHBOUR],
             [{ name: 'Marduk' }, RECORDS_PER_NEIGHBOUR],

@@ -71,9 +71,25 @@ model reading the "no". A negating word opens a stretch that runs to the end of 
 a turning "but"; a negating word inside a library name ("No Doubt") is not one, and an act is dropped
 only when every mention of it is negated. The model still reads the brief's own prose.
 
-**Everything that programmes by a show's acts asks `ShowActs` who they are**: the generator below, the model
-through `BriefActs`, and the similar walk's seeds. Each used to read the brief for itself, which could not
-disagree only because the brief was the one place an act could be named.
+**A show's acts are the ones its brief names and the ones on its ARTIST LISTS, as one pool, and everything that
+programmes by them asks `ShowActs` who they are**: the generator below, the model through `BriefActs`, and the
+similar walk's seeds. A list (`deadair.artist_lists`, `GET /artist-lists`) is up to three hundred names an
+operator keeps in one place and any number of shows use, by id, off the order's rules
+(`SetInputs.artistListIds`, `director.md`). It exists because a brief does this job badly: its acts are found in
+prose, case as written and only among artists the library holds, and a show on three slots keeps three copies.
+Measured on the live station, 2027-01-01, thirty acts one brief named were 95% of that show's plays in four
+weeks, and its "Tool" missed the library's "TOOL". A listed act is matched by the catalog's key
+(`ArtistsRepository.byNames`), and one the library has no record by is still an act. What the brief rules out
+stays out of every list, and so does a disliked or suspended act. Lists are merged without a balance between
+them: the pool is ordered by neglect, so a longer list airs more. A list that cannot be read costs the show its
+lists and never its brief. `rotation.briefOnly` still reads the brief alone: a show with lists and no brief
+fills the rest of its hour from the library.
+
+**An act nothing has proved playable takes every other turn, never every turn** (`inTurn`). Never aired comes
+first, and an act the library lacks that has never aired may be a name misspelled on a list or one no provider
+carries: a handful of those would head every refill for good and spend the whole share on records that are then
+dropped. So they alternate with the rest, which come first, and their own order is drawn afresh each time.
+`BriefActs` works with the first hundred of the pool, which is past the sixty lines a shortlist can show.
 
 **`BriefArtistSetGenerator` plays the brief's neglected acts with no model in the room, and sits AHEAD of the
 model for its share.** The prompt line above only helps a model that finishes. This binding takes
@@ -92,8 +108,8 @@ the repeat window rules out after a single airing). It is one of two bindings re
 `ModelSetGenerator` (the other is `FestivalSetGenerator`, below): behind it, it would fill only what the model left, which on a model that answers in full
 is nothing, and the neglected acts would starve again. Ahead of it, the model is asked for the rest, with
 these records in its avoid list, and is likelier to finish inside its time. No brief, a share of 0, a brief
-naming nobody free to air, or no plugin able to name an artist's records (said once) all step aside. It does
-not declare `ignoresBrief`: everything it names is in the brief.
+naming nobody free to air (and no artist list with anybody free either), or no plugin able to name an artist's records (said once) all step aside. It does
+not declare `ignoresBrief`: everything it names is in the brief or on a list the show uses.
 
 **A list is ordered by all the history, and only a weight stops at the horizon.** Past
 `rotation.smartShuffleDays` a record weighs what one never aired does, which is right for a draw and wrong for

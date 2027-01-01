@@ -2127,6 +2127,7 @@ export function rulesAskedFor(input: PutOnAirInput): { rules?: StationLineupRule
         ...(input.concerts === undefined ? {} : { concerts: input.concerts }),
         ...(input.beds === undefined ? {} : { beds: input.beds }),
         ...(input.festivalId === undefined ? {} : { festivalId: input.festivalId }),
+        ...(input.artistListIds === undefined || input.artistListIds.length === 0 ? {} : { artistListIds: [...new Set(input.artistListIds)] }),
         ...(input.mixFlow === undefined || input.mixFlow.nodes.length === 0 ? {} : { mixFlow: input.mixFlow }),
         ...energyStagesField(input.energyStages),
         ...(input.requestShow === undefined ? {} : { requestShow: input.requestShow }),

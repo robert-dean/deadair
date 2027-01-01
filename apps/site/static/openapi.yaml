@@ -12020,6 +12020,13 @@ components:
                     type: string
                     format: uuid
                     description: 'The festival this broadcast is built around, from `GET /festivals`. It plays the acts on the bill and its host may talk about the festival, from what the station holds about it, until its last day. Absent is no festival'
+                artistListIds:
+                    type: array
+                    items:
+                        type: string
+                        format: uuid
+                    maxItems: 8
+                    description: 'The lists of artists this broadcast plays from, from `GET /artist-lists`. Everyone on them, and every act the brief names, is one pool, and whoever has been off air longest comes first. What the brief rules out stays out. Absent or empty is none'
                 albumId:
                     type: string
                     format: uuid

@@ -5,12 +5,12 @@ import { errorText } from '#modules/shared/error.text.js';
 import { StationIdentity } from '#modules/shared/station.identity.js';
 import { SimilarityService, STORED_ANSWER_TTL_MS } from '#modules/similarity/similarity.service.js';
 import { SimilarityStoreRepository } from '#modules/similarity/similarity.store.repository.js';
-import { excludedByBrief, namedInBrief, orderByNeglect } from './brief.artists.js';
+import { excludedByBrief, namedInBrief } from './brief.artists.js';
 import { PlayHistoryRepository } from './play.history.repository.js';
-import { ShowActs, type ActSource, type ShowAct } from './show.acts.js';
+import { inTurn, ShowActs, type ActSource, type ShowAct } from './show.acts.js';
 
 /**
- * Everyone a brief reaches: the acts it names, including ones the library has never held, and a few
+ * Everyone a show's acts reach: the ones its brief and its artist lists name (`ShowActs`), including ones the library has never held, and a few
  * of the artists who sound like them, with the similarity store filled for them as it goes.
  *
  * ## The failure this exists for
@@ -60,6 +60,13 @@ export const NEIGHBOURS_KEPT = 3;
  */
 export const MAX_ASKS_PER_RUN = 16;
 
+/**
+ * The most acts one call works with. More than any brief names; a show's artist lists can hold hundreds,
+ * and the list a model is shown has room for sixty. The order rotates, so whoever is past it gets a later
+ * refill's turn.
+ */
+export const ACTS_PER_RUN = 100;
+
 /** One artist who sounds like a brief act, and which act led to them. */
 export interface BriefNeighbour {
     name: string;
@@ -70,7 +77,7 @@ export interface BriefNeighbour {
 
 /** Everyone a brief reaches. */
 export interface BriefReach {
-    /** The acts the brief names, longest off air first. */
+    /** The acts the show is for, in `inTurn`'s order. */
     acts: ShowAct[];
     /** A few neighbours per act, closest first, none of them an act or one the brief rules out. */
     neighbours: BriefNeighbour[];
@@ -95,7 +102,7 @@ export class BriefActs {
      * @param signal - The calling job's. Read between questions, so a stopped refill stops asking.
      */
     async reach(source: ActSource, signal?: AbortSignal): Promise<BriefReach> {
-        const library = await this.showActs.of(source);
+        const library = (await this.showActs.of(source)).slice(0, ACTS_PER_RUN);
         if (library.length === 0) return NOBODY;
 
         if (!this.similarity.hasSimilarity()) return { acts: library, neighbours: [] };
@@ -136,7 +143,7 @@ export class BriefActs {
             const at = lastAired.get(foundKeys[index]!);
             return { name, artistKey: foundKeys[index]!, inLibrary: false, ...(at === undefined ? {} : { lastAiredAt: at }) };
         });
-        const acts = orderByNeglect([...library, ...found], brief);
+        const acts = inTurn([...library, ...found], brief);
 
         // The closest few of each act's neighbours that are not acts and that the brief does not rule out.
         const ruledOut = excludedByBrief(brief, offered);

@@ -629,6 +629,12 @@ describe("the brief's own acts in the set prompt", () => {
 
     it('says nothing when the brief names nobody', () => {
         expect(userOf(setPrompt({ count: 5, avoid: [], brief: 'loud', namedArtists: [] }))).not.toMatch(/brief names these artists/);
+    });
+
+    it("does not say the brief names the acts when the show's artist lists do", () => {
+        const user = userOf(setPrompt({ count: 5, avoid: [], fromLists: true, namedArtists: [{ name: 'Kreator' }] }));
+        expect(user).toContain('These are the artists this show is for.');
+        expect(user).not.toMatch(/brief names these artists/);
         expect(userOf(setPrompt({ count: 5, avoid: [], brief: 'loud' }))).not.toMatch(/brief names these artists/);
     });
 });

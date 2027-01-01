@@ -15,7 +15,8 @@ import { freshnessOf, rankingDaysFor, resolveSmartShuffle } from './smart.shuffl
 import { creditKey, isArtistHeld } from './rotation.keys.js';
 
 /**
- * Records by the acts a brief names, the ones off air longest first, with no model in the room.
+ * Records by the acts a show is for, the ones off air longest first, with no model in the room: the acts its
+ * brief names and the ones on its artist lists, which `ShowActs` makes one pool of.
  *
  * ## The failure this exists for
  *
@@ -87,7 +88,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
 
     async generate(inputs: SetInputs): Promise<TrackPick[]> {
         if (inputs.count <= 0) return [];
-        if ((inputs.brief ?? '').trim().length === 0) return [];
+        if ((inputs.brief ?? '').trim().length === 0 && (inputs.artistListIds ?? []).length === 0) return [];
 
         const mix = readMix(this.config.get(BRIEF_ARTIST_KEYS.mix, DEFAULT_BRIEF_ARTIST_MIX));
         if (mix === 0) return [];
@@ -105,7 +106,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
         const named = await this.showActs.of(inputs);
         const free = named.filter(artist => !heldByCooldown(artist, inputs));
         if (free.length === 0) {
-            this.logger.debug('director: the brief names no act that is free to air', { named: named.length });
+            this.logger.debug('director: the show names no act that is free to air', { named: named.length });
             return [];
         }
 
@@ -145,7 +146,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
             this.logger.warn(`director: taking records from the brief's acts stopped early (${errorText(error)})`);
         }
 
-        this.logger.debug('director: took records from the acts the brief names, longest off air first', {
+        this.logger.debug("director: took records from the show's acts, longest off air first", {
             named: named.length,
             free: free.length,
             want,

@@ -69,6 +69,8 @@ interface Options {
     brief?: string;
     /** The festival the broadcast's rules name. */
     festivalId?: string;
+    /** The artist lists they name. */
+    artistListIds?: string[];
     existing?: RundownTrack[];
     /** What the generator names. Defaults to twenty tracks, more than any ask here. */
     picks?: TrackPick[];
@@ -99,11 +101,12 @@ function build(options: Options & { stationRules?: Record<string, string> } = {}
         onEnd: 'extend',
         source: 'director',
         ...(options.brief === undefined ? {} : { brief: options.brief }),
-        ...(options.festivalId === undefined && options.energyStages === undefined
+        ...(options.festivalId === undefined && options.artistListIds === undefined && options.energyStages === undefined
             ? {}
             : {
                   rules: {
                       ...(options.festivalId === undefined ? {} : { festivalId: options.festivalId }),
+                      ...(options.artistListIds === undefined ? {} : { artistListIds: options.artistListIds }),
                       ...(options.energyStages === undefined ? {} : { energyStages: options.energyStages }),
                   },
               }),
@@ -205,6 +208,14 @@ describe('ExtendLineupJob', () => {
         await job.run({ count: 5 });
 
         expect(generate.mock.calls[0]![0]!.festivalId).toBe('f1');
+    });
+
+    it('hands the generator the artist lists the broadcast plays from, off its rules', async () => {
+        const { job, generate } = build({ artistListIds: ['l1', 'l2'] });
+
+        await job.run({ count: 5 });
+
+        expect(generate.mock.calls[0]![0]!.artistListIds).toEqual(['l1', 'l2']);
     });
 
     it("hands the show's mix flow and its counts to the generator and the resolver alike", async () => {

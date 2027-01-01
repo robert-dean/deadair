@@ -58,6 +58,8 @@ interface Options {
     brief?: string;
     /** The festival the broadcast's rules name. */
     festivalId?: string;
+    /** The artist lists they name. */
+    artistListIds?: string[];
     existing?: RundownTrack[];
     picks?: TrackPick[];
     resolvable?: (picks: readonly TrackPick[]) => RundownTrack[];
@@ -72,7 +74,10 @@ function build(options: Options = {}) {
         onEnd: 'extend',
         source: 'director',
         ...(options.brief === undefined ? {} : { brief: options.brief }),
-        ...(options.festivalId === undefined ? {} : { rules: { festivalId: options.festivalId } }),
+        rules: {
+            ...(options.festivalId === undefined ? {} : { festivalId: options.festivalId }),
+            ...(options.artistListIds === undefined ? {} : { artistListIds: options.artistListIds }),
+        },
     });
 
     const lineups = {
@@ -212,6 +217,14 @@ describe('ReplanLineupJob', () => {
         await job.run({ count: 2 });
 
         expect(generate.mock.calls[0]![0]!.festivalId).toBe('f1');
+    });
+
+    it('hands the generator the artist lists the broadcast plays from, off its rules', async () => {
+        const { job, generate } = build({ artistListIds: ['l1', 'l2'] });
+
+        await job.run({ count: 2 });
+
+        expect(generate.mock.calls[0]![0]!.artistListIds).toEqual(['l1', 'l2']);
     });
 
     it('programmes against the brief the broadcast is already carrying', async () => {

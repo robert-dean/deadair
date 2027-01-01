@@ -27,6 +27,15 @@ public final class ArtistListsClient: Sendable {
         return try http.decodeJSON(ArtistLists.self, from: response)
     }
 
+    /// Suggest artists for a list
+    /// Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it
+    public func suggestArtistsForAList(body: ArtistListSuggestionsInput) async throws -> ArtistListSuggestions {
+        var request = SdkRequest(method: "POST", path: ["artist-lists", "suggestions"])
+        try http.setJSONBody(&request, body, contentType: "application/json")
+        let response = try await http.execute(request)
+        return try http.decodeJSON(ArtistListSuggestions.self, from: response)
+    }
+
     /// Change an artist list
     /// Replaces a list's name and everyone on it. A show using it plays from the new one from its next refill
     /// - Throws: `SdkError` on 404, 409

@@ -7,7 +7,8 @@ import { requireMcpPolicy, type McpToolHandler, type McpToolHandlerMap, type Mcp
 import { PolicyService } from '@maroonedsoftware/policies';
 import { parseAndValidate } from '@maroonedsoftware/zod';
 import { ArtistListService } from '#src/modules/schedule/artist.list.service.js';
-import { ArtistListInput, ArtistLists } from '../modules/schedule/types/artist.lists.types.js';
+import { ArtistListSuggester } from '#src/modules/schedule/artist.list.suggestions.js';
+import { ArtistListInput, ArtistListSuggestions, ArtistListSuggestionsInput, ArtistLists } from '../modules/schedule/types/artist.lists.types.js';
 
 /** The request's scoped container, which a tool resolving per call reads its service and policies from. */
 function requireMcpContainer(context: McpToolContext): Container {
@@ -19,6 +20,7 @@ function requireMcpContainer(context: McpToolContext): Container {
 
 const ListArtistListsArgs = z.object({});
 const AddAnArtistListArgs = z.object({ body: ArtistListInput });
+const SuggestArtistsForAListArgs = z.object({ body: ArtistListSuggestionsInput });
 const ChangeAnArtistListArgs = z.object({ id: z.uuid(), body: ArtistListInput });
 const RemoveAnArtistListArgs = z.object({ id: z.uuid() });
 
@@ -63,6 +65,30 @@ export class AddAnArtistListMcpTool implements McpToolHandler {
         await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
         const { body } = await parseAndValidate(args, AddAnArtistListArgs);
         const result = await container.get(ArtistListService).add(body);
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+}
+
+/**
+ * from [artist.lists.ck](../../data/contracts/schedule/artist.lists.ck) `POST /artist-lists/suggestions`
+ */
+@Injectable()
+export class SuggestArtistsForAListMcpTool implements McpToolHandler {
+    readonly definition: Tool = {
+        name: 'suggest_artists_for_a_list',
+        description:
+            'Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it',
+        inputSchema: z.toJSONSchema(SuggestArtistsForAListArgs, { unrepresentable: 'any', io: 'input' }) as Tool['inputSchema'],
+        outputSchema: z.toJSONSchema(ArtistListSuggestions, { unrepresentable: 'any' }) as Tool['outputSchema'],
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        _meta: { 'contractkit/security': { policy: 'platform.manage' }, 'contractkit/area': 'schedule' },
+    };
+
+    async handle(args: Record<string, unknown>, context: McpToolContext): Promise<CallToolResult> {
+        const container = requireMcpContainer(context);
+        await requireMcpPolicy(context, container.get(PolicyService), { policy: 'platform.manage' });
+        const { body } = await parseAndValidate(args, SuggestArtistsForAListArgs);
+        const result = await container.get(ArtistListSuggester).suggest(body);
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
     }
 }
@@ -117,6 +143,7 @@ export class RemoveAnArtistListMcpTool implements McpToolHandler {
 export function registerArtistListsMcpCatalog(map: McpToolHandlerMap, container: Container): void {
     map.set('list_artist_lists', container.get(ListArtistListsMcpTool));
     map.set('add_an_artist_list', container.get(AddAnArtistListMcpTool));
+    map.set('suggest_artists_for_a_list', container.get(SuggestArtistsForAListMcpTool));
     map.set('change_an_artist_list', container.get(ChangeAnArtistListMcpTool));
     map.set('remove_an_artist_list', container.get(RemoveAnArtistListMcpTool));
 }
@@ -125,6 +152,7 @@ export function registerArtistListsMcpCatalog(map: McpToolHandlerMap, container:
 export function registerArtistListsMcpToolClasses(registry: Registry): void {
     registry.register(ListArtistListsMcpTool).useClass(ListArtistListsMcpTool).asSingleton();
     registry.register(AddAnArtistListMcpTool).useClass(AddAnArtistListMcpTool).asSingleton();
+    registry.register(SuggestArtistsForAListMcpTool).useClass(SuggestArtistsForAListMcpTool).asSingleton();
     registry.register(ChangeAnArtistListMcpTool).useClass(ChangeAnArtistListMcpTool).asSingleton();
     registry.register(RemoveAnArtistListMcpTool).useClass(RemoveAnArtistListMcpTool).asSingleton();
 }

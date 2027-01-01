@@ -28,6 +28,28 @@ export const ArtistListPack = z.strictObject({
 export type ArtistListPack = z.infer<typeof ArtistListPack>;
 
 /**
+ * Who to suggest artists like
+ * generated from [ArtistListSuggestionsInput](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistListSuggestionsInput = z.strictObject({
+    artists: z.array(z.string().min(1).max(200)).min(1).max(300).describe('Who is on the list so far, saved or not'),
+});
+export type ArtistListSuggestionsInput = z.infer<typeof ArtistListSuggestionsInput>;
+
+/**
+ * An artist who sounds like some of the ones given
+ * generated from [ArtistListSuggestion](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistListSuggestion = z.strictObject({
+    name: z.string(),
+    held: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .describe('Whether the library holds a record by them. One it does not plays only while the station may play records it does not own yet'),
+    like: z.array(z.string()).describe('Which of the artists given led to them'),
+});
+export type ArtistListSuggestion = z.infer<typeof ArtistListSuggestion>;
+
+/**
  * A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
  * generated from [ArtistList](../../../../data/contracts/schedule/artist.lists.types.ck)
  */
@@ -63,6 +85,23 @@ export const ArtistListInput = z.strictObject({
         .describe('Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents'),
 });
 export type ArtistListInput = z.infer<typeof ArtistListInput>;
+
+/**
+ * Artists who sound like the ones given. Whoever the most of them lead to comes first. Nobody already given is among them, and nobody the operator disliked or suspended
+ * generated from [ArtistListSuggestions](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistListSuggestions = z.strictObject({
+    suggestions: z.array(ArtistListSuggestion),
+    unasked: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
+        .describe(
+            'How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them',
+        ),
+    canAsk: z
+        .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
+        .describe('Whether a similarity plugin is on. Without one, suggestions come only from what one said before'),
+});
+export type ArtistListSuggestions = z.infer<typeof ArtistListSuggestions>;
 
 /**
  * Every artist list on the station, by name

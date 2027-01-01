@@ -31,3 +31,22 @@ contract ArtistListPack: {
     name: string(min=1, max=100) # What the file is, as whoever made it would describe it
     lists: array(record(string, unknown), max=1000) # Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken
 }
+
+# Who to suggest artists like
+contract ArtistListSuggestionsInput: {
+    artists: array(string(min=1, max=200), min=1, max=300) # Who is on the list so far, saved or not
+}
+
+# An artist who sounds like some of the ones given
+contract ArtistListSuggestion: {
+    name: string
+    held: boolean # Whether the library holds a record by them. One it does not plays only while the station may play records it does not own yet
+    like: array(string) # Which of the artists given led to them
+}
+
+# Artists who sound like the ones given. Whoever the most of them lead to comes first. Nobody already given is among them, and nobody the operator disliked or suspended
+contract ArtistListSuggestions: {
+    suggestions: array(ArtistListSuggestion)
+    unasked: int(min=0) # How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them
+    canAsk: boolean # Whether a similarity plugin is on. Without one, suggestions come only from what one said before
+}

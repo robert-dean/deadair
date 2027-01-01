@@ -1,7 +1,7 @@
 import type { SdkFetch } from '../sdk-options.js';
 import { bigIntReplacer, parseJson, buildQueryString } from '../sdk-options.js';
 import type { PackImportPlan } from '../topics/types/topics.types.js';
-import type { ArtistListInput, ArtistLists } from './types/artist.lists.types.js';
+import type { ArtistListInput, ArtistListSuggestions, ArtistListSuggestionsInput, ArtistLists } from './types/artist.lists.types.js';
 import type { FestivalInput, FestivalList, FestivalLookup } from './types/festivals.types.js';
 import type { MixFlowDraft, MixFlowDraftRequest } from './types/mix.types.js';
 import type { OccasionImportPlan, OccasionImportResult, OccasionInput, OccasionList, OccasionOrder, OccasionPack } from './types/occasions.types.js';
@@ -40,6 +40,19 @@ export class ScheduleClient {
             body: JSON.stringify(body, bigIntReplacer),
         });
         return await parseJson<ArtistLists>(result);
+    }
+
+    /**
+     * @name Suggest artists for a list
+     * @description Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it
+     */
+    async suggestArtistsForAList(body: ArtistListSuggestionsInput): Promise<ArtistListSuggestions> {
+        const result = await this.fetch(`/artist-lists/suggestions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return await parseJson<ArtistListSuggestions>(result);
     }
 
     /**

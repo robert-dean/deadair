@@ -30,6 +30,23 @@ data class ArtistListPack(
     val lists: List<Map<String, JsonElement>>,
 )
 
+/** Who to suggest artists like */
+@Serializable
+data class ArtistListSuggestionsInput(
+    /** Who is on the list so far, saved or not */
+    val artists: List<String>,
+)
+
+/** An artist who sounds like some of the ones given */
+@Serializable
+data class ArtistListSuggestion(
+    val name: String,
+    /** Whether the library holds a record by them. One it does not plays only while the station may play records it does not own yet */
+    val held: Boolean,
+    /** Which of the artists given led to them */
+    val like: List<String>,
+)
+
 /** A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all */
 @Serializable
 data class ArtistList(
@@ -51,6 +68,16 @@ data class ArtistListInput(
     val name: String,
     /** Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents */
     val artists: List<String>,
+)
+
+/** Artists who sound like the ones given. Whoever the most of them lead to comes first. Nobody already given is among them, and nobody the operator disliked or suspended */
+@Serializable
+data class ArtistListSuggestions(
+    val suggestions: List<ArtistListSuggestion>,
+    /** How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them */
+    val unasked: Long,
+    /** Whether a similarity plugin is on. Without one, suggestions come only from what one said before */
+    val canAsk: Boolean,
 )
 
 /** Every artist list on the station, by name */

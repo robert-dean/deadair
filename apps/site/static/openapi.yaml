@@ -6831,6 +6831,24 @@ paths:
                                 '$ref': '#/components/schemas/ArtistLists'
                 '409':
                     description: Conflict
+    '/artist-lists/suggestions':
+        post:
+            operationId: suggest
+            summary: 'Suggest artists for a list'
+            description: 'Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/ArtistListSuggestionsInput'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/ArtistListSuggestions'
     '/artist-lists/{id}':
         put:
             operationId: changeAnArtistList
@@ -18582,6 +18600,51 @@ components:
                     description: 'Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken'
             required: [format, version, name, lists]
             description: "The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name"
+        ArtistListSuggestionsInput:
+            type: object
+            properties:
+                artists:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                    minItems: 1
+                    maxItems: 300
+                    description: 'Who is on the list so far, saved or not'
+            required: [artists]
+            description: 'Who to suggest artists like'
+        ArtistListSuggestion:
+            type: object
+            properties:
+                name:
+                    type: string
+                held:
+                    type: boolean
+                    description: 'Whether the library holds a record by them. One it does not plays only while the station may play records it does not own yet'
+                like:
+                    type: array
+                    items:
+                        type: string
+                    description: 'Which of the artists given led to them'
+            required: [name, held, like]
+            description: 'An artist who sounds like some of the ones given'
+        ArtistListSuggestions:
+            type: object
+            properties:
+                suggestions:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/ArtistListSuggestion'
+                unasked:
+                    type: integer
+                    minimum: 0
+                    description: 'How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them'
+                canAsk:
+                    type: boolean
+                    description: 'Whether a similarity plugin is on. Without one, suggestions come only from what one said before'
+            required: [suggestions, unasked, canAsk]
+            description: 'Artists who sound like the ones given. Whoever the most of them lead to comes first. Nobody already given is among them, and nobody the operator disliked or suspended'
         Festival:
             type: object
             properties:

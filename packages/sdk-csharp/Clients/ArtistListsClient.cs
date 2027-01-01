@@ -49,6 +49,20 @@ public sealed class ArtistListsClient(SdkHttp http)
     }
 
     /// <summary>
+    /// Suggest artists for a list
+    /// Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it
+    /// </summary>
+    public async Task<ArtistListSuggestions> SuggestArtistsForAListAsync(ArtistListSuggestionsInput body, CancellationToken cancellationToken = default)
+    {
+        var response = await http.ExecuteAsync(
+            HttpMethod.Post,
+            http.Path("artist-lists", "suggestions"),
+            content: http.JsonContent(body, "application/json"),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return http.ReadJson<ArtistListSuggestions>(response);
+    }
+
+    /// <summary>
     /// Change an artist list
     /// Replaces a list's name and everyone on it. A show using it plays from the new one from its next refill
     /// </summary>

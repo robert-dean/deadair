@@ -1,7 +1,7 @@
 ---
 title: 'Remove a festival'
 sidebar_label: 'Remove a festival'
-sidebar_position: 9
+sidebar_position: 10
 mdx:
     format: 'md'
 ---

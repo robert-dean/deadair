@@ -85,6 +85,13 @@ them: the pool is ordered by neglect, so a longer list airs more. A list that ca
 lists and never its brief. `rotation.briefOnly` still reads the brief alone: a show with lists and no brief
 fills the rest of its hour as an unbriefed one does.
 
+**A list is filled by hand, and similarity only SUGGESTS** (`ArtistListSuggester`, `POST /artist-lists/suggestions`).
+Every name a list gains brings neighbours of its own, so one that grew by itself would drift from the style it
+was made for. Suggestions are counted, not scored: whoever the most of the list leads to comes first, since two
+sources' `match` share no scale. They come from the similarity store, and a source is asked only about artists
+nobody has asked about, for ten seconds, with what is left reported so that asking again carries on. The names
+come from the form rather than from the stored list, so a list can be filled before it is first saved.
+
 **An act nothing has proved playable takes every other turn, never every turn** (`inTurn`). Never aired comes
 first, and an act the library lacks that has never aired may be a name misspelled on a list or one no provider
 carries: a handful of those would head every refill for good and spend the whole share on records that are then

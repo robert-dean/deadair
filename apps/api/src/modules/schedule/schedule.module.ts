@@ -2,6 +2,7 @@ import { Registry } from 'injectkit';
 import { ServerKitModule } from '@maroonedsoftware/koa';
 import { ArtistListRepository } from './artist.list.repository.js';
 import { ArtistListService } from './artist.list.service.js';
+import { ArtistListSuggester } from './artist.list.suggestions.js';
 import { FestivalRepository } from './festival.repository.js';
 import { FestivalService } from './festival.service.js';
 import { OccasionRepository } from './occasion.repository.js';
@@ -52,6 +53,7 @@ export const ScheduleModule: ServerKitModule = {
         registry.register(FestivalService).useClass(FestivalService).asScoped();
         registry.register(ArtistListRepository).useClass(ArtistListRepository).asScoped();
         registry.register(ArtistListService).useClass(ArtistListService).asScoped();
+        registry.register(ArtistListSuggester).useClass(ArtistListSuggester).asScoped();
         registry.register(LiveArmRepository).useClass(LiveArmRepository).asScoped();
         // Scoped, though it reaches the live input through playout, which registers after this module:
         // it is resolved inside the tick's run, long after boot. See `modules.ts`.

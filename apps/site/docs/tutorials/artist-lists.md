@@ -107,7 +107,7 @@ With Claude connected and allowed to **Read and manage**
   one in two and choose both.
 - **Suggest artists finds nobody.** No similarity plugin is on, or the ones that are have never heard of
   the artists on the list. Deezer needs no key. If it says some artists have not been looked up yet,
-  press it again.
+  there was not time or a plugin could not be reached, so wait a minute and press it again.
 - **An artist never plays.** The brief rules them out, you have disliked them, or no plugin could find
   their records. If your library has nothing by them, **Play records the station does not own yet** has
   to be on. Check the spelling on the list too.

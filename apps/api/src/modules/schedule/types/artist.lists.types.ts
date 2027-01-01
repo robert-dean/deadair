@@ -95,7 +95,7 @@ export const ArtistListSuggestions = z.strictObject({
     unasked: z
         .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(0))
         .describe(
-            'How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them',
+            'How many of the artists given nobody has looked up yet, because there was not time, no similarity source could be reached, or no plugin is on. Asking again carries on with them',
         ),
     canAsk: z
         .preprocess(v => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())

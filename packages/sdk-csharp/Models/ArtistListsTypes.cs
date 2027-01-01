@@ -107,7 +107,7 @@ public sealed record ArtistListSuggestions
     [JsonPropertyName("suggestions")]
     public required List<ArtistListSuggestion> Suggestions { get; init; }
 
-    /// <summary>How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them</summary>
+    /// <summary>How many of the artists given nobody has looked up yet, because there was not time, no similarity source could be reached, or no plugin is on. Asking again carries on with them</summary>
     [JsonPropertyName("unasked")]
     public required long Unasked { get; init; }
 

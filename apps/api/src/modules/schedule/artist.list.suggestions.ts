@@ -2,7 +2,7 @@ import { Injectable } from 'injectkit';
 import { ArtistsRepository, type KnownArtist } from '#modules/catalog/artists.repository.js';
 import { normalizeKey } from '#modules/catalog/catalog.keys.js';
 import { FILL_NEIGHBOURS } from '#modules/similarity/similarity.fill.js';
-import { SimilarityService } from '#modules/similarity/similarity.service.js';
+import { SimilarityService, type Neighbour } from '#modules/similarity/similarity.service.js';
 import { SimilarityStoreRepository } from '#modules/similarity/similarity.store.repository.js';
 import { distinctArtists } from './artist.list.rules.js';
 import type { ArtistListSuggestion, ArtistListSuggestions } from './types/artist.lists.types.js';
@@ -44,9 +44,9 @@ export class ArtistListSuggester {
                 .map(name => [normalizeKey(name), name] as const)
                 .filter(([key]) => key !== ''),
         );
-        const unasked = await this.askAbout(listed);
+        const { answered, unasked } = await this.askAbout(listed);
 
-        const neighbours = new Map<string, readonly string[]>();
+        const neighbours = new Map<string, readonly string[]>(answered);
         for (const [key, found] of await this.store.neighboursFor([...listed.keys()])) {
             neighbours.set(
                 key,
@@ -58,19 +58,42 @@ export class ArtistListSuggester {
         return { suggestions: suggestionsFrom(listed, neighbours, known), unasked, canAsk: this.similarity.hasSimilarity() };
     }
 
-    /** Asks about everybody listed whom nobody has asked about, until the time is up, and says how many are left. */
-    private async askAbout(listed: ReadonlyMap<string, string>): Promise<number> {
+    /**
+     * Asks about everybody listed whom nobody has asked about, until the time is up, and says how many are
+     * still without an answer: the ones there was no time for, and the ones no source could be reached about.
+     */
+    private async askAbout(listed: ReadonlyMap<string, string>): Promise<{ answered: Map<string, string[]>; unasked: number }> {
         const asked = await this.store.askedWithin('artists', [...listed.keys()], ASKED_WITHIN_MS, FILL_NEIGHBOURS);
-        const owed = [...listed].filter(([key]) => !asked.has(key)).map(([, name]) => name);
-        if (!this.similarity.hasSimilarity()) return owed.length;
+        const owed = [...listed].filter(([key]) => !asked.has(key));
+        // Kept beside the store, which may have failed to save one.
+        const answered = new Map<string, string[]>();
+        if (owed.length === 0 || !this.similarity.hasSimilarity()) return { answered, unasked: owed.length };
 
+        const waiting = [...owed];
         const until = Date.now() + ASKING_MS;
         const worker = async (): Promise<void> => {
-            while (owed.length > 0 && Date.now() < until) await this.similarity.similarTo({ name: owed.shift()! }, FILL_NEIGHBOURS);
+            while (Date.now() < until) {
+                const next = waiting.shift();
+                if (next === undefined) return;
+                const [key, name] = next;
+                const found: Neighbour[] = await this.similarity.similarTo({ name }, FILL_NEIGHBOURS);
+                if (found.length > 0)
+                    answered.set(
+                        key,
+                        found.map(neighbour => neighbour.name),
+                    );
+            }
         };
         // Waited for rather than abandoned at the deadline: an ask writes what it learned on this request's transaction.
         await Promise.all(Array.from({ length: ASKED_AT_ONCE }, worker));
-        return owed.length;
+
+        const now = await this.store.askedWithin(
+            'artists',
+            owed.map(([key]) => key),
+            ASKED_WITHIN_MS,
+            FILL_NEIGHBOURS,
+        );
+        return { answered, unasked: owed.filter(([key]) => !now.has(key) && !answered.has(key)).length };
     }
 }
 

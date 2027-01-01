@@ -74,7 +74,7 @@ export interface ArtistListInput {
  */
 export interface ArtistListSuggestions {
     suggestions: ArtistListSuggestion[];
-    /** How many of the artists given no similarity source has been asked about yet, because there was not time. Asking again carries on with them */
+    /** How many of the artists given nobody has looked up yet, because there was not time, no similarity source could be reached, or no plugin is on. Asking again carries on with them */
     unasked: number;
     /** Whether a similarity plugin is on. Without one, suggestions come only from what one said before */
     canAsk: boolean;

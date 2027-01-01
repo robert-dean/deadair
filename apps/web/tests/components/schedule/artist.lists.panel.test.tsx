@@ -143,6 +143,21 @@ describe('suggesting artists', () => {
         await waitFor(() => expect(changeAnArtistList).toHaveBeenCalledWith('l1', { name: 'Thrash', artists: [...thrash.artists, 'Exodus'] }));
     });
 
+    it('drops the suggestions once a new list is saved, so they are not offered for the next one', async () => {
+        const user = setupUser();
+        listArtistLists.mockResolvedValue({ lists: [] });
+        addAnArtistList.mockResolvedValue({ lists: [] });
+        suggestArtistsForAList.mockResolvedValue({ suggestions, unasked: 0, canAsk: true });
+        render(<ArtistListsPanel />);
+
+        await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Thrash');
+        await user.type(screen.getByRole('textbox', { name: 'Artists' }), 'Kreator');
+        await user.click(screen.getByRole('button', { name: 'Suggest artists' }));
+        await screen.findByRole('checkbox', { name: /Exodus/ });
+        await user.click(screen.getByRole('button', { name: 'Add list' }));
+        await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Exodus/ })).not.toBeInTheDocument());
+    });
+
     it('waits for somebody on the list, and says when no plugin can answer', async () => {
         const user = setupUser();
         listArtistLists.mockResolvedValue({ lists: [] });

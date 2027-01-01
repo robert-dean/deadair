@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Button, Checkbox, Group, Stack, Text } from '@mantine/core';
+import { Badge, Button, Checkbox, Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 
 import { useSuggestArtists } from '../../api/artist.lists.queries';
@@ -56,7 +56,7 @@ export function ArtistSuggestions({ artists, onAdd }: { artists: string; onAdd: 
                         <Text size="sm">{suggest.data.canAsk ? t('artistLists.suggest.none') : t('artistLists.suggest.noPlugin')}</Text>
                     ) : (
                         <Checkbox.Group label={t('artistLists.suggest.label')} value={[...picked]} onChange={setPicked}>
-                            <Stack gap="xs" mt="xs">
+                            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm" verticalSpacing="xs" mt="xs">
                                 {offered.map(({ name, held, like }) => (
                                     <Checkbox
                                         key={name}
@@ -81,7 +81,7 @@ export function ArtistSuggestions({ artists, onAdd }: { artists: string; onAdd: 
                                         }
                                     />
                                 ))}
-                            </Stack>
+                            </SimpleGrid>
                         </Checkbox.Group>
                     )}
                     {suggest.data.unasked > 0 && suggest.data.canAsk ? (

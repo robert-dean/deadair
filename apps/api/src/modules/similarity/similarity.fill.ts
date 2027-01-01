@@ -3,9 +3,9 @@ import { SimilarityService } from './similarity.service.js';
 import { SimilarityStoreRepository } from './similarity.store.repository.js';
 
 /**
- * How many neighbours the fill asks for per artist: the most any caller asks for (the model's
- * similar-artists tool, at twelve), so every later question about a filled artist is answered from
- * the store rather than asking again for more.
+ * How many neighbours the fill asks for per artist: as many as the model's
+ * similar-artists tool asks for, so nearly every later question about a filled artist is answered from
+ * the store rather than asking again for more. Only a route between two artists asks for more.
  */
 export const FILL_NEIGHBOURS = 12;
 

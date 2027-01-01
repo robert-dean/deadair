@@ -392,7 +392,7 @@ export const catalog = {
     similarity: {
         title: 'Similar artists',
         description:
-            'Who the similarity sources say sounds like whom, as the station has stored it. An artist is looked up when the station programmes around them, so the map grows with what it plays.',
+            'Who the similarity sources say sounds like whom, as the station has stored it. An artist is looked up when the station programmes around them or you ask for suggestions like them, and the library is filled in over time.',
         libraryOnly: 'Only artists in the library',
         artists_one: '{{count}} artist',
         artists_other: '{{count}} artists',
@@ -425,7 +425,7 @@ export const catalog = {
             oneStep: 'One step',
             twoSteps: 'Two steps',
             fullMap: 'Open the full map',
-            empty: 'Nobody has been asked who sounds like {{name}} yet. The station asks when it programmes around an artist, so this fills as it plays them.',
+            empty: 'Nobody has been asked who sounds like {{name}} yet. The station asks when it programmes around an artist, and works through the library over time.',
             truncated: 'Only the strongest connections are drawn. There are more.',
         },
     },

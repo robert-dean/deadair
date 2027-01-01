@@ -15,16 +15,22 @@ interface Station {
     /** What a source would answer about an artist nobody has asked about. */
     sources?: Record<string, string[]>;
     known?: Record<string, Partial<KnownArtist>>;
+    /** Artists no source can be reached about. */
+    unreachable?: string[];
+    /** Artists whose answer the store fails to keep. */
+    unsaved?: string[];
     hasPlugin?: boolean;
     onAsk?: () => void;
 }
 
-function build({ stored = {}, sources = {}, known = {}, hasPlugin = true, onAsk }: Station) {
+function build({ stored = {}, sources = {}, known = {}, unreachable = [], unsaved = [], hasPlugin = true, onAsk }: Station) {
     const answers = new Map(Object.entries(stored).map(([name, found]) => [normalizeKey(name), found]));
     const similarTo = vi.fn(async ({ name }: { name: string }) => {
         onAsk?.();
-        answers.set(normalizeKey(name), sources[name] ?? []);
-        return [];
+        if (unreachable.includes(name)) return [];
+        const found = sources[name] ?? [];
+        if (!unsaved.includes(name)) answers.set(normalizeKey(name), found);
+        return found.map(neighbour => ({ name: neighbour, source: 'x' }));
     });
     const store = {
         askedWithin: async (_kind: string, keys: readonly string[]) => new Set(keys.filter(key => answers.has(key))),
@@ -113,6 +119,16 @@ describe('ArtistListSuggester', () => {
         expect(first.unasked).toBeGreaterThan(0);
         expect(first.unasked).toBeLessThan(10);
         expect((await suggester.suggest({ artists })).unasked).toBeLessThan(first.unasked);
+    });
+
+    it('counts an artist no source could be reached about as not looked up, rather than as one nobody sounds like', async () => {
+        const { suggester } = build({ unreachable: ['Sodom'], sources: { Kreator: ['Exodus'] } });
+        expect(await suggester.suggest({ artists: ['Kreator', 'Sodom'] })).toMatchObject({ suggestions: [{ name: 'Exodus' }], unasked: 1 });
+    });
+
+    it('uses an answer the store could not keep', async () => {
+        const { suggester } = build({ unsaved: ['Kreator'], sources: { Kreator: ['Exodus'] } });
+        expect(await suggester.suggest({ artists: ['Kreator'] })).toMatchObject({ suggestions: [{ name: 'Exodus' }], unasked: 0 });
     });
 
     it('answers from what was said before when no plugin is on', async () => {

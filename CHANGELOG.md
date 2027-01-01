@@ -9,6 +9,10 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.118.0] — 2027-01-01
+
+- A never-play rule can leave chart shows alone. Switch on **Leave chart shows alone** for a rule, on Programme's Leans and rules tab, and a show built from a chart airs the chart's own records as published, while the rule still holds over every record the station picks for itself. Without it a rule can take so much out of a chart that the show ends early and the station goes quiet: a rule against Christmas music, back in force after the holidays, took the whole top eighteen out of a countdown whose chart was still full of it. It is off for every rule you already have, so nothing changes until you switch it on.
+
 ## [0.117.3] — 2026-12-30
 
 - Importing a backup no longer changes your station's public URL or its telemetry collector. Passkeys are accepted at the public URL, and the collector is sent your station's metrics and traces, so neither should come from a file somebody else may have made. Both are now left as they are whatever the file holds, and the preview names each one with the reason. New backups leave them out too, along with the collector's headers, so when you move to another station, enter them there by hand. Older backups still import everything else.
@@ -2279,7 +2283,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.117.3...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.118.0...HEAD
+[0.118.0]: https://github.com/robert-dean/deadair/compare/v0.117.3...v0.118.0
 [0.117.3]: https://github.com/robert-dean/deadair/compare/v0.117.2...v0.117.3
 [0.117.2]: https://github.com/robert-dean/deadair/compare/v0.117.1...v0.117.2
 [0.117.1]: https://github.com/robert-dean/deadair/compare/v0.117.0...v0.117.1

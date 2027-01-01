@@ -23,3 +23,11 @@ contract ArtistListShow: {
 contract ArtistLists: {
     lists: array(ArtistList)
 }
+
+# The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name
+contract ArtistListPack: {
+    format: literal("deadair.artist-lists") # Says the file holds artist lists
+    version: int(min=1) # The version of the document's shape. This station reads version 1
+    name: string(min=1, max=100) # What the file is, as whoever made it would describe it
+    lists: array(record(string, unknown), max=1000) # Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken
+}

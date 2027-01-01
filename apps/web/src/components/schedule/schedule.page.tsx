@@ -18,6 +18,7 @@ import { ClockPanel } from './clock.panel';
 import { DayStrip } from './day.strip';
 import { HourRulerPanel } from './hour.ruler';
 import { OnNowStrip } from './on.now.strip';
+import { ArtistListsPanel } from './artist.lists.panel';
 import { FestivalsPanel } from './festivals.panel';
 import { OccasionsPanel } from './occasions.panel';
 import { OverrunPanel } from './overrun.panel';
@@ -107,9 +108,12 @@ export const PROGRAMME_TABS = [
     programmeTab('rules'),
     programmeTab('occasions'),
     programmeTab('festivals'),
+    programmeTab('artists'),
 ] as const satisfies readonly DestinationTab<string>[];
 
-function programmeTab<TKey extends 'today' | 'week' | 'specials' | 'sustaining' | 'requests' | 'rules' | 'occasions' | 'festivals'>(key: TKey) {
+function programmeTab<TKey extends 'today' | 'week' | 'specials' | 'sustaining' | 'requests' | 'rules' | 'occasions' | 'festivals' | 'artists'>(
+    key: TKey,
+) {
     return {
         key,
         get label(): string {
@@ -355,6 +359,9 @@ export function SchedulePage({ tab, onSelect }: SchedulePageProps) {
             {/* The festivals a slot can name. See the panel. */}
             {tab === 'festivals' ? <FestivalsPanel /> : undefined}
 
+            {/* The artist lists a slot can play from. See the panel. */}
+            {tab === 'artists' ? <ArtistListsPanel /> : undefined}
+
             {/* The other half of "what happens when", and the reason Today is a tab rather than the
                 day grid: a band is a rule about every hour and has no place on a week. */}
             {/* Above the clock it answers: the dial says what each minute wants, this says how the hour is going. */}
@@ -493,6 +500,8 @@ function bodyOf(slot: ScheduleSlot): ScheduleSlotInput {
         ...(slot.beds === undefined ? {} : { beds: slot.beds }),
         // And its festival, or a drag would turn a festival weekend back into an ordinary show.
         ...(slot.festivalId === undefined ? {} : { festivalId: slot.festivalId }),
+        // And its artist lists, which the station would keep anyway, as it does the mix flow below.
+        ...(slot.artistListIds === undefined ? {} : { artistListIds: [...slot.artistListIds] }),
         // And its mix flow, which the station would keep anyway, but a body that says what it means is clearer.
         ...(slot.mixFlow === undefined ? {} : { mixFlow: slot.mixFlow }),
         ...(slot.breaks === undefined ? {} : { breaks: slot.breaks }),

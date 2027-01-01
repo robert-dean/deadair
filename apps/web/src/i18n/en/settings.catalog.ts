@@ -107,6 +107,7 @@ export const settings = {
             breakKinds: 'Break kinds',
             clock: 'Format clock',
             occasions: 'Occasions',
+            artistLists: 'Artist lists',
             schedule: 'Timetable',
         },
         parts: {
@@ -133,7 +134,7 @@ export const settings = {
             button_one: 'Import {{count}} part',
             button_other: 'Import {{count}} parts',
             inPieces:
-                'Importing this file in more than one go? Work down the list, and import characters and playlists before the timetable or together with it. A show that arrives before its host or its playlist arrives without them, and importing the timetable again does not put them back. Once some parts are in, untick them and tick the rest.',
+                'Importing this file in more than one go? Work down the list, and import characters, playlists and artist lists before the timetable or together with it. A show that arrives before its host, its playlist or its artist lists arrives without them, and importing the timetable again does not put them back. Once some parts are in, untick them and tick the rest.',
             tooLargeTitle: 'These parts are too large to import together',
             tooLarge:
                 'A station takes in at most 64 MB at once, and a proxy in front of it may allow less. Nothing was written. Ticked now: {{parts}}. Untick some of them and import the file in more than one go, working down the list.',

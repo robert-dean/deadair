@@ -29,6 +29,7 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     'breakKinds',
     'clock',
     'occasions',
+    'artistLists',
     'schedule',
 ];
 

@@ -31,6 +31,51 @@ public struct ArtistListShow: Codable, Equatable, Sendable {
     }
 }
 
+/// The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name
+public struct ArtistListPack: Codable, Equatable, Sendable {
+    /// Says the file holds artist lists
+    public var format: String
+    /// The version of the document's shape. This station reads version 1
+    public var version: Int
+    /// What the file is, as whoever made it would describe it
+    public var name: String
+    /// Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken
+    public var lists: [[String: JSONValue]]
+
+    public init(format: String = "deadair.artist-lists", version: Int, name: String, lists: [[String: JSONValue]]) {
+        self.format = format
+        self.version = version
+        self.name = name
+        self.lists = lists
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case format = "format"
+        case version = "version"
+        case name = "name"
+        case lists = "lists"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.format = try container.decode(String.self, forKey: .format)
+        guard self.format == "deadair.artist-lists" else {
+            throw DecodingError.dataCorruptedError(forKey: .format, in: container, debugDescription: "Expected \"deadair.artist-lists\"")
+        }
+        self.version = try container.decode(Int.self, forKey: .version)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.lists = try container.decode([[String: JSONValue]].self, forKey: .lists)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.format, forKey: .format)
+        try container.encode(self.version, forKey: .version)
+        try container.encode(self.name, forKey: .name)
+        try container.encode(self.lists, forKey: .lists)
+    }
+}
+
 /// A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
 public struct ArtistList: Codable, Equatable, Sendable {
     public var id: UUID

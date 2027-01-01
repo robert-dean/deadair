@@ -13,6 +13,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     case breakKinds
     case topics
     case clock
+    case artistLists
     case schedule
     case occasions
 
@@ -21,7 +22,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
     case unknown
 
     /// The members the contract declares. `unknown` is not one of them.
-    public static let allCases: [BackupSection] = [.settings, .plugins, .ratings, .lexicon, .soundboards, .personas, .playlists, .breakKinds, .topics, .clock, .schedule, .occasions]
+    public static let allCases: [BackupSection] = [.settings, .plugins, .ratings, .lexicon, .soundboards, .personas, .playlists, .breakKinds, .topics, .clock, .artistLists, .schedule, .occasions]
 
     /// The wire spelling, or `nil` for `unknown`, which has none.
     public var rawValue: String? {
@@ -36,6 +37,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
         case .breakKinds: return "breakKinds"
         case .topics: return "topics"
         case .clock: return "clock"
+        case .artistLists: return "artistLists"
         case .schedule: return "schedule"
         case .occasions: return "occasions"
         case .unknown: return nil
@@ -55,6 +57,7 @@ public enum BackupSection: Codable, CaseIterable, Hashable, Sendable {
         case "breakKinds": self = .breakKinds
         case "topics": self = .topics
         case "clock": self = .clock
+        case "artistLists": self = .artistLists
         case "schedule": self = .schedule
         case "occasions": self = .occasions
         default: return nil
@@ -108,12 +111,14 @@ public struct StationBackup: Codable, Equatable, Sendable {
     public var topics: TopicPack?
     /// The format clock
     public var clock: ClockPack?
-    /// The shows on the schedule
+    /// The lists of artists shows play from
+    public var artistLists: ArtistListPack?
+    /// The shows on the schedule, each naming its artist lists by name
     public var schedule: SchedulePack?
     /// The days the station marks
     public var occasions: OccasionPack?
 
-    public init(format: String = "deadair.backup", version: Int, takenAt: String, station: String? = nil, settings: SettingsFile? = nil, plugins: PluginsFile? = nil, ratings: RatingsFile? = nil, lexicon: LexiconFile? = nil, soundboards: SoundboardFile? = nil, personas: PersonaFile? = nil, playlists: [PlaylistFile]? = nil, breakKinds: BreakKindFile? = nil, topics: TopicPack? = nil, clock: ClockPack? = nil, schedule: SchedulePack? = nil, occasions: OccasionPack? = nil) {
+    public init(format: String = "deadair.backup", version: Int, takenAt: String, station: String? = nil, settings: SettingsFile? = nil, plugins: PluginsFile? = nil, ratings: RatingsFile? = nil, lexicon: LexiconFile? = nil, soundboards: SoundboardFile? = nil, personas: PersonaFile? = nil, playlists: [PlaylistFile]? = nil, breakKinds: BreakKindFile? = nil, topics: TopicPack? = nil, clock: ClockPack? = nil, artistLists: ArtistListPack? = nil, schedule: SchedulePack? = nil, occasions: OccasionPack? = nil) {
         self.format = format
         self.version = version
         self.takenAt = takenAt
@@ -128,6 +133,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         self.breakKinds = breakKinds
         self.topics = topics
         self.clock = clock
+        self.artistLists = artistLists
         self.schedule = schedule
         self.occasions = occasions
     }
@@ -147,6 +153,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         case breakKinds = "breakKinds"
         case topics = "topics"
         case clock = "clock"
+        case artistLists = "artistLists"
         case schedule = "schedule"
         case occasions = "occasions"
     }
@@ -170,6 +177,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         self.breakKinds = try container.decodeIfPresent(BreakKindFile.self, forKey: .breakKinds)
         self.topics = try container.decodeIfPresent(TopicPack.self, forKey: .topics)
         self.clock = try container.decodeIfPresent(ClockPack.self, forKey: .clock)
+        self.artistLists = try container.decodeIfPresent(ArtistListPack.self, forKey: .artistLists)
         self.schedule = try container.decodeIfPresent(SchedulePack.self, forKey: .schedule)
         self.occasions = try container.decodeIfPresent(OccasionPack.self, forKey: .occasions)
     }
@@ -190,6 +198,7 @@ public struct StationBackup: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.breakKinds, forKey: .breakKinds)
         try container.encodeIfPresent(self.topics, forKey: .topics)
         try container.encodeIfPresent(self.clock, forKey: .clock)
+        try container.encodeIfPresent(self.artistLists, forKey: .artistLists)
         try container.encodeIfPresent(self.schedule, forKey: .schedule)
         try container.encodeIfPresent(self.occasions, forKey: .occasions)
     }

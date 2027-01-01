@@ -271,7 +271,7 @@ describe('merging a backup in', () => {
         const box = (name: string) => screen.getAllByRole('checkbox', { name }).at(-1)!;
         await user.click(box('Subjects'));
         await waitFor(() => expect(previewStationBackupImport).toHaveBeenCalledWith(SETTINGS_ONLY, { include: ['settings'] }));
-        expect(screen.getByText(/characters and playlists before the timetable/)).toBeInTheDocument();
+        expect(screen.getByText(/characters, playlists and artist lists before the timetable/)).toBeInTheDocument();
 
         await user.click(await screen.findByRole('button', { name: 'Import 1 part' }));
         await waitFor(() => expect(importStationBackup).toHaveBeenCalledWith(SETTINGS_ONLY, { include: ['settings'] }));

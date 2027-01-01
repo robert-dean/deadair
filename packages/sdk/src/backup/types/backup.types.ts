@@ -1,3 +1,4 @@
+import type { ArtistListPack } from '../../schedule/types/artist.lists.types.js';
 import type { BreakKindFile } from '../../director/types/break.kinds.types.js';
 import type { ClockPack } from '../../director/types/clock.types.js';
 import type { LexiconFile } from '../../render/types/render.types.js';
@@ -26,6 +27,7 @@ export type BackupSection =
     | 'breakKinds'
     | 'topics'
     | 'clock'
+    | 'artistLists'
     | 'schedule'
     | 'occasions';
 
@@ -62,7 +64,9 @@ export interface StationBackup {
     topics?: TopicPack;
     /** The format clock */
     clock?: ClockPack;
-    /** The shows on the schedule */
+    /** The lists of artists shows play from */
+    artistLists?: ArtistListPack;
+    /** The shows on the schedule, each naming its artist lists by name */
     schedule?: SchedulePack;
     /** The days the station marks */
     occasions?: OccasionPack;

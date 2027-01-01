@@ -23,6 +23,26 @@ public sealed record ArtistListShow
     public required string Label { get; init; }
 }
 
+/// <summary>The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name</summary>
+public sealed record ArtistListPack
+{
+    /// <summary>Says the file holds artist lists</summary>
+    [JsonPropertyName("format")]
+    public string Format { get; init; } = "deadair.artist-lists";
+
+    /// <summary>The version of the document's shape. This station reads version 1</summary>
+    [JsonPropertyName("version")]
+    public required long Version { get; init; }
+
+    /// <summary>What the file is, as whoever made it would describe it</summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken</summary>
+    [JsonPropertyName("lists")]
+    public required List<Dictionary<string, JsonElement>> Lists { get; init; }
+}
+
 /// <summary>A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all</summary>
 public sealed record ArtistList
 {

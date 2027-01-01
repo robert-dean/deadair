@@ -8,7 +8,7 @@ mdx:
 > What an operator has written on this station, as one file to keep or to take to another station. Each part is the file that part exports on its own, so a part copied out of a backup imports there too. Records, history, sign-ins, the running order and the value of any credential are never in it
 
 <details>
-<summary>Attributes (16)</summary>
+<summary>Attributes (17)</summary>
 
 | Attribute     | Type               | Required | Description                                                                                        |
 | ------------- | ------------------ | -------- | -------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,8 @@ mdx:
 | `breakKinds`  | `BreakKindFile`    | No       | The kinds of break the operator wrote                                                              |
 | `topics`      | `TopicPack`        | No       | What breaks can be about: news categories, places, shows and series                                |
 | `clock`       | `ClockPack`        | No       | The format clock                                                                                   |
-| `schedule`    | `SchedulePack`     | No       | The shows on the schedule                                                                          |
+| `artistLists` | `ArtistListPack`   | No       | The lists of artists shows play from                                                               |
+| `schedule`    | `SchedulePack`     | No       | The shows on the schedule, each naming its artist lists by name                                    |
 | `occasions`   | `OccasionPack`     | No       | The days the station marks                                                                         |
 
 </details>

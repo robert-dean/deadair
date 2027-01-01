@@ -19,6 +19,7 @@ type BackupSection =
     | 'breakKinds'
     | 'topics'
     | 'clock'
+    | 'artistLists'
     | 'schedule'
     | 'occasions';
 ```

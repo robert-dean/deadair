@@ -140,8 +140,8 @@ nodes. It travels in a schedule file, since it names nothing of this station's. 
 with foreign keys on `schedule_slot_hosts`' argument, so removing a list takes it off every slot, and an order
 still naming it leaves it out. The ids rather than the artists, so a change to a list reaches the show on air at
 its next refill. Kept through a save that leaves them out (`keepingArtistLists`) and cleared by an empty set, as
-the mix flow is, and refused at the save when the station does not hold one, as a festival is. What they do to
-the picks is `docs/internals/programming.md` § "How a pick is made".
+the mix flow is, and refused at the save when the station does not hold one, as a festival is. A schedule file
+carries them by name (`docs/internals/backup.md` § "The artist lists travel by name"). What they do to the picks is `docs/internals/programming.md` § "How a pick is made".
 
 A festival can also be LOOKED UP (`GET /festivals/lookup`): `ConcertService.findFestivals` asks every
 `concerts` plugin with the optional `findFestivals` (Ticketmaster's lists festivals by keyword), and the

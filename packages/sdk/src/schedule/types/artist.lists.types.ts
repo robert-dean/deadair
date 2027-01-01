@@ -10,6 +10,21 @@ export interface ArtistListShow {
 }
 
 /**
+ * The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name
+ * generated from [ArtistListPack](../../../../../apps/api/data/contracts/schedule/artist.lists.types.ck)
+ */
+export interface ArtistListPack {
+    /** Says the file holds artist lists */
+    format: 'deadair.artist-lists';
+    /** The version of the document's shape. This station reads version 1 */
+    version: number;
+    /** What the file is, as whoever made it would describe it */
+    name: string;
+    /** Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken */
+    lists: Record<string, unknown>[];
+}
+
+/**
  * A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
  * generated from [ArtistList](../../../../../apps/api/data/contracts/schedule/artist.lists.types.ck)
  */

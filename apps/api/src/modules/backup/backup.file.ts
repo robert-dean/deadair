@@ -13,8 +13,8 @@ export const BACKUP_VERSION = 1;
  * row and a part's own import may read them (a character's voice is checked against the speech
  * plugin), then the opinions and the lexicon, which name only records, then the racks, before the characters
  * that are pointed at one. Subjects before the clock, whose bands name one. The
- * characters and the playlists before the schedule, whose shows name a host by key and a playlist by
- * name. Nothing names a schedule slot, so it is last. An export writes them in the same order, so a
+ * characters, the playlists and the artist lists before the schedule, whose shows name a host by key and
+ * the other two by name. Nothing names a schedule slot, so it is last. An export writes them in the same order, so a
  * file reads top to bottom the way it lands.
  */
 export const BACKUP_SECTIONS: readonly BackupSection[] = [
@@ -29,6 +29,7 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     'breakKinds',
     'clock',
     'occasions',
+    'artistLists',
     'schedule',
 ];
 

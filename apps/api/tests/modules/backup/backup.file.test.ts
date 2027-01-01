@@ -31,6 +31,7 @@ describe('sectionsAskedFor', () => {
         expect(order.indexOf('topics')).toBeLessThan(order.indexOf('clock'));
         expect(order.indexOf('personas')).toBeLessThan(order.indexOf('schedule'));
         expect(order.indexOf('playlists')).toBeLessThan(order.indexOf('schedule'));
+        expect(order.indexOf('artistLists')).toBeLessThan(order.indexOf('schedule'));
     });
 });
 

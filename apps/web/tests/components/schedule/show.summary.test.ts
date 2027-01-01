@@ -29,6 +29,7 @@ const breakfast: ShowSummaryValues = {
     eraTo: '',
     moods: [],
     energyStages: [],
+    artistListCount: 0,
     mixFlow: false,
     callins: false,
 };

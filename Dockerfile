@@ -192,7 +192,7 @@ FROM ${BASE_REGISTRY}/libretime/icecast:2.5.0@sha256:e3aef0155786a2035d7bd5db78b
 # day upstream pushes a new `latest` the voice is rebuilt, re-pushed, and re-pulled by every
 # operator — for a change nobody in this repository made and nothing in this repository records.
 # Measured at 63 seconds just to resolve and fetch on each release. Bump it deliberately.
-FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49 AS tts-1
+FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:59a3840738b8696b2e37937db17f9639bc191e2349df635e5277887b93cc9c78 AS tts-1
 FROM scratch AS tts-0
 ARG WITH_TTS
 FROM tts-${WITH_TTS} AS tts

@@ -1,7 +1,7 @@
 ---
 title: 'Read current slot'
 sidebar_label: 'Read current slot'
-sidebar_position: 16
+sidebar_position: 20
 mdx:
     format: 'md'
 ---

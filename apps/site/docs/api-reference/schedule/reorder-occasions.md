@@ -1,7 +1,7 @@
 ---
 title: 'Reorder occasions'
 sidebar_label: 'Reorder occasions'
-sidebar_position: 8
+sidebar_position: 12
 mdx:
     format: 'md'
 ---

@@ -1,7 +1,7 @@
 ---
 title: 'List festivals'
 sidebar_label: 'List festivals'
-sidebar_position: 1
+sidebar_position: 5
 mdx:
     format: 'md'
 ---

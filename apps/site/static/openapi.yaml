@@ -6800,6 +6800,86 @@ paths:
                         'application/json':
                             schema:
                                 '$ref': '#/components/schemas/PartyGuestSession'
+    '/artist-lists':
+        get:
+            operationId: listArtistLists
+            summary: 'List artist lists'
+            description: 'Every list of artists a show can play from, by name, each saying which of its artists the library holds nothing by'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/ArtistLists'
+        post:
+            operationId: addAnArtistList
+            summary: 'Add an artist list'
+            description: 'Adds a list of artists. Nothing plays from it until a show uses it. Refused when another list has the name'
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/ArtistList'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/ArtistLists'
+                '409':
+                    description: Conflict
+    '/artist-lists/{id}':
+        put:
+            operationId: changeAnArtistList
+            summary: 'Change an artist list'
+            description: "Replaces a list's name and everyone on it. A show using it plays from the new one from its next refill"
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            requestBody:
+                required: true
+                content:
+                    'application/json':
+                        schema:
+                            '$ref': '#/components/schemas/ArtistList'
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/ArtistLists'
+                '404':
+                    description: 'Not found'
+                '409':
+                    description: Conflict
+        delete:
+            operationId: removeAnArtistList
+            summary: 'Remove an artist list'
+            description: 'Removes a list. A show that used it carries on with its brief and its other lists'
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                '200':
+                    description: 'Successful response'
+                    content:
+                        'application/json':
+                            schema:
+                                '$ref': '#/components/schemas/ArtistLists'
+                '404':
+                    description: 'Not found'
     '/festivals':
         get:
             operationId: listFestivals
@@ -18413,6 +18493,43 @@ components:
                     description: "When it stops working, which is when the party's pass does"
             required: [accessToken, expiresAt]
             description: "A guest's way in: send it as a bearer token on the request routes"
+        ArtistList:
+            type: object
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    readOnly: true
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                    description: 'What the list is called, such as `Thrash`. For the operator, and never said on air. No two lists share a name'
+                artists:
+                    type: array
+                    items:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                    maxItems: 300
+                    description: 'Who is on it, in the order they should be listed. A name given twice is kept once, whatever its capitals or accents'
+                notHeld:
+                    type: array
+                    items:
+                        type: string
+                    readOnly: true
+                    description: 'Which of them the library holds no record by. Their records come from the music providers, so one the providers do not know either never airs'
+            required: [id, name, artists, notHeld]
+            description: 'A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all'
+        ArtistLists:
+            type: object
+            properties:
+                lists:
+                    type: array
+                    items:
+                        '$ref': '#/components/schemas/ArtistList'
+            required: [lists]
+            description: 'Every artist list on the station, by name'
         Festival:
             type: object
             properties:

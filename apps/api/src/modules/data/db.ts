@@ -206,6 +206,20 @@ export interface DeadairArtistGenreJudgements {
   version: string;
 }
 
+export interface DeadairArtistListArtists {
+  artist: string;
+  listId: string;
+  position: number;
+}
+
+export interface DeadairArtistLists {
+  createdAt: Generated<DateTime>;
+  id: Generated<string>;
+  name: string;
+  stationKey: Generated<string>;
+  updatedAt: Generated<DateTime>;
+}
+
 export interface DeadairArtistRecords {
   album: string | null;
   artist: string;
@@ -1548,6 +1562,8 @@ export interface DB {
   "deadair.artAssets": DeadairArtAssets;
   "deadair.artistEnrichment": DeadairArtistEnrichment;
   "deadair.artistGenreJudgements": DeadairArtistGenreJudgements;
+  "deadair.artistListArtists": DeadairArtistListArtists;
+  "deadair.artistLists": DeadairArtistLists;
   "deadair.artistRecords": DeadairArtistRecords;
   "deadair.artists": DeadairArtists;
   "deadair.artistSources": DeadairArtistSources;

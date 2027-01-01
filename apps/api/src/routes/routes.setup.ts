@@ -17,6 +17,7 @@ import { PodcastsRouter } from './podcasts.router.js';
 import { HealthRouter } from './health.router.js';
 import { ClockRouter } from './clock.router.js';
 import { BreakKindsRouter } from './break.kinds.router.js';
+import { ArtistListsRouter } from './artist.lists.router.js';
 import { FestivalsRouter } from './festivals.router.js';
 import { OccasionsRouter } from './occasions.router.js';
 import { RulesRouter } from './rules.router.js';
@@ -97,6 +98,7 @@ export const routers = [
     BreakKindsRouter,
     OccasionsRouter,
     FestivalsRouter,
+    ArtistListsRouter,
     RulesRouter,
     DirectionRouter,
     RenderRouter,

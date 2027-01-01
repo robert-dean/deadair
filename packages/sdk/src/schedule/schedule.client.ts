@@ -1,6 +1,7 @@
 import type { SdkFetch } from '../sdk-options.js';
 import { bigIntReplacer, parseJson, buildQueryString } from '../sdk-options.js';
 import type { PackImportPlan } from '../topics/types/topics.types.js';
+import type { ArtistListInput, ArtistLists } from './types/artist.lists.types.js';
 import type { FestivalInput, FestivalList, FestivalLookup } from './types/festivals.types.js';
 import type { MixFlowDraft, MixFlowDraftRequest } from './types/mix.types.js';
 import type { OccasionImportPlan, OccasionImportResult, OccasionInput, OccasionList, OccasionOrder, OccasionPack } from './types/occasions.types.js';
@@ -18,6 +19,50 @@ import type {
 
 export class ScheduleClient {
     constructor(private fetch: SdkFetch) {}
+
+    /**
+     * @name List artist lists
+     * @description Every list of artists a show can play from, by name, each saying which of its artists the library holds nothing by
+     */
+    async listArtistLists(): Promise<ArtistLists> {
+        const result = await this.fetch(`/artist-lists`, { method: 'GET' });
+        return await parseJson<ArtistLists>(result);
+    }
+
+    /**
+     * @name Add an artist list
+     * @description Adds a list of artists. Nothing plays from it until a show uses it. Refused when another list has the name
+     */
+    async addAnArtistList(body: ArtistListInput): Promise<ArtistLists> {
+        const result = await this.fetch(`/artist-lists`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return await parseJson<ArtistLists>(result);
+    }
+
+    /**
+     * @name Change an artist list
+     * @description Replaces a list's name and everyone on it. A show using it plays from the new one from its next refill
+     */
+    async changeAnArtistList(id: string, body: ArtistListInput): Promise<ArtistLists> {
+        const result = await this.fetch(`/artist-lists/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body, bigIntReplacer),
+        });
+        return await parseJson<ArtistLists>(result);
+    }
+
+    /**
+     * @name Remove an artist list
+     * @description Removes a list. A show that used it carries on with its brief and its other lists
+     */
+    async removeAnArtistList(id: string): Promise<ArtistLists> {
+        const result = await this.fetch(`/artist-lists/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        return await parseJson<ArtistLists>(result);
+    }
 
     /**
      * @name List festivals

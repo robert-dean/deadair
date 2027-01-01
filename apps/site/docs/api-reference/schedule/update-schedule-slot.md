@@ -1,7 +1,7 @@
 ---
 title: 'Update schedule slot'
 sidebar_label: 'Update schedule slot'
-sidebar_position: 22
+sidebar_position: 26
 mdx:
     format: 'md'
 ---

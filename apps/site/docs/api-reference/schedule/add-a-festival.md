@@ -1,7 +1,7 @@
 ---
 title: 'Add a festival'
 sidebar_label: 'Add a festival'
-sidebar_position: 2
+sidebar_position: 6
 mdx:
     format: 'md'
 ---

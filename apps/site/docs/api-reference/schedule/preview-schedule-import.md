@@ -1,7 +1,7 @@
 ---
 title: 'Preview schedule import'
 sidebar_label: 'Preview schedule import'
-sidebar_position: 19
+sidebar_position: 23
 mdx:
     format: 'md'
 ---

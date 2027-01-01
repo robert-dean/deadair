@@ -1,7 +1,7 @@
 ---
 title: 'Create schedule slot'
 sidebar_label: 'Create schedule slot'
-sidebar_position: 15
+sidebar_position: 19
 mdx:
     format: 'md'
 ---

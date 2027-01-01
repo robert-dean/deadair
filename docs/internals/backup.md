@@ -23,7 +23,8 @@ sessions and the running order are never in it; onboarding is the restore path f
 
 `StationBackup` (`format: deadair.backup`, `version: 1`) holds, per part, the file that part already
 exports on its own: `PersonaFile`, a `PlaylistFile` per playlist, `BreakKindFile`, `TopicPack`,
-`ClockPack`, `SchedulePack` and `OccasionPack`. The parts that had no file of their own before the backup
+`ClockPack`, `SchedulePack` and `OccasionPack`. The artist lists are the one part with no export of their
+own in the console: their `ArtistListPack` travels only in a backup. The parts that had no file of their own before the backup
 now have one, each owned by its own area: the settings as a `SettingsFile`, each plugin's settings as
 a `PluginsFile`, the operator's opinions of records as a `RatingsFile`, the lexicon as a `LexiconFile`
 and the soundboards' racks as a `SoundboardFile`. The module owns no table and no rule. Export calls
@@ -216,14 +217,25 @@ character is pointed at and a match is not consent. A new rack needs no off swit
 until a character is pointed at it. The racks are written before the characters, so a character's
 `soundboard` notice in the preview sees a rack the same file creates.
 
+## The artist lists travel by name
+
+`ArtistListPack` (`format: deadair.artist-lists`, owned by the schedule module in `artist.list.pack.ts`)
+carries each list as its name and its artists. Which shows use a list is the schedule's to say, so each
+slot in a `SchedulePack` names its lists under `artistListNames`, and the import turns those back into
+the ids of the lists of those names here, whatever their capitals. A name this station has no list by is
+left off with a notice and the show keeps its others. A list held under the same name is left alone, since
+a match is not consent, and the shows that arrive play from the one already here. A new list needs no off
+switch, because it airs nothing until a show uses it, and an imported show arrives switched off.
+
 ## The order is the references
 
 `BACKUP_SECTIONS` in `backup.file.ts` is the order an import writes in, and the export writes in the
 same order so a file reads the way it lands: settings first, since nothing in them names a row, and
 the plugins beside them; then opinions and the lexicon, which name only records; then the soundboards'
 racks, before the characters pointed at one; subjects before the clock, whose bands name one;
-characters and playlists before the schedule, whose shows name a host by key and a playlist by name;
-the schedule last, because nothing names a show. `backup.file.test.ts` holds those three edges, and
+characters, playlists and artist lists before the schedule, whose shows name a host by key and the other
+two by name;
+the schedule last, because nothing names a show. `backup.file.test.ts` holds those edges, and
 that the list has every part the contract names, once each.
 
 **Adding a part** starts in the contract (`backup.types.ck`: a member of `BackupSection`, and the field

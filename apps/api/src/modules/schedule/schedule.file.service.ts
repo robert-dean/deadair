@@ -8,6 +8,7 @@ import { PersonaRepository } from '#modules/personas/persona.repository.js';
 import { StationPlaylistsRepository } from '#modules/playlists/station.playlists.repository.js';
 import { PluginRegistry } from '#modules/plugins/plugin.registry.js';
 import type { PackImportPlan } from '#modules/topics/types/topics.types.js';
+import { ArtistListRepository } from './artist.list.repository.js';
 import { packOfSchedule, planSchedulePack, SCHEDULE_PACK_VERSION, type ScheduleGround, type SchedulePackReading } from './schedule.pack.js';
 import { ScheduleRepository } from './schedule.repository.js';
 import { draftOf, ScheduleService } from './schedule.service.js';
@@ -24,6 +25,7 @@ export class ScheduleFileService {
         private readonly schedule: ScheduleService,
         private readonly personas: PersonaRepository,
         private readonly playlists: StationPlaylistsRepository,
+        private readonly artistLists: ArtistListRepository,
         private readonly plugins: PluginRegistry,
         private readonly config: AppConfig,
     ) {}
@@ -64,6 +66,7 @@ export class ScheduleFileService {
             held: await this.slots.list(),
             personas: await this.personas.list(),
             playlists: await this.playlists.list(),
+            artistLists: await this.artistLists.list(),
             pluginIds: new Set(this.plugins.list().map(record => record.id)),
             today,
             draftOf,

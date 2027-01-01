@@ -83,3 +83,44 @@ describe('ArtistListService', () => {
         await expect(service.remove('gone')).rejects.toMatchObject({ statusCode: 404 });
     });
 });
+
+describe('the artist lists as a file', () => {
+    const fileOf = (lists: Record<string, unknown>[], version = 1) => ({
+        format: 'deadair.artist-lists' as const,
+        version,
+        name: 'Artist lists',
+        lists,
+    });
+
+    it('go out as a name and its artists, and come back in on a station with none', async () => {
+        const file = await build([thrash]).exportPack();
+        expect(file.lists).toEqual([{ name: 'Thrash', artists: ['Kreator', 'Sodom'] }]);
+
+        const there = build();
+        expect((await there.importPack(file)).adding).toHaveLength(1);
+        expect((await there.list()).lists[0]).toMatchObject({ name: 'Thrash', artists: ['Kreator', 'Sodom'] });
+    });
+
+    it('leave a list held by the same name as it is, and take one named twice in the file once', async () => {
+        const service = build([thrash]);
+        const reading = await service.importPack(
+            fileOf([
+                { name: ' THRASH', artists: ['Somebody else'] },
+                { name: 'Doom', artists: ['Candlemass'] },
+                { name: 'doom', artists: ['Trouble'] },
+            ]),
+        );
+        expect(reading).toMatchObject({ adding: [{ name: 'Doom' }], skipped: ['THRASH', 'doom'] });
+        expect((await service.list()).lists.map(list => list.artists)).toEqual([['Kreator', 'Sodom'], ['Candlemass']]);
+    });
+
+    it('drop a list that cannot be read and take the rest', async () => {
+        const reading = await build().importPack(fileOf([{ name: 'Doom' }, { name: '  ', artists: [] }, { name: 'Prog', artists: ['Tool'] }]));
+        expect(reading.adding.map(list => list.name)).toEqual(['Prog']);
+        expect(reading.dropped).toMatchObject([{ entry: 1, words: 'Doom' }, { entry: 2 }]);
+    });
+
+    it('refuse a version this station cannot read', async () => {
+        await expect(build().importPack(fileOf([], 2))).rejects.toMatchObject({ statusCode: 400 });
+    });
+});

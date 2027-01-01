@@ -107,6 +107,7 @@ export const settings = {
             breakKinds: 'Break kinds',
             clock: 'Format clock',
             occasions: 'Occasions',
+            artistLists: 'Artist lists',
             schedule: 'Timetable',
         },
         parts: {

@@ -9814,6 +9814,7 @@ components:
                 - breakKinds
                 - topics
                 - clock
+                - artistLists
                 - schedule
                 - occasions
             description: 'A part of the station a backup can carry. Each one is a file that part of the console already exports on its own'
@@ -9869,9 +9870,12 @@ components:
                 clock:
                     '$ref': '#/components/schemas/ClockPack'
                     description: 'The format clock'
+                artistLists:
+                    '$ref': '#/components/schemas/ArtistListPack'
+                    description: 'The lists of artists shows play from'
                 schedule:
                     '$ref': '#/components/schemas/SchedulePack'
-                    description: 'The shows on the schedule'
+                    description: 'The shows on the schedule, each naming its artist lists by name'
                 occasions:
                     '$ref': '#/components/schemas/OccasionPack'
                     description: 'The days the station marks'
@@ -18554,6 +18558,30 @@ components:
                         '$ref': '#/components/schemas/ArtistList'
             required: [lists]
             description: 'Every artist list on the station, by name'
+        ArtistListPack:
+            type: object
+            properties:
+                format:
+                    const: deadair.artist-lists
+                    description: 'Says the file holds artist lists'
+                version:
+                    type: integer
+                    minimum: 1
+                    description: "The version of the document's shape. This station reads version 1"
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+                    description: 'What the file is, as whoever made it would describe it'
+                lists:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: {}
+                    maxItems: 1000
+                    description: 'Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken'
+            required: [format, version, name, lists]
+            description: "The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name"
         Festival:
             type: object
             properties:

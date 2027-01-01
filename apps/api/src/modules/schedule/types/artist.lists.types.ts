@@ -11,6 +11,23 @@ export const ArtistListShow = z.strictObject({
 export type ArtistListShow = z.infer<typeof ArtistListShow>;
 
 /**
+ * The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name
+ * generated from [ArtistListPack](../../../../data/contracts/schedule/artist.lists.types.ck)
+ */
+export const ArtistListPack = z.strictObject({
+    format: z.literal('deadair.artist-lists').describe('Says the file holds artist lists'),
+    version: z
+        .preprocess(v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int().min(1))
+        .describe("The version of the document's shape. This station reads version 1"),
+    name: z.string().min(1).max(100).describe('What the file is, as whoever made it would describe it'),
+    lists: z
+        .array(z.record(z.string(), z.unknown()))
+        .max(1000)
+        .describe('Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken'),
+});
+export type ArtistListPack = z.infer<typeof ArtistListPack>;
+
+/**
  * A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
  * generated from [ArtistList](../../../../data/contracts/schedule/artist.lists.types.ck)
  */

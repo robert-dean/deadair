@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ArtistListPack } from '../../schedule/types/artist.lists.types.js';
 import { BreakKindFile } from '../../director/types/break.kinds.types.js';
 import { ClockPack } from '../../director/types/clock.types.js';
 import { LexiconFile } from '../../render/types/render.types.js';
@@ -27,6 +28,7 @@ export const BackupSection = z.enum([
     'breakKinds',
     'topics',
     'clock',
+    'artistLists',
     'schedule',
     'occasions',
 ]);
@@ -57,7 +59,8 @@ export const StationBackup = z.strictObject({
     breakKinds: BreakKindFile.optional().describe('The kinds of break the operator wrote'),
     topics: TopicPack.optional().describe('What breaks can be about: news categories, places, shows and series'),
     clock: ClockPack.optional().describe('The format clock'),
-    schedule: SchedulePack.optional().describe('The shows on the schedule'),
+    artistLists: ArtistListPack.optional().describe('The lists of artists shows play from'),
+    schedule: SchedulePack.optional().describe('The shows on the schedule, each naming its artist lists by name'),
     occasions: OccasionPack.optional().describe('The days the station marks'),
 });
 export type StationBackup = z.infer<typeof StationBackup>;

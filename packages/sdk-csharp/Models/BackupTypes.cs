@@ -51,6 +51,9 @@ public enum BackupSection
     [JsonStringEnumMemberName("clock")]
     Clock,
 
+    [JsonStringEnumMemberName("artistLists")]
+    ArtistLists,
+
     [JsonStringEnumMemberName("schedule")]
     Schedule,
 
@@ -95,6 +98,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
         "breakKinds" => BackupSection.BreakKinds,
         "topics" => BackupSection.Topics,
         "clock" => BackupSection.Clock,
+        "artistLists" => BackupSection.ArtistLists,
         "schedule" => BackupSection.Schedule,
         "occasions" => BackupSection.Occasions,
         _ => BackupSection.Unknown,
@@ -112,6 +116,7 @@ public sealed class BackupSectionConverter : JsonConverter<BackupSection>
         BackupSection.BreakKinds => "breakKinds",
         BackupSection.Topics => "topics",
         BackupSection.Clock => "clock",
+        BackupSection.ArtistLists => "artistLists",
         BackupSection.Schedule => "schedule",
         BackupSection.Occasions => "occasions",
         _ => throw new JsonException($"BackupSection.{value} has no wire spelling, so it cannot be sent."),
@@ -188,7 +193,12 @@ public sealed record StationBackup
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ClockPack? Clock { get; init; }
 
-    /// <summary>The shows on the schedule</summary>
+    /// <summary>The lists of artists shows play from</summary>
+    [JsonPropertyName("artistLists")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ArtistListPack? ArtistLists { get; init; }
+
+    /// <summary>The shows on the schedule, each naming its artist lists by name</summary>
     [JsonPropertyName("schedule")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SchedulePack? Schedule { get; init; }

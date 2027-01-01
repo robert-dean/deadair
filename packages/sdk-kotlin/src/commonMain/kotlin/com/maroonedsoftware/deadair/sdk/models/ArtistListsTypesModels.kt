@@ -6,6 +6,7 @@ package com.maroonedsoftware.deadair.sdk.models
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** A schedule slot that plays from an artist list */
 @Serializable
@@ -14,6 +15,19 @@ data class ArtistListShow(
     val id: String,
     /** What the show is called. Empty for one nobody named */
     val label: String,
+)
+
+/** The artist lists as one file, as a station backup carries them. Which shows use each one is in the schedule's own file, by name */
+@Serializable
+data class ArtistListPack(
+    /** Says the file holds artist lists */
+    val format: String = "deadair.artist-lists",
+    /** The version of the document's shape. This station reads version 1 */
+    val version: Long,
+    /** What the file is, as whoever made it would describe it */
+    val name: String,
+    /** Each with a `name` and its `artists`. One that cannot be read is left out and reported, and the rest are taken */
+    val lists: List<Map<String, JsonElement>>,
 )
 
 /** A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all */

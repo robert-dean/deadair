@@ -17,6 +17,7 @@ enum class BackupSection {
     BREAK_KINDS,
     TOPICS,
     CLOCK,
+    ARTIST_LISTS,
     SCHEDULE,
     OCCASIONS,
 
@@ -41,6 +42,7 @@ object BackupSectionSerializer : SdkEnumSerializer<BackupSection>(
     BackupSection.BREAK_KINDS to "breakKinds",
     BackupSection.TOPICS to "topics",
     BackupSection.CLOCK to "clock",
+    BackupSection.ARTIST_LISTS to "artistLists",
     BackupSection.SCHEDULE to "schedule",
     BackupSection.OCCASIONS to "occasions",
 )
@@ -76,7 +78,9 @@ data class StationBackup(
     val topics: TopicPack? = null,
     /** The format clock */
     val clock: ClockPack? = null,
-    /** The shows on the schedule */
+    /** The lists of artists shows play from */
+    val artistLists: ArtistListPack? = null,
+    /** The shows on the schedule, each naming its artist lists by name */
     val schedule: SchedulePack? = null,
     /** The days the station marks */
     val occasions: OccasionPack? = null,

@@ -1,3 +1,4 @@
+import type { ArtistListPackReading } from '#modules/schedule/artist.list.pack.js';
 import type { BreakKindImportPlan } from '#modules/director/types/break.kinds.types.js';
 import type { PersonaImportPlan } from '#modules/personas/types/personas.types.js';
 import type { PlaylistImportPlan } from '#modules/playlists/types/station.playlists.types.js';
@@ -92,6 +93,17 @@ export function packReport(section: BackupSection, plan: PackImportPlan): Backup
         notices: plan.notices.map(notice => notice.message),
         credentials: [],
     };
+}
+
+/** The artist lists, whose reading is the pack plan without notices. */
+export function artistListsReport(reading: ArtistListPackReading): BackupSectionReport {
+    return packReport('artistLists', {
+        name: '',
+        adding: reading.adding.map(list => list.name),
+        skipped: reading.skipped,
+        dropped: reading.dropped,
+        notices: [],
+    });
 }
 
 /** The occasions, whose plan is the pack plan without notices. */

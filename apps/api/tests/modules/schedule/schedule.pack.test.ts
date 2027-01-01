@@ -21,10 +21,17 @@ const personas: ScheduleGround['personas'] = [
     { id: CALLER, key: 'barbara', kinds: ['caller'] },
 ];
 
+const LIST_A = '66666666-6666-4666-8666-666666666666';
+const LIST_B = '77777777-7777-4777-8777-777777777777';
+
 const ground = (over: Partial<ScheduleGround> = {}): ScheduleGround => ({
     held: [],
     personas,
     playlists: [{ id: PLAYLIST, name: 'Late night' }],
+    artistLists: [
+        { id: LIST_A, name: 'Thrash' },
+        { id: LIST_B, name: 'Doom' },
+    ],
     pluginIds: new Set(['deadair.lastfm']),
     today,
     draftOf,
@@ -75,7 +82,7 @@ describe('packOfSchedule', () => {
                     coHosts: [{ personaId: HOST_B, days: [5] }],
                     guestHosts: [{ personaId: HOST_B, everyN: 7 }],
                     festivalId: '55555555-5555-4555-8555-555555555555',
-                    artistListIds: ['66666666-6666-4666-8666-666666666666'],
+                    artistListIds: [LIST_A, '88888888-8888-4888-8888-888888888888'],
                 }),
             ],
             ground(),
@@ -88,6 +95,7 @@ describe('packOfSchedule', () => {
             stationPlaylistName: 'Late night',
             coHosts: [{ personaKey: 'peter', days: [5] }],
             guestHosts: [{ personaKey: 'peter', everyN: 7 }],
+            artistListNames: ['Thrash'],
         });
         for (const gone of ['id', 'enabled', 'nextDate', 'personaId', 'sourceStationPlaylistId', 'festivalId', 'artistListIds'])
             expect(entry).not.toHaveProperty(gone);
@@ -102,6 +110,33 @@ describe("a slot's description in a file", () => {
 
         const reading = planSchedulePack(fileOf(pack.slots), ground());
         expect(reading.adding[0]).toMatchObject({ description: words });
+    });
+});
+
+describe("a slot's artist lists in a file", () => {
+    it('travel by name and come back as the lists of those names here, each once', () => {
+        const pack = packOfSchedule([wire({ artistListIds: [LIST_A, LIST_B] })], ground());
+        expect(pack.slots[0]).toMatchObject({ artistListNames: ['Thrash', 'Doom'] });
+
+        const there = {
+            artistLists: [
+                { id: LIST_B, name: 'thrash' },
+                { id: LIST_A, name: 'DOOM' },
+            ],
+        };
+        expect(planSchedulePack(fileOf(pack.slots), ground(there)).adding[0]?.artistListIds).toEqual([LIST_B, LIST_A]);
+        expect(planSchedulePack(fileOf([row({ artistListNames: ['Thrash', ' thrash'] })]), ground()).adding[0]?.artistListIds).toEqual([LIST_A]);
+    });
+
+    it('leaves off one this station has not got, and says so, keeping the show and its other lists', () => {
+        const reading = planSchedulePack(fileOf([row({ artistListNames: ['Prog', 'Doom'] })]), ground());
+        expect(reading.adding[0]?.artistListIds).toEqual([LIST_B]);
+        expect(reading.notices).toEqual([{ kind: 'missing-artist-list', message: expect.stringContaining('"Prog"') }]);
+    });
+
+    it('never takes an id from a hand-made file', () => {
+        const reading = planSchedulePack(fileOf([row({ artistListIds: [LIST_A] })]), ground());
+        expect(reading.adding[0]?.artistListIds ?? []).toEqual([]);
     });
 });
 

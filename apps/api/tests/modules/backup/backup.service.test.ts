@@ -18,6 +18,7 @@ import type { PersonaExportService } from '../../../src/modules/personas/persona
 import type { PersonaImportService } from '../../../src/modules/personas/persona.import.service.js';
 import type { PlaylistImportService } from '../../../src/modules/playlists/playlist.import.service.js';
 import type { StationPlaylistsService } from '../../../src/modules/playlists/station.playlists.service.js';
+import type { ArtistListService } from '../../../src/modules/schedule/artist.list.service.js';
 import type { OccasionService } from '../../../src/modules/schedule/occasion.service.js';
 import type { ScheduleFileService } from '../../../src/modules/schedule/schedule.file.service.js';
 import type { StationIdentity } from '../../../src/modules/shared/station.identity.js';
@@ -73,6 +74,10 @@ function harness(heldPlaylists: string[] = []) {
         exportPack: async () => ({ format: 'deadair.occasions', version: 1, name: 'Occasions', occasions: [] }),
         importPack: record('occasions', { plan: { name: 'Occasions', adding: [], skipped: [], dropped: [] } }),
     };
+    const artistLists = {
+        exportPack: async () => ({ format: 'deadair.artist-lists', version: 1, name: 'Artist lists', lists: [] }),
+        importPack: record('artistLists', { adding: [{ name: 'Thrash', artists: ['Kreator'] }], skipped: ['Doom'], dropped: [] }),
+    };
     const schedule = {
         exportPack: async () => ({ format: 'deadair.schedule', version: 1, name: 'Schedule', slots: [] }),
         importPack: record('schedule', { plan: packPlan('Schedule', ['Mornings']) }),
@@ -115,6 +120,7 @@ function harness(heldPlaylists: string[] = []) {
         clock as unknown as ClockService,
         schedule as unknown as ScheduleFileService,
         occasions as unknown as OccasionService,
+        artistLists as unknown as ArtistListService,
         dryRun as unknown as BackupDryRun,
         { stationKey: 'main' } as unknown as StationIdentity,
     );
@@ -150,6 +156,7 @@ describe('BackupService export', () => {
                 'breakKinds',
                 'clock',
                 'occasions',
+                'artistLists',
                 'schedule',
             ]),
         );
@@ -182,6 +189,14 @@ describe('BackupService import', () => {
         const playlists = report.sections.find(section => section.section === 'playlists');
         expect(playlists).toMatchObject({ adding: ['Late'], skipped: ['Sunday'] });
         expect(playlists?.notices[0]).toMatch(/2 of its records are not in the library yet/);
+    });
+
+    it('writes the artist lists before the shows that name them, and reports both kinds', async () => {
+        const { service, order } = harness();
+        const lists = { format: 'deadair.artist-lists' as const, version: 1, name: 'Artist lists', lists: [] };
+        const report = await service.importBackup({ ...file(), artistLists: lists }, { include: ['schedule', 'artistLists'] });
+        expect(order).toEqual(['artistLists', 'schedule']);
+        expect(report.sections[0]).toMatchObject({ section: 'artistLists', adding: ['Thrash'], skipped: ['Doom'] });
     });
 
     it('takes only the parts asked for', async () => {

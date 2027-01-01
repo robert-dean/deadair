@@ -2,9 +2,16 @@ import { Injectable } from 'injectkit';
 import { httpError } from '@maroonedsoftware/errors';
 import { ArtistsRepository } from '#modules/catalog/artists.repository.js';
 import { normalizeKey } from '#modules/catalog/catalog.keys.js';
+import {
+    ARTIST_LIST_PACK_VERSION,
+    artistListNameKey,
+    packOfArtistLists,
+    planArtistListPack,
+    type ArtistListPackReading,
+} from './artist.list.pack.js';
 import { ArtistListRepository } from './artist.list.repository.js';
 import { artistListDraftOf, type ArtistListDraft } from './artist.list.rules.js';
-import type { ArtistListInput, ArtistLists } from './types/artist.lists.types.js';
+import type { ArtistListInput, ArtistListPack, ArtistLists } from './types/artist.lists.types.js';
 
 /**
  * The console's door onto the artist lists.
@@ -55,9 +62,26 @@ export class ArtistListService {
         return await this.list();
     }
 
+    /** The lists as the backup's own file. There is no route for it on its own. */
+    async exportPack(): Promise<ArtistListPack> {
+        return packOfArtistLists(await this.lists.list());
+    }
+
+    /** That file back in. It adds the lists this station has none of by that name, and changes none it has. */
+    async importPack(pack: ArtistListPack): Promise<ArtistListPackReading> {
+        if (pack.version > ARTIST_LIST_PACK_VERSION) {
+            throw httpError(400).withDetails({
+                message: `this station reads version ${ARTIST_LIST_PACK_VERSION} of an artist list file, and this file is version ${pack.version}`,
+            });
+        }
+        const reading = planArtistListPack(pack, await this.lists.list());
+        for (const draft of reading.adding) await this.lists.add(draft);
+        return reading;
+    }
+
     /** The index in the migration is what holds this; asked first so the refusal names the list. */
     private async refuseTakenName(draft: ArtistListDraft, except?: string): Promise<void> {
-        const taken = (await this.lists.list()).find(list => list.id !== except && list.name.toLowerCase() === draft.name.toLowerCase());
+        const taken = (await this.lists.list()).find(list => list.id !== except && artistListNameKey(list.name) === artistListNameKey(draft.name));
         if (taken !== undefined) throw httpError(409).withDetails({ message: `there is already an artist list called "${taken.name}"` });
     }
 }

@@ -1,6 +1,7 @@
 import type { DroppedEntry } from '#modules/topics/topic.pack.js';
 import { hasKind, type Persona } from '#modules/personas/persona.js';
 import { isRecurrence, overlap, type ScheduleSlot, type StationDate } from '#modules/director/schedule.js';
+import { artistListNameKey } from './artist.list.pack.js';
 import { occasionRuleFields } from './occasion.rule.js';
 import type { ScheduleSlotDraft } from './schedule.repository.js';
 import { ScheduleSlotInput, type ScheduleSlot as WireSlot, type SchedulePack } from './types/schedule.types.js';
@@ -17,6 +18,7 @@ export interface ScheduleGround {
     held: readonly ScheduleSlot[];
     personas: readonly Pick<Persona, 'id' | 'key' | 'kinds'>[];
     playlists: readonly { id: string; name: string }[];
+    artistLists: readonly { id: string; name: string }[];
     pluginIds: ReadonlySet<string>;
     today: StationDate;
     /** The station's own reading of a body, which throws a sentence at one it refuses. */
@@ -33,14 +35,15 @@ export interface SchedulePackReading {
 }
 
 /**
- * A schedule as one file. Each entry is a slot as the API writes it, with the two kinds of id that mean
- * nothing elsewhere swapped for what does: a character's `key`, and a station playlist's name. No `id`, and
- * no `enabled`, which is the importing operator's to decide. Nothing a slot has done travels either: where
+ * A schedule as one file. Each entry is a slot as the API writes it, with the kinds of id that mean
+ * nothing elsewhere swapped for what does: a character's `key`, and the name of a station playlist or an
+ * artist list. No `id`, and no `enabled`, which is the importing operator's to decide. Nothing a slot has done travels either: where
  * it got to in a playlist, what was prepared for it, or which nights of a live show were armed.
  */
-export function packOfSchedule(wire: readonly WireSlot[], ground: Pick<ScheduleGround, 'personas' | 'playlists'>): SchedulePack {
+export function packOfSchedule(wire: readonly WireSlot[], ground: Pick<ScheduleGround, 'personas' | 'playlists' | 'artistLists'>): SchedulePack {
     const keys = new Map(ground.personas.map(persona => [persona.id, persona.key]));
     const names = new Map(ground.playlists.map(playlist => [playlist.id, playlist.name]));
+    const listNames = new Map(ground.artistLists.map(list => [list.id, list.name]));
 
     const person = <TPerson extends { personaId: string }>({ personaId, ...rest }: TPerson) => {
         const personaKey = keys.get(personaId);
@@ -61,6 +64,7 @@ export function packOfSchedule(wire: readonly WireSlot[], ground: Pick<ScheduleG
             const { personaId, sourceStationPlaylistId, coHosts, guestHosts, rotatingHosts, ...rest } = carried;
             const host = personaId === undefined ? undefined : keys.get(personaId);
             const playlist = sourceStationPlaylistId === undefined ? undefined : names.get(sourceStationPlaylistId);
+            const carriedLists = (artistListIds ?? []).map(id => listNames.get(id)).filter(name => name !== undefined);
             const carriedCoHosts = people(coHosts);
             const carriedGuests = people(guestHosts);
             const carriedRota = (rotatingHosts ?? []).map(id => keys.get(id)).filter(key => key !== undefined);
@@ -69,6 +73,7 @@ export function packOfSchedule(wire: readonly WireSlot[], ground: Pick<ScheduleG
                 ...rest,
                 ...(host === undefined ? {} : { personaKey: host }),
                 ...(playlist === undefined ? {} : { stationPlaylistName: playlist }),
+                ...(carriedLists.length === 0 ? {} : { artistListNames: carriedLists }),
                 ...(carriedCoHosts === undefined ? {} : { coHosts: carriedCoHosts }),
                 ...(carriedGuests === undefined ? {} : { guestHosts: carriedGuests }),
                 ...(carriedRota.length === 0 ? {} : { rotatingHosts: carriedRota }),
@@ -145,9 +150,10 @@ export function planSchedulePack(pack: SchedulePack, ground: ScheduleGround): Sc
 
 /** An entry with its keys and names swapped back for this station's ids, and what could not be. */
 function inputOf(entry: Record<string, unknown>, ground: ScheduleGround) {
-    // A festival and an artist list are this station's own rows and a file never names one; an id in a hand-made file is dropped.
+    // A festival is this station's own row and a file never names one, and an artist list travels by name, so
+    // an id for either in a hand-made file is dropped.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- what is left out is the point
-    const { personaKey, stationPlaylistName, coHosts, guestHosts, rotatingHosts, festivalId, artistListIds, ...rest } = entry;
+    const { personaKey, stationPlaylistName, coHosts, guestHosts, rotatingHosts, festivalId, artistListIds, artistListNames, ...rest } = entry;
     const cleared: { kind: string; message: string }[] = [];
     const input: Record<string, unknown> = { ...rest };
 
@@ -177,6 +183,20 @@ function inputOf(entry: Record<string, unknown>, ground: ScheduleGround) {
                 message: `no one playlist here is called "${stationPlaylistName}", so the station fills it itself.`,
             });
     }
+
+    // One missing here is left off and the show plays from the others. Two names for one list are one.
+    const lists = Array.isArray(artistListNames)
+        ? artistListNames.flatMap((name: unknown) => {
+              const found = ground.artistLists.find(list => artistListNameKey(list.name) === artistListNameKey(String(name)));
+              if (found !== undefined) return [found.id];
+              cleared.push({
+                  kind: 'missing-artist-list',
+                  message: `there is no artist list here called "${String(name)}", so it plays without it.`,
+              });
+              return [];
+          })
+        : [];
+    if (lists.length > 0) input.artistListIds = [...new Set(lists)];
 
     const visitors = new Set(persona === undefined ? [] : [persona.id]);
     const peopleOf = (list: unknown) => {

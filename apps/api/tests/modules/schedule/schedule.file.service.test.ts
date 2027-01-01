@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PersonaRepository } from '../../../src/modules/personas/persona.repository.js';
 import type { StationPlaylistsRepository } from '../../../src/modules/playlists/station.playlists.repository.js';
 import type { PluginRegistry } from '../../../src/modules/plugins/plugin.registry.js';
+import type { ArtistListRepository } from '../../../src/modules/schedule/artist.list.repository.js';
 import { ScheduleFileService } from '../../../src/modules/schedule/schedule.file.service.js';
 import type { ScheduleRepository } from '../../../src/modules/schedule/schedule.repository.js';
 import type { ScheduleService } from '../../../src/modules/schedule/schedule.service.js';
@@ -29,6 +30,7 @@ function service() {
         { list: async () => ({ slots: [] }) } as unknown as ScheduleService,
         { list: async () => [] } as unknown as PersonaRepository,
         { list: async () => [] } as unknown as StationPlaylistsRepository,
+        { list: async () => [] } as unknown as ArtistListRepository,
         { list: () => [] } as unknown as PluginRegistry,
         settingsConfig({ 'station.timezone': 'America/New_York' }).config,
     );

@@ -7,6 +7,7 @@ import { PersonaExportService } from '#modules/personas/persona.export.service.j
 import { PersonaImportService } from '#modules/personas/persona.import.service.js';
 import { PlaylistImportService } from '#modules/playlists/playlist.import.service.js';
 import { StationPlaylistsService } from '#modules/playlists/station.playlists.service.js';
+import { ArtistListService } from '#modules/schedule/artist.list.service.js';
 import { OccasionService } from '#modules/schedule/occasion.service.js';
 import { ScheduleFileService } from '#modules/schedule/schedule.file.service.js';
 import { LexiconFileService } from '#modules/render/lexicon.file.service.js';
@@ -19,6 +20,7 @@ import { BackupDryRun } from './backup.dry.run.js';
 import { BACKUP_FORMAT, BACKUP_VERSION, backupFileName, sectionsAskedFor } from './backup.file.js';
 import {
     addPlaylist,
+    artistListsReport,
     breakKindsReport,
     emptyReport,
     lexiconReport,
@@ -81,6 +83,7 @@ export class BackupService {
         private readonly clock: ClockService,
         private readonly schedule: ScheduleFileService,
         private readonly occasions: OccasionService,
+        private readonly artistLists: ArtistListService,
         private readonly dryRun: BackupDryRun,
         private readonly station: StationIdentity,
     ) {}
@@ -132,6 +135,10 @@ export class BackupService {
         occasions: {
             export: () => this.occasions.exportPack(),
             import: async file => occasionsReport((await this.occasions.importPack(file)).plan),
+        },
+        artistLists: {
+            export: () => this.artistLists.exportPack(),
+            import: async file => artistListsReport(await this.artistLists.importPack(file)),
         },
         schedule: {
             export: () => this.schedule.exportPack(),

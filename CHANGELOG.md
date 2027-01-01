@@ -9,6 +9,15 @@ release. The listener apps keep their own changelogs, in
 
 ## [Unreleased]
 
+## [0.119.0] — 2027-01-01
+
+- A show can play from lists of artists you keep apart from its brief. An artist list has a name and up to 300 artists, any number of shows can use it, and a show can use up to eight at once. Everyone on them and every act the brief names become one pool, and whoever has been off air longest comes first. Capitals do not matter, an artist your library has nothing by is looked up with your music providers, and an artist the brief rules out is not taken from a list. Changing a list changes every show that uses it. This release adds the lists to the station's API, at `/artist-lists`.
+- A station backup now carries your artist lists, and a schedule file names the lists each show plays from. Bringing a backup in adds the lists this station does not have, leaves alone any it already has by the same name, and puts the shows it adds on their lists; a show this station already has is left as it is. A show naming a list this station does not have arrives without it, and the import says so.
+- Programme has an Artist lists tab. Paste in the artists a show should play, one per line, and choose up to eight lists on any show, where they join the artists its brief names. The tab says which shows use each list and which of its artists your library has nothing by, and removing a list tells you which shows lose it first.
+- An artist list can suggest who else belongs on it. Put a few artists on a list and press Suggest artists: the station ranks the artists your similarity plugins say sound like them, starting with whoever the most of your list leads to, and marks the ones your library already has records by. Tick the ones you want. Nothing joins a list unless you choose it and save.
+- A show whose brief names its acts digs deeper into them. The station used to choose from each act's three best-known records, and treated one it played two weeks ago as if it had never aired, so the same songs kept coming back. It now chooses from up to twenty-five records by each act and leans to the ones it has never aired, then the ones off air longest. A festival show's bill works the same way.
+- When no similarity plugin can be reached, the station tries again a minute later. It used to go a whole day believing that nobody sounds like the artist it had asked about, even after the plugin came back.
+
 ## [0.118.0] — 2027-01-01
 
 - A never-play rule can leave chart shows alone. Switch on **Leave chart shows alone** for a rule, on Programme's Leans and rules tab, and a show built from a chart airs the chart's own records as published, while the rule still holds over every record the station picks for itself. Without it a rule can take so much out of a chart that the show ends early and the station goes quiet: a rule against Christmas music, back in force after the holidays, took the whole top eighteen out of a countdown whose chart was still full of it. It is off for every rule you already have, so nothing changes until you switch it on.
@@ -2283,7 +2292,8 @@ that there is now a number to name it by.
   procedure is in the README.
 - **`latest` follows `main`.** Pin `0.1` to track releases only.
 
-[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.118.0...HEAD
+[Unreleased]: https://github.com/robert-dean/deadair/compare/v0.119.0...HEAD
+[0.119.0]: https://github.com/robert-dean/deadair/compare/v0.118.0...v0.119.0
 [0.118.0]: https://github.com/robert-dean/deadair/compare/v0.117.3...v0.118.0
 [0.117.3]: https://github.com/robert-dean/deadair/compare/v0.117.2...v0.117.3
 [0.117.2]: https://github.com/robert-dean/deadair/compare/v0.117.1...v0.117.2

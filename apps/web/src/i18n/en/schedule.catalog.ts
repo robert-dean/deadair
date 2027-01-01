@@ -554,11 +554,12 @@ export const schedule = {
         never: {
             title: 'Never play',
             description:
-                'A genre, a tag, live recordings or Christmas records the station must not play, like a dislike for a whole kind of record. A rule is absolute while it holds: no request and no playlist gets round it. It holds from the next record the station chooses.',
+                'A genre, a tag, live recordings or Christmas records the station must not play, like a dislike for a whole kind of record. A rule is absolute while it holds: no request and no playlist gets round it, and no chart unless you let it. It holds from the next record the station chooses.',
             empty: 'No rules. The station plays anything its rotation and your dislikes allow.',
             readFailed: 'The rules could not be read',
             writeFailed: 'The rules could not be changed',
             addFailed: 'The rule could not be added.',
+            changeFailed: 'The rule could not be changed.',
             removeFailed: 'The rule could not be removed.',
             field: { genre: 'Genre', tag: 'Tag', version: 'Version', holiday: 'Holiday' },
             versionLive: 'Live recordings',
@@ -582,6 +583,10 @@ export const schedule = {
             slotsLabel: 'Only during these blocks',
             slotsPlaceholder: 'Whatever is on',
             slotsNone: 'No blocks on the schedule',
+            exceptCharts: 'Leave chart shows alone',
+            exceptChartsFor: 'Leave chart shows alone: {{name}}',
+            exceptChartsHint:
+                'A show built from a chart airs its chart as published, so a rule does not cut a countdown short. Records the station picks for itself are still refused.',
             scopeHint: 'Leave a limit empty and the rule holds whatever the station is doing.',
             add: 'Add rule',
             remove: 'Remove',

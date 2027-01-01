@@ -22,12 +22,14 @@ public struct BlockRule: Codable, Equatable, Sendable {
     public var modes: [BlockRuleModes]?
     /// Only during these schedule blocks. Absent or empty means whatever is on
     public var slotIds: [String]?
+    /// Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too
+    public var exceptCharts: Bool?
     /// When it stops holding. Absent means until it is removed
     public var endsAt: Date?
     /// Whether it holds right now, on the station's clock, for what is on air
     public var inForce: Bool
 
-    public init(id: UUID, field: BlockRuleField, value: String, seasonFrom: String? = nil, seasonTo: String? = nil, fromHour: Int? = nil, untilHour: Int? = nil, modes: [BlockRuleModes]? = nil, slotIds: [String]? = nil, endsAt: Date? = nil, inForce: Bool) {
+    public init(id: UUID, field: BlockRuleField, value: String, seasonFrom: String? = nil, seasonTo: String? = nil, fromHour: Int? = nil, untilHour: Int? = nil, modes: [BlockRuleModes]? = nil, slotIds: [String]? = nil, exceptCharts: Bool? = nil, endsAt: Date? = nil, inForce: Bool) {
         self.id = id
         self.field = field
         self.value = value
@@ -37,6 +39,7 @@ public struct BlockRule: Codable, Equatable, Sendable {
         self.untilHour = untilHour
         self.modes = modes
         self.slotIds = slotIds
+        self.exceptCharts = exceptCharts
         self.endsAt = endsAt
         self.inForce = inForce
     }
@@ -51,6 +54,7 @@ public struct BlockRule: Codable, Equatable, Sendable {
         case untilHour = "untilHour"
         case modes = "modes"
         case slotIds = "slotIds"
+        case exceptCharts = "exceptCharts"
         case endsAt = "endsAt"
         case inForce = "inForce"
     }
@@ -66,6 +70,7 @@ public struct BlockRule: Codable, Equatable, Sendable {
         self.untilHour = try container.decodeIfPresent(Int.self, forKey: .untilHour)
         self.modes = try container.decodeIfPresent([BlockRuleModes].self, forKey: .modes)
         self.slotIds = try container.decodeIfPresent([String].self, forKey: .slotIds)
+        self.exceptCharts = try container.decodeIfPresent(Bool.self, forKey: .exceptCharts)
         self.endsAt = try container.decodeIfPresent(Date.self, forKey: .endsAt)
         self.inForce = try container.decode(Bool.self, forKey: .inForce)
     }
@@ -81,6 +86,7 @@ public struct BlockRule: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.untilHour, forKey: .untilHour)
         try container.encodeIfPresent(self.modes, forKey: .modes)
         try container.encodeIfPresent(self.slotIds, forKey: .slotIds)
+        try container.encodeIfPresent(self.exceptCharts, forKey: .exceptCharts)
         try container.encodeIfPresent(self.endsAt, forKey: .endsAt)
         try container.encode(self.inForce, forKey: .inForce)
     }
@@ -106,10 +112,12 @@ public struct BlockRuleInput: Codable, Equatable, Sendable {
     public var modes: [BlockRuleModes]?
     /// Only during these schedule blocks. Absent or empty means whatever is on
     public var slotIds: [String]?
+    /// Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too
+    public var exceptCharts: Bool?
     /// When it stops holding. Absent means until it is removed
     public var endsAt: Date?
 
-    public init(field: BlockRuleField, value: String, seasonFrom: String? = nil, seasonTo: String? = nil, fromHour: Int? = nil, untilHour: Int? = nil, modes: [BlockRuleModes]? = nil, slotIds: [String]? = nil, endsAt: Date? = nil) {
+    public init(field: BlockRuleField, value: String, seasonFrom: String? = nil, seasonTo: String? = nil, fromHour: Int? = nil, untilHour: Int? = nil, modes: [BlockRuleModes]? = nil, slotIds: [String]? = nil, exceptCharts: Bool? = nil, endsAt: Date? = nil) {
         self.field = field
         self.value = value
         self.seasonFrom = seasonFrom
@@ -118,6 +126,7 @@ public struct BlockRuleInput: Codable, Equatable, Sendable {
         self.untilHour = untilHour
         self.modes = modes
         self.slotIds = slotIds
+        self.exceptCharts = exceptCharts
         self.endsAt = endsAt
     }
 
@@ -130,6 +139,7 @@ public struct BlockRuleInput: Codable, Equatable, Sendable {
         case untilHour = "untilHour"
         case modes = "modes"
         case slotIds = "slotIds"
+        case exceptCharts = "exceptCharts"
         case endsAt = "endsAt"
     }
 
@@ -143,6 +153,7 @@ public struct BlockRuleInput: Codable, Equatable, Sendable {
         self.untilHour = try container.decodeIfPresent(Int.self, forKey: .untilHour)
         self.modes = try container.decodeIfPresent([BlockRuleModes].self, forKey: .modes)
         self.slotIds = try container.decodeIfPresent([String].self, forKey: .slotIds)
+        self.exceptCharts = try container.decodeIfPresent(Bool.self, forKey: .exceptCharts)
         self.endsAt = try container.decodeIfPresent(Date.self, forKey: .endsAt)
     }
 
@@ -156,6 +167,7 @@ public struct BlockRuleInput: Codable, Equatable, Sendable {
         try container.encodeIfPresent(self.untilHour, forKey: .untilHour)
         try container.encodeIfPresent(self.modes, forKey: .modes)
         try container.encodeIfPresent(self.slotIds, forKey: .slotIds)
+        try container.encodeIfPresent(self.exceptCharts, forKey: .exceptCharts)
         try container.encodeIfPresent(self.endsAt, forKey: .endsAt)
     }
 }

@@ -32,6 +32,8 @@ export interface BlockRule {
     modes?: ('rotation' | 'setlist' | 'feature')[];
     /** Only during these schedule blocks. Absent or empty means whatever is on */
     slotIds?: string[];
+    /** Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too */
+    exceptCharts?: boolean;
     /** When it stops holding. Absent means until it is removed */
     endsAt?: DateTime;
     /** Whether it holds right now, on the station's clock, for what is on air */
@@ -55,6 +57,8 @@ export interface BlockRuleInput {
     modes?: ('rotation' | 'setlist' | 'feature')[];
     /** Only during these schedule blocks. Absent or empty means whatever is on */
     slotIds?: string[];
+    /** Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too */
+    exceptCharts?: boolean;
     /** When it stops holding. Absent means until it is removed */
     endsAt?: DateTime;
 }

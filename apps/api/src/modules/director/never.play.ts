@@ -18,6 +18,12 @@ import type { StationMode } from './types/director.types.js';
 export interface PickBroadcast {
     mode?: StationMode;
     slotId?: string;
+    /**
+     * These records are read off the chart the broadcast is built from, so a rule that leaves charts
+     * alone does not hold. Never set for a record the station picks, a refill of a chart show included:
+     * the chart did not name it.
+     */
+    chart?: boolean;
 }
 
 /**
@@ -51,6 +57,7 @@ export class NeverPlay {
             now,
             ...(broadcast?.mode === undefined ? {} : { mode: broadcast.mode }),
             ...(broadcast?.slotId === undefined ? {} : { slotId: broadcast.slotId }),
+            ...(broadcast?.chart === undefined ? {} : { chart: broadcast.chart }),
         });
     }
 

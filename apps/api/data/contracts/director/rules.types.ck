@@ -17,6 +17,7 @@ contract BlockRule: {
     untilHour?: int(min=0, max=24) # The hour it stops holding, exclusive
     modes?: array(enum(rotation, setlist, feature)) # Only while the station is in one of these modes. Absent or empty means every mode
     slotIds?: array(string(min=1, max=100)) # Only during these schedule blocks. Absent or empty means whatever is on
+    exceptCharts?: boolean # Leave chart shows alone: a broadcast built from a chart airs the chart's own records whatever this rule says. Records the station picks for itself are still refused, whatever is on. Absent means the rule holds over charts too
     endsAt?: datetime # When it stops holding. Absent means until it is removed
     inForce: readonly boolean # Whether it holds right now, on the station's clock, for what is on air
 }

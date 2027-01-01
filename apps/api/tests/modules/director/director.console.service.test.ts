@@ -2261,6 +2261,18 @@ describe('DirectorConsoleService building a running order from a chart', () => {
         });
     });
 
+    it("tells the resolver the records are a chart's own, so a rule can leave them alone", async () => {
+        const { service, resolver } = build({ chart: TOP_THREE });
+
+        await service.putOnAir({ chartId: 'deadair.lastfm:top-100', mode: 'setlist' });
+
+        expect(resolver.resolve).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            expect.objectContaining({ broadcast: { mode: 'setlist', chart: true } }),
+        );
+    });
+
     it('ends the broadcast on number one, because a countdown is what a chart show is', async () => {
         const { service, posted } = build({ chart: TOP_THREE });
 

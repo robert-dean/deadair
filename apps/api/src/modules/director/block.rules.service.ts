@@ -115,6 +115,7 @@ export class BlockRulesService {
             now,
             ...(order === undefined ? {} : { mode: order.mode }),
             ...(slotId === undefined ? {} : { slotId }),
+            ...(order?.sourceChartId === undefined ? {} : { chart: true }),
         };
     }
 }
@@ -160,6 +161,7 @@ function draftOf(body: BlockRuleInput): BlockRuleDraft {
         ...(body.untilHour === undefined ? {} : { untilHour: body.untilHour }),
         ...(body.modes === undefined || body.modes.length === 0 ? {} : { modes: body.modes }),
         ...(body.slotIds === undefined || body.slotIds.length === 0 ? {} : { slotIds: body.slotIds }),
+        ...(body.exceptCharts === true ? { exceptCharts: true } : {}),
         ...(body.endsAt === undefined ? {} : { endsAt: body.endsAt.toUTC().toISO() ?? undefined }),
     } as BlockRuleDraft;
 }
@@ -175,6 +177,7 @@ function toContract(rule: Rule, inForce: boolean): BlockRule {
         ...(rule.untilHour === undefined ? {} : { untilHour: rule.untilHour }),
         ...(rule.modes === undefined ? {} : { modes: [...rule.modes] }),
         ...(rule.slotIds === undefined ? {} : { slotIds: [...rule.slotIds] }),
+        ...(rule.exceptCharts === undefined ? {} : { exceptCharts: rule.exceptCharts }),
         ...(rule.endsAt === undefined ? {} : { endsAt: DateTime.fromISO(rule.endsAt, { zone: 'utc' }) }),
         inForce,
     };

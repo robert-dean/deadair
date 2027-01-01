@@ -15,7 +15,7 @@ import {
     TextInput,
     Textarea,
 } from '@mantine/core';
-import type { BlockRule, GenreSeason, ScheduleSlot } from '@deadair/sdk';
+import type { BlockRule, BlockRuleInput, GenreSeason, ScheduleSlot } from '@deadair/sdk';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -23,6 +23,7 @@ import {
     useAddGenreSeason,
     useAddNeverPlayRule,
     useChangeGenreSeason,
+    useChangeNeverPlayRule,
     useDirectThePresenters,
     useGenreSeasons,
     useGenreSteer,
@@ -395,10 +396,23 @@ const FIELD_HINTS = { genre: 'genreHint', tag: 'tagHint', version: 'liveHint', h
     string
 >;
 
+/**
+ * A rule as the API takes it back. A change replaces the whole rule, so everything it already says is
+ * sent with the one thing that moved, or switching it would quietly widen it to always.
+ */
+function inputOf({ id: _id, inForce: _inForce, ...rule }: BlockRule): BlockRuleInput {
+    return rule;
+}
+
+/**
+ * Never-play rules. Everything about one is set when it is added, save whether it leaves chart shows
+ * alone, which sits on its row: that is found out when a chart comes up short, with the rule already there.
+ */
 function NeverPlayCard() {
     const { t } = useTranslation('schedule');
     const rules = useNeverPlayRules();
     const add = useAddNeverPlayRule();
+    const change = useChangeNeverPlayRule();
     const remove = useRemoveNeverPlayRule();
     const [field, setField] = useState<RuleField>('genre');
     // The live-recordings and Christmas rules carry the one value there is, so there is nothing to type.
@@ -410,6 +424,7 @@ function NeverPlayCard() {
     const [untilHour, setUntilHour] = useState<number | string>('');
     const [modes, setModes] = useState<RuleMode[]>([]);
     const [slotIds, setSlotIds] = useState<string[]>([]);
+    const [exceptCharts, setExceptCharts] = useState(false);
     // The same cached list the schedule grid on this page reads, so offering the blocks costs no
     // second request. A block that is deleted later leaves its id on the rule, which `scopeOf` shows.
     const schedule = useSchedule();
@@ -417,9 +432,11 @@ function NeverPlayCard() {
 
     const failure = add.isError
         ? apiErrorMessage(add.error, t('rules.never.addFailed'))
-        : remove.isError
-          ? apiErrorMessage(remove.error, t('rules.never.removeFailed'))
-          : undefined;
+        : change.isError
+          ? apiErrorMessage(change.error, t('rules.never.changeFailed'))
+          : remove.isError
+            ? apiErrorMessage(remove.error, t('rules.never.removeFailed'))
+            : undefined;
 
     const submit = () => {
         add.mutate(
@@ -432,6 +449,7 @@ function NeverPlayCard() {
                 // well, but an absent field is the shape every unscoped rule already has.
                 ...(modes.length === 0 ? {} : { modes }),
                 ...(slotIds.length === 0 ? {} : { slotIds }),
+                ...(exceptCharts ? { exceptCharts } : {}),
             },
             {
                 onSuccess: () => {
@@ -442,6 +460,7 @@ function NeverPlayCard() {
                     setUntilHour('');
                     setModes([]);
                     setSlotIds([]);
+                    setExceptCharts(false);
                 },
             },
         );
@@ -459,18 +478,14 @@ function NeverPlayCard() {
 
                 {rules.data !== undefined && rules.data.rules.length === 0 ? <EmptyState>{t('rules.never.empty')}</EmptyState> : undefined}
                 {(rules.data?.rules ?? []).map(rule => (
-                    <Group key={rule.id} justify="space-between" wrap="nowrap">
+                    <Group key={rule.id} justify="space-between" gap="xs">
                         <Stack gap={2}>
                             <Group gap="xs">
                                 <Badge size="sm" variant="light" color="gray">
                                     {t(`rules.never.field.${rule.field}`)}
                                 </Badge>
                                 <Text size="sm" fw={500}>
-                                    {rule.field === 'version'
-                                        ? t('rules.never.versionLive')
-                                        : rule.field === 'holiday'
-                                          ? t('rules.never.holidayChristmas')
-                                          : rule.value}
+                                    {nameOf(rule, t)}
                                 </Text>
                                 <Badge size="sm" variant="light" color={rule.inForce ? 'red' : 'gray'}>
                                     {rule.inForce ? t('rules.never.inForce') : t('rules.never.notNow')}
@@ -480,9 +495,21 @@ function NeverPlayCard() {
                                 {scopeOf(rule, slots, t)}
                             </Text>
                         </Stack>
-                        <Button size="xs" variant="default" disabled={remove.isPending} onClick={() => remove.mutate(rule.id)}>
-                            {t('rules.never.remove')}
-                        </Button>
+                        <Group gap="sm" wrap="nowrap">
+                            <Switch
+                                size="xs"
+                                label={t('rules.never.exceptCharts')}
+                                aria-label={t('rules.never.exceptChartsFor', { name: nameOf(rule, t) })}
+                                checked={rule.exceptCharts === true}
+                                disabled={change.isPending}
+                                onChange={event =>
+                                    change.mutate({ id: rule.id, rule: { ...inputOf(rule), exceptCharts: event.currentTarget.checked } })
+                                }
+                            />
+                            <Button size="xs" variant="default" disabled={remove.isPending} onClick={() => remove.mutate(rule.id)}>
+                                {t('rules.never.remove')}
+                            </Button>
+                        </Group>
                     </Group>
                 ))}
 
@@ -544,6 +571,12 @@ function NeverPlayCard() {
                             w={110}
                         />
                     </Group>
+                    <Switch
+                        label={t('rules.never.exceptCharts')}
+                        description={t('rules.never.exceptChartsHint')}
+                        checked={exceptCharts}
+                        onChange={event => setExceptCharts(event.currentTarget.checked)}
+                    />
                     <Group align="flex-end" gap="sm" wrap="wrap">
                         <MultiSelect
                             label={t('rules.never.modesLabel')}
@@ -576,6 +609,12 @@ function NeverPlayCard() {
             </Stack>
         </Card>
     );
+}
+
+/** What a rule refuses, as its row names it: its genre or tag, or the words for a kind with one fixed value. */
+function nameOf(rule: BlockRule, t: TFunction<'schedule'>): string {
+    if (rule.field === 'version') return t('rules.never.versionLive');
+    return rule.field === 'holiday' ? t('rules.never.holidayChristmas') : rule.value;
 }
 
 /**

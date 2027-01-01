@@ -79,6 +79,8 @@ export interface BlockRule {
     modes?: readonly StationMode[];
     /** Only during these schedule slots. Absent or empty means whatever is on. */
     slotIds?: readonly string[];
+    /** Leaves the records a chart show reads off its chart alone. Absent means the rule holds over a chart too. */
+    exceptCharts?: boolean;
     /** When it stops holding, as an ISO instant. Absent means until somebody removes it. */
     endsAt?: string;
 }
@@ -96,6 +98,8 @@ export interface RuleContext {
     now: number;
     mode?: StationMode;
     slotId?: string;
+    /** Whether what is judged is a chart's own records, for {@link BlockRule.exceptCharts}. */
+    chart?: boolean;
 }
 
 /**
@@ -138,6 +142,7 @@ export function ruleActive(rule: BlockRule, context: RuleContext): boolean {
         const ends = Date.parse(rule.endsAt);
         if (Number.isFinite(ends) && context.now >= ends) return false;
     }
+    if (rule.exceptCharts === true && context.chart === true) return false;
     if (!inSeason(context.clock, rule.seasonFrom, rule.seasonTo)) return false;
     if (!inHours(context.clock.hour, rule.fromHour, rule.untilHour)) return false;
     if (rule.modes !== undefined && rule.modes.length > 0 && (context.mode === undefined || !rule.modes.includes(context.mode))) return false;

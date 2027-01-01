@@ -57,6 +57,8 @@ a never-play rule.
    - **From (MM-DD)** and **To (MM-DD)** for a season. `12-01` to `01-06` runs over the new year.
    - **From hour** and **Until hour** for a window of the day. `22` to `6` runs over midnight.
    - **Only in these modes**, or **Only during these blocks**, to hold it only for some shows.
+   - **Leave chart shows alone**, to let a show built from a chart air its chart as published. You can
+     switch this on or off later, on the rule itself.
 4. Press **Add rule**.
 
 The rule applies from the next record the station chooses. Records already queued stay.

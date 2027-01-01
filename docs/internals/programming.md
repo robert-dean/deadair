@@ -618,7 +618,7 @@ read tags (`genre`, `tag` and `holiday`), and the model's search
 judges a provider row by its title and album where a genre rule cannot judge it at all. A `holiday` rule
 refuses a holiday's records whether or not anybody tagged them, and is described below. Scopes are a season
 of `MM-DD` days wrapping the year end, a window of hours wrapping midnight,
-station modes, schedule slots and an expiry, each optional and absent meaning always. Rows live in
+station modes, schedule slots and an expiry, each optional and absent meaning always, and `exceptCharts`, described below. Rows live in
 `deadair.block_rules` (0069). **Exclude only, and absolute**: no "only these genres", and no relaxing when the
 station runs short, including for a listener request. A record nobody tagged falls under no `genre` or `tag`
 rule.
@@ -640,13 +640,23 @@ it off the rule reads the ones already stored and otherwise goes by tags, title 
 that, and `blockedByName` judges a record with no catalog row yet (a provider's, or a playlist's track not taken
 in) by the rules that read a title and an album.
 
+**A rule can leave chart shows alone, and it is off unless asked for.** A chart is somebody else's document, so a
+refusal in it plays nothing instead: it shortens the show. On the live station, 2027-01-01, a rule against the
+genre `christmas` was back in force while the Hot 100 was still the holiday one. Only 24 records made the order,
+number 77 up to number 19 and none of the top eighteen, so the countdown ended two hours early, and a setlist cannot top itself up, so
+the station was silent until the next show. `exceptCharts` (`except_charts`) is the way out, and
+`PickBroadcast.chart` is what it is judged by. Only `DirectorConsoleService.chartTracks` sets that, for the records
+it reads off the chart. A refill does not, even of a chart show and even through `ChartSetGenerator`: those are the
+station's own picks, and the rule holds over them. `inForce` is the coarser reading, and says "not now" for as long as
+a broadcast built from a chart is on. A dislike, a suspension and the advisory policy still hold over a chart.
+
 **Enforced where a dislike is, never beside it.** `NeverPlay` (`never.play.ts`) narrows the rules once per
 call and reads tags only when one holds, through `CandidatesRepository.tagsFor`, the one place the tag union
 is written for the pick path (the enrichment `genres` arrays at the track and at its artist, never the
 promoted `tracks.genre` scalar). `PickResolver.judge` drops a blocked pick FIRST, beside `rejectBarred`
 and not on `ResolvedRules`, so `NO_RULES` cannot zero it and a setlist still obeys it; `vet` holds it over a
 playlist, a chart, an album and a single record. Callers pass the broadcast they pick for (`PickBroadcast`:
-mode and slot) so a scoped rule is judged against it; one that cannot say leaves a scoped rule unjudged
+mode, slot and whether the records are a chart's own) so a scoped rule is judged against it; one that cannot say leaves a scoped rule unjudged
 rather than guessing. The model's music search asks the same class and over-fetches three times so a model
 is not shown what the station will refuse and is not left with too few rows. Records already in a running
 order stay: a rule holds from the next pick.

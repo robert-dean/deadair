@@ -39,6 +39,10 @@ export function useAddNeverPlayRule() {
     return useRuleWrite((rule: BlockRuleInput) => sdk.director.addANeverPlayRule(rule));
 }
 
+export function useChangeNeverPlayRule() {
+    return useRuleWrite(({ id, rule }: { id: string; rule: BlockRuleInput }) => sdk.director.changeANeverPlayRule(id, rule));
+}
+
 export function useRemoveNeverPlayRule() {
     return useRuleWrite((id: string) => sdk.director.removeANeverPlayRule(id));
 }

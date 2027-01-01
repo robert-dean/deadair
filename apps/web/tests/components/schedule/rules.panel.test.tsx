@@ -11,6 +11,7 @@ import { render, screen, setupUser, waitFor } from '../../utils/render';
 
 const listNeverPlayRules = vi.fn();
 const addANeverPlayRule = vi.fn();
+const changeANeverPlayRule = vi.fn();
 const removeANeverPlayRule = vi.fn();
 const readTheGenreSteer = vi.fn();
 const steerTowardGenres = vi.fn();
@@ -29,6 +30,7 @@ vi.mock('../../../src/api/client', () => ({
         director: {
             listNeverPlayRules: () => listNeverPlayRules(),
             addANeverPlayRule: (body: unknown) => addANeverPlayRule(body),
+            changeANeverPlayRule: (id: string, body: unknown) => changeANeverPlayRule(id, body),
             removeANeverPlayRule: (id: string) => removeANeverPlayRule(id),
             readTheGenreSteer: () => readTheGenreSteer(),
             steerTowardGenres: (body: unknown) => steerTowardGenres(body),
@@ -193,6 +195,36 @@ describe('RulesPanel', () => {
         await waitFor(() => expect(addANeverPlayRule).toHaveBeenCalledWith({ field: 'genre', value: 'Metal', modes: ['setlist'], slotIds: ['s2'] }));
         await waitFor(() => expect(screen.getByPlaceholderText('Every mode')).toBeInTheDocument());
         expect(screen.getByPlaceholderText('Whatever is on')).toBeInTheDocument();
+    });
+
+    it('lets a rule already there leave chart shows alone, keeping everything else it says', async () => {
+        const rule = { field: 'genre', value: 'christmas', seasonFrom: '12-27', seasonTo: '11-30', modes: ['setlist'] };
+        listNeverPlayRules.mockResolvedValue({ rules: [{ id: 'r1', ...rule, inForce: true }] });
+        readTheGenreSteer.mockResolvedValue({});
+        changeANeverPlayRule.mockResolvedValue({ rules: [{ id: 'r1', ...rule, exceptCharts: true, inForce: false }] });
+        const user = setupUser();
+        render(<RulesPanel />);
+
+        const toggle = await screen.findByRole('switch', { name: 'Leave chart shows alone: christmas' });
+        expect(toggle).not.toBeChecked();
+        await user.click(toggle);
+
+        await waitFor(() => expect(changeANeverPlayRule).toHaveBeenCalledWith('r1', { ...rule, exceptCharts: true }));
+        await waitFor(() => expect(toggle).toBeChecked());
+    });
+
+    it('adds a rule that leaves chart shows alone', async () => {
+        listNeverPlayRules.mockResolvedValue({ rules: [] });
+        readTheGenreSteer.mockResolvedValue({});
+        addANeverPlayRule.mockResolvedValue({ rules: [] });
+        const user = setupUser();
+        render(<RulesPanel />);
+
+        await user.type(await screen.findByRole('textbox', { name: 'Genre' }), 'Metal');
+        await user.click(screen.getByRole('switch', { name: /^Leave chart shows alone/ }));
+        await user.click(screen.getByRole('button', { name: 'Add rule' }));
+
+        await waitFor(() => expect(addANeverPlayRule).toHaveBeenCalledWith({ field: 'genre', value: 'Metal', exceptCharts: true }));
     });
 
     it('shows each season with whether it leans today, and switches one off', async () => {

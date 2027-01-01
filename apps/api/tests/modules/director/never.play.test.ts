@@ -32,6 +32,28 @@ function build() {
 const rules = (...list: BlockRule[]) => compileRules(list);
 const ids = ['jolene', 'war-pigs', 'live-wire'];
 
+describe('NeverPlay.holding', () => {
+    it('drops a rule that leaves charts alone for a chart, and holds it for everything else', async () => {
+        const list = vi.fn(async (): Promise<BlockRule[]> => [
+            { id: 'no-christmas', field: 'genre', value: 'christmas', exceptCharts: true },
+            { id: 'no-live', field: 'version', value: 'live' },
+        ]);
+        const config = { get: (_key: string, fallback: unknown) => fallback } as unknown as AppConfig;
+        const neverPlay = new NeverPlay(
+            { list } as unknown as BlockRulesRepository,
+            {} as CandidatesRepository,
+            config,
+            {} as LyricLabelsRepository,
+            {} as Logger,
+        );
+        const held = async (chart?: boolean) =>
+            (await neverPlay.holding({ mode: 'setlist', ...(chart === undefined ? {} : { chart }) })).map(rule => rule.id);
+
+        expect(await held(true)).toEqual(['no-live']);
+        expect(await held()).toEqual(['no-christmas', 'no-live']);
+    });
+});
+
 describe('NeverPlay.blockedUnder', () => {
     it('reads titles and albums for a version rule, and no tags', async () => {
         const { neverPlay, candidates } = build();

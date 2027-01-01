@@ -91,6 +91,8 @@ function useScheduleWrite<TArgs>(mutationFn: (args: TArgs) => Promise<ScheduleSl
         queryKeys.schedule.current(),
         // And where a resuming slot will pick its playlist up, which an edit to its source forgets.
         ['schedule', 'playlist-position'],
+        // And which shows each artist list says use it.
+        queryKeys.schedule.artistLists(),
     ]);
 }
 

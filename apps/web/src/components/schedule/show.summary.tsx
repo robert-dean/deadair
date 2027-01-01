@@ -33,6 +33,8 @@ export interface ShowSummaryValues {
     eraTo: number | string;
     moods: readonly Mood[];
     energyStages: readonly EnergyLevel[];
+    /** How many artist lists the show plays from. */
+    artistListCount: number;
     mixFlow: boolean;
     callins: boolean;
 }
@@ -94,6 +96,8 @@ export function linesOf(t: TFunction<['schedule', 'programme']>, values: ShowSum
 
     lines.push(`${t(`slot.summary.source.${values.sourceKind ?? 'none'}`)} · ${t(`programme:shape.mode.${modeOf(values.mode)}`)}`);
     if (values.brief.trim()) lines.push(t('slot.summary.asked', { brief: values.brief.trim() }));
+
+    if (values.artistListCount > 0) lines.push(t('slot.summary.artistLists', { count: values.artistListCount }));
 
     const from = typeof values.eraFrom === 'number' ? values.eraFrom : undefined;
     const to = typeof values.eraTo === 'number' ? values.eraTo : undefined;

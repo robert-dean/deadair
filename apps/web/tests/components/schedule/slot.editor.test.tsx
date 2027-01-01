@@ -29,6 +29,12 @@ const FESTIVAL_LIST = {
     ],
 };
 const listFestivals = vi.fn(async () => FESTIVAL_LIST);
+const ARTIST_LISTS = {
+    lists: [
+        { id: 'l-thrash', name: 'Thrash', artists: ['Kreator'], notHeld: [], shows: [] },
+        { id: 'l-modern', name: 'Modern metal', artists: ['Gojira'], notHeld: [], shows: [] },
+    ],
+};
 
 vi.mock('../../../src/api/client', () => ({
     sdk: {
@@ -41,6 +47,7 @@ vi.mock('../../../src/api/client', () => ({
             restartSlotPlaylist: (id: string) => restartSlotPlaylist(id),
             listOccasions: () => Promise.resolve({ occasions: [], calendars: [{ calendar: 'hebrew', months: ['Tishri', 'Kislev'] }] }),
             listFestivals: () => listFestivals(),
+            listArtistLists: () => Promise.resolve(ARTIST_LISTS),
         },
     },
 }));
@@ -1247,6 +1254,43 @@ describe('SlotEditorForm', () => {
         await screen.findByRole('combobox', { name: 'Built around a festival' });
         await setupUser().click(screen.getByRole('button', { name: 'Save' }));
         expect(onSubmit.mock.calls[1]![0]).not.toHaveProperty('festivalId');
+    });
+
+    it('plays from several artist lists, clears them with an empty set, and says nothing for a slot with none', async () => {
+        listImportablePlaylists.mockResolvedValue(PLAYLISTS);
+        listPersonas.mockResolvedValue(PERSONAS);
+        listCharts.mockResolvedValue(CHARTS);
+        const user = setupUser();
+        const onSubmit = vi.fn();
+        const form = (over: Partial<ScheduleSlot>) => (
+            <SlotEditorForm
+                target={{ kind: 'edit', slot: slot(over) }}
+                onCancel={noop}
+                onSubmit={onSubmit}
+                onDelete={noop}
+                saving={false}
+                deleting={false}
+            />
+        );
+
+        const first = render(form({ artistListIds: ['l-thrash'] }));
+        expect(await screen.findByText('Thrash')).toBeInTheDocument();
+        expect(screen.getByText('Plays from 1 artist list')).toBeInTheDocument();
+        await user.click(screen.getByRole('combobox', { name: 'Artist lists' }));
+        await user.click(await screen.findByRole('option', { name: 'Modern metal' }));
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(onSubmit.mock.calls[0]![0]).toMatchObject({ artistListIds: ['l-thrash', 'l-modern'] });
+
+        await user.click(screen.getByRole('combobox', { name: 'Artist lists' }));
+        await user.keyboard('{Backspace}{Backspace}');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(onSubmit.mock.calls[1]![0]).toMatchObject({ artistListIds: [] });
+        first.unmount();
+
+        render(form({}));
+        await screen.findByRole('combobox', { name: 'Artist lists' });
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(onSubmit.mock.calls[2]![0]).not.toHaveProperty('artistListIds');
     });
 
     it("opens a slot that plays one of the station's own playlists on it, and sends it back alone", async () => {

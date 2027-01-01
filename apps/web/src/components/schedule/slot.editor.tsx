@@ -43,6 +43,7 @@ import { ErrorAlert } from '../shared/error.alert';
 import { ShowSectionFrame, ShowSectionNav, showSectionsOf } from './show.sections';
 import { ShowSoundField } from './show.sound.field';
 import { ShowSummary, type ShowSummaryValues } from './show.summary';
+import { ArtistListsField } from './artist.lists.field';
 import { FestivalField } from './festival.field';
 import { MixFlowField } from '../mix/mix.flow.field';
 import { GuestHostsField, guestHostsOf, guestRowOf, guestRowProblem, type GuestRow } from './guest.hosts.field';
@@ -245,6 +246,9 @@ export function SlotEditorForm({
             ...writerOrderInput(values.writerOrder),
             // Sent only when one is chosen: absent is no festival, and PUT replaces the row.
             ...(values.festivalId === '' ? {} : { festivalId: values.festivalId }),
+            // Sent when there are any, and empty when the show had some and they were taken off: a save that
+            // leaves them out keeps what the show had.
+            ...(values.artistListIds.length === 0 && slot?.artistListIds === undefined ? {} : { artistListIds: values.artistListIds }),
             // Sent when there is one, and as one with no nodes when the show had one and it was
             // removed: a save that leaves it out keeps what the show had. Kept whatever the mode, since
             // the field is only hidden under a setlist, not cleared.
@@ -525,6 +529,7 @@ export function SlotEditorForm({
                                     />
                                 ) : undefined}
                                 <BriefField {...form.getInputProps('brief')} />
+                                <ArtistListsField value={form.values.artistListIds} onChange={ids => form.setFieldValue('artistListIds', ids)} />
                                 <FestivalField {...form.getInputProps('festivalId')} value={form.values.festivalId} />
                                 <EraFields from={form.getInputProps('eraFrom')} to={form.getInputProps('eraTo')} />
 
@@ -741,6 +746,8 @@ interface FormValues {
     beds: boolean;
     /** The festival this slot is built around, by id. Empty is none. */
     festivalId: string;
+    /** The artist lists this slot's show plays from, by id. */
+    artistListIds: string[];
     /** The show's mix flow. Absent, or one with no nodes, is none. */
     mixFlow: MixFlow | undefined;
     personaId: string;
@@ -826,6 +833,7 @@ function valuesOf(target?: EditorTarget): FormValues {
         concerts: slot?.concerts ?? false,
         beds: slot?.beds ?? true,
         festivalId: slot?.festivalId ?? '',
+        artistListIds: [...(slot?.artistListIds ?? [])],
         mixFlow: slot?.mixFlow,
         personaId: slot?.personaId ?? '',
         brief: slot?.brief ?? '',
@@ -895,6 +903,7 @@ function summaryOf(values: FormValues, special: boolean): ShowSummaryValues {
         eraTo: values.eraTo,
         moods: values.moods,
         energyStages: values.energyStages,
+        artistListCount: values.artistListIds.length,
         mixFlow: values.mode === 'rotation' && values.mixFlow !== undefined && values.mixFlow.nodes.length > 0,
         callins: values.callins,
     };

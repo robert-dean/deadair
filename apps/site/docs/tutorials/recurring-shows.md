@@ -145,6 +145,10 @@ share of every hour, including acts your library holds only one or two records b
 those up at your music providers. Grouping the acts by style and ending with how to mix them ("mix
 eras and styles across the hour") is what keeps five and a half hours from sounding like one album.
 
+**Or keep them in lists.** On six nights a week even thirty acts come round often. An artist list holds
+hundreds without touching the brief, and is easier to change:
+[Give a show a list of artists](./artist-lists.md) moves this show's acts into three.
+
 The period does a different job. A brief steers the model but cannot fence it in; a year is a number,
 so every way the station picks a record honours it, the model and the library draw alike.
 
@@ -191,7 +195,8 @@ six styles. Ask it to suggest acts you have not thought of, then edit the list.
   silent between records without it.
 - **The presenter says little about the records.** The station knows little about them yet. Check that
   the Wikipedia plugin is enabled, and give **Let a model find trivia in the articles** time to work.
-- **The Boneyard plays the same few bands.** Name more acts in the brief, grouped by style.
+- **The Boneyard plays the same few bands.** It needs more acts: [give it lists of artists](./artist-lists.md),
+  or name more in the brief, grouped by style.
 - **The Boneyard plays the usual rotation.** **Let a model choose what plays** is off under Settings →
   Words.
 - **The slot will not save.** It overlaps another block. Move one of them.

@@ -33,17 +33,19 @@ station can do the rest by being asked. Each page shows both where both exist.
    a poem at a quarter to the hour, put on the clock and shared with another station as a file.
 5. [Two recurring shows](./recurring-shows.md): a Friday chart countdown and a nightly metal show, set
    up once and aired every week.
-6. [A holiday special](./holiday-special.md): a Halloween night that takes over from the weekly
+6. [Give a show a list of artists](./artist-lists.md): the acts a show plays kept in lists of their own,
+   shared between shows, so a nightly show repeats itself less.
+7. [A holiday special](./holiday-special.md): a Halloween night that takes over from the weekly
    schedule for its hours and comes back every year, and Christmas music all December as a season.
-7. [A show for a festival](./festival-show.md): a festival's dates and bill, and a special that plays
+8. [A show for a festival](./festival-show.md): a festival's dates and bill, and a special that plays
    the acts on it and talks about it until it is over.
-8. [Give a show its own sound](./show-sound.md): its own jingles and idents, and a music bed under
+9. [Give a show its own sound](./show-sound.md): its own jingles and idents, and a music bed under
    every break its host speaks.
-9. [Make the news start on the dot](./on-the-dot.md): a band that waits for its time behind a bed
+10. [Make the news start on the dot](./on-the-dot.md): a band that waits for its time behind a bed
    when the records run early, and fades a record out when they run late.
-10. [Make a voice](./making-a-voice.md): design one in Claude with ElevenLabs, clone it, and give it to
+11. [Make a voice](./making-a-voice.md): design one in Claude with ElevenLabs, clone it, and give it to
    a character.
-11. [Teach the presenter to say a name](./say-a-name.md): a name the station says wrongly, fixed and
+12. [Teach the presenter to say a name](./say-a-name.md): a name the station says wrongly, fixed and
    heard before it airs.
 
 ## Grow the station

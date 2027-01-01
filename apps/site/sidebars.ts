@@ -72,6 +72,7 @@ const sidebars: SidebarsConfig = {
                 'tutorials/make-a-show',
                 'tutorials/kind-of-break',
                 'tutorials/recurring-shows',
+                'tutorials/artist-lists',
                 'tutorials/holiday-special',
                 'tutorials/festival-show',
                 'tutorials/show-sound',

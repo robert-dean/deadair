@@ -125,6 +125,7 @@ export class BriefArtistSetGenerator extends SetGenerator {
             takenArtists: new Set<string>(),
             ...(era === undefined ? {} : { era }),
             freshness: song => freshnessOf(lastAired.get(song), now, smartShuffle.horizonDays),
+            ...(smartShuffle.enabled ? { random: Math.random } : {}),
         };
 
         const picks: TrackPick[] = [];

@@ -76,7 +76,11 @@ model for its share.** The prompt line above only helps a model that finishes. T
 `BriefArtists`' list, skips any act the cooldown holds (aired or queued inside it, or one the caller said to
 avoid, since the resolver would drop its record), and asks `SimilarPicker.pickFromArtists` for the freshest
 of each remaining act's provider top tracks, one per act, until it has `rotation.briefArtistMix` of the batch
-(0.4). Provider top tracks rather than the library, because the neglected acts are the ones the library is
+(0.4). It chooses from twenty-five records an act, the depth `BriefActs` already fills the store to, and not
+from three: measured on the live station, 2027-01-01, 45% of The Boneyard's plays in four weeks were one of an
+act's three best known. Equally fresh records are drawn between, leaning to the source's ranking
+(`drawRanked`), because a title no provider can find never airs, so taken in order it would stay first and
+waste the act's turn on every refill. With smart shuffle off the highest ranked is taken. Provider top tracks rather than the library, because the neglected acts are the ones the library is
 thinnest on (that day Behemoth, Morbid Angel, Mastodon and Queensrÿche held one playable record each, which
 the repeat window rules out after a single airing). It is one of two bindings registered ahead of
 `ModelSetGenerator` (the other is `FestivalSetGenerator`, below): behind it, it would fill only what the model left, which on a model that answers in full

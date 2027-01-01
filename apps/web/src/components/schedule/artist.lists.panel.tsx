@@ -10,6 +10,7 @@ import { ConfirmModal } from '../shared/confirm.modal';
 import { EmptyState } from '../shared/empty.state';
 import { ErrorAlert } from '../shared/error.alert';
 import { Eyebrow } from '../shared/eyebrow';
+import { ArtistSuggestions } from './artist.suggestions';
 import {
     artistsOfLines,
     BLANK_ARTIST_LIST,
@@ -17,6 +18,7 @@ import {
     draftOfArtistList,
     inputOfArtistListDraft,
     MAX_LIST_ARTISTS,
+    withArtists,
     type ArtistListDraft,
 } from './artist.lists.edits';
 
@@ -137,6 +139,8 @@ function ArtistListForm({ editing, onDone }: { editing: ArtistList | undefined; 
     const add = useAddArtistList();
     const change = useChangeArtistList();
     const [draft, setDraft] = useState<ArtistListDraft>(() => (editing === undefined ? BLANK_ARTIST_LIST : draftOfArtistList(editing)));
+    // Counts the lists saved here, so suggestions for the last one are not offered for the next.
+    const [saved, setSaved] = useState(0);
     const count = artistsOfLines(draft.artists).length;
 
     const write = editing === undefined ? add : change;
@@ -145,6 +149,7 @@ function ArtistListForm({ editing, onDone }: { editing: ArtistList | undefined; 
         const done = {
             onSuccess: () => {
                 setDraft(BLANK_ARTIST_LIST);
+                setSaved(current => current + 1);
                 onDone();
             },
         };
@@ -187,6 +192,11 @@ function ArtistListForm({ editing, onDone }: { editing: ArtistList | undefined; 
                 <Text size="xs" c="dimmed">
                     {t('artistLists.form.count', { count })}
                 </Text>
+                <ArtistSuggestions
+                    key={saved}
+                    artists={draft.artists}
+                    onAdd={names => setDraft(current => ({ ...current, artists: withArtists(current.artists, names) }))}
+                />
 
                 <Group gap="sm">
                     <Button disabled={!canSaveArtistList(draft)} loading={write.isPending} onClick={save}>

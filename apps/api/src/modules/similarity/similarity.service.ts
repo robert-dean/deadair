@@ -96,6 +96,14 @@ export const SIMILARITY_CACHE_MAX = 2_000;
  */
 export const STORED_ANSWER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * How long an outage is believed.
+ *
+ * Long enough that one refill asking about the same artist twice waits on a dead source once, and short
+ * enough that somebody pressing a button again is answered by a source that has come back.
+ */
+export const FAILED_ANSWER_TTL_MS = 60 * 1000;
+
 /** How long one call into a plugin may take. Bounded well inside a refill's own budget. */
 const INVOKE_TIMEOUT_MS = 12_000;
 
@@ -146,6 +154,9 @@ export class SimilarityService {
      */
     private static readonly cache = new BoundedTtlMap<Neighbour[]>(SIMILARITY_TTL_MS, SIMILARITY_CACHE_MAX);
 
+    /** What was answered while no source could be reached, held only for {@link FAILED_ANSWER_TTL_MS}. */
+    private static readonly failed = new BoundedTtlMap<Neighbour[]>(FAILED_ANSWER_TTL_MS, SIMILARITY_CACHE_MAX);
+
     /** Answers about tags, static for the reason {@link cache} gives. See {@link tracksForTags}. */
     private static readonly tagged = new BoundedTtlMap<ArtistTrack[]>(TAGGED_TTL_MS, TAGGED_CACHE_MAX);
 
@@ -179,7 +190,7 @@ export class SimilarityService {
         const key = normalizeKey(ref.name);
         if (key.length === 0) return [];
 
-        const cached = SimilarityService.cache.get(key);
+        const cached = SimilarityService.cache.get(key) ?? SimilarityService.failed.get(key);
         if (cached !== undefined) return cached.slice(0, limit);
 
         const previous = await this.read(() => this.store.neighbours(key));
@@ -238,8 +249,10 @@ export class SimilarityService {
             }
         }
 
-        this.remember(key, found);
-        if (anyAnswered) {
+        if (!anyAnswered) {
+            SimilarityService.failed.set(key, found);
+        } else {
+            this.remember(key, found);
             await this.write(() =>
                 this.store.saveNeighbours(
                     key,
@@ -479,6 +492,7 @@ export class SimilarityService {
      */
     static forget(): void {
         SimilarityService.cache.clear();
+        SimilarityService.failed.clear();
         SimilarityService.tagged.clear();
     }
 }

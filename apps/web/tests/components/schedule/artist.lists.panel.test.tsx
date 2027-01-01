@@ -12,6 +12,7 @@ const listArtistLists = vi.fn();
 const addAnArtistList = vi.fn();
 const changeAnArtistList = vi.fn();
 const removeAnArtistList = vi.fn();
+const suggestArtistsForAList = vi.fn();
 
 vi.mock('../../../src/api/client', () => ({
     sdk: {
@@ -20,6 +21,7 @@ vi.mock('../../../src/api/client', () => ({
             addAnArtistList: (body: unknown) => addAnArtistList(body),
             changeAnArtistList: (id: string, body: unknown) => changeAnArtistList(id, body),
             removeAnArtistList: (id: string) => removeAnArtistList(id),
+            suggestArtistsForAList: (body: unknown) => suggestArtistsForAList(body),
         },
     },
 }));
@@ -104,6 +106,69 @@ describe('ArtistListsPanel', () => {
 
         await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
         await waitFor(() => expect(removeAnArtistList).toHaveBeenCalledWith('l1'));
+    });
+});
+
+describe('suggesting artists', () => {
+    const suggestions = [
+        { name: 'Exodus', held: true, like: ['Kreator', 'Sodom', 'Amon Amarth', 'Slayer', 'Testament'] },
+        { name: 'Tankard', held: false, like: ['Kreator'] },
+    ];
+
+    it('adds only the ones ticked, to the box, and saves nothing until the list is saved', async () => {
+        const user = setupUser();
+        listArtistLists.mockResolvedValue(answer);
+        changeAnArtistList.mockResolvedValue(answer);
+        suggestArtistsForAList.mockResolvedValue({ suggestions, unasked: 2, canAsk: true });
+        render(<ArtistListsPanel />);
+
+        await user.click(await screen.findByRole('button', { name: 'Edit Thrash' }));
+        await user.click(screen.getByRole('button', { name: 'Suggest artists' }));
+        expect(suggestArtistsForAList).toHaveBeenCalledWith({ artists: thrash.artists });
+
+        const exodus = await screen.findByRole('checkbox', { name: /Exodus/ });
+        expect(screen.getByText('Like Kreator, Sodom, Amon Amarth and 2 more')).toBeInTheDocument();
+        expect(screen.getAllByText('In your library')).toHaveLength(1);
+        expect(screen.getByText(/2 artists on this list have not been looked up yet/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add 0 artists' })).toBeDisabled();
+
+        await user.click(exodus);
+        await user.click(screen.getByRole('button', { name: 'Add 1 artist' }));
+        expect(screen.getByRole('textbox', { name: 'Artists' })).toHaveValue('Kreator\nSodom\nAmon Amarth\nExodus');
+        expect(screen.queryByRole('checkbox', { name: /Exodus/ })).not.toBeInTheDocument();
+        expect(screen.getByRole('checkbox', { name: /Tankard/ })).not.toBeChecked();
+        expect(changeAnArtistList).not.toHaveBeenCalled();
+
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(changeAnArtistList).toHaveBeenCalledWith('l1', { name: 'Thrash', artists: [...thrash.artists, 'Exodus'] }));
+    });
+
+    it('drops the suggestions once a new list is saved, so they are not offered for the next one', async () => {
+        const user = setupUser();
+        listArtistLists.mockResolvedValue({ lists: [] });
+        addAnArtistList.mockResolvedValue({ lists: [] });
+        suggestArtistsForAList.mockResolvedValue({ suggestions, unasked: 0, canAsk: true });
+        render(<ArtistListsPanel />);
+
+        await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Thrash');
+        await user.type(screen.getByRole('textbox', { name: 'Artists' }), 'Kreator');
+        await user.click(screen.getByRole('button', { name: 'Suggest artists' }));
+        await screen.findByRole('checkbox', { name: /Exodus/ });
+        await user.click(screen.getByRole('button', { name: 'Add list' }));
+        await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Exodus/ })).not.toBeInTheDocument());
+    });
+
+    it('waits for somebody on the list, and says when no plugin can answer', async () => {
+        const user = setupUser();
+        listArtistLists.mockResolvedValue({ lists: [] });
+        suggestArtistsForAList.mockResolvedValue({ suggestions: [], unasked: 1, canAsk: false });
+        render(<ArtistListsPanel />);
+
+        const button = await screen.findByRole('button', { name: 'Suggest artists' });
+        expect(button).toBeDisabled();
+        await user.type(screen.getByRole('textbox', { name: 'Artists' }), 'Kreator');
+        await user.click(button);
+        expect(await screen.findByText(/No similarity plugin is on/)).toBeInTheDocument();
     });
 });
 

@@ -85,6 +85,15 @@ them: the pool is ordered by neglect, so a longer list airs more. A list that ca
 lists and never its brief. `rotation.briefOnly` still reads the brief alone: a show with lists and no brief
 fills the rest of its hour as an unbriefed one does.
 
+**A list is filled by hand, and similarity only SUGGESTS** (`ArtistListSuggester`, `POST /artist-lists/suggestions`).
+Every name a list gains brings neighbours of its own, so one that grew by itself would drift from the style it
+was made for. Suggestions are counted, not scored: whoever the most of the list leads to comes first, since two
+sources' `match` share no scale. They come from the similarity store, and a source is asked only about artists
+with no answer of at least `FILL_NEIGHBOURS` from the last year. No ask starts after ten seconds, and whoever is
+still without an answer, for want of time or of a source that could be reached, is reported so that asking again
+carries on. The names
+come from the form rather than from the stored list, so a list can be filled before it is first saved.
+
 **An act nothing has proved playable takes every other turn, never every turn** (`inTurn`). Never aired comes
 first, and an act the library lacks that has never aired may be a name misspelled on a list or one no provider
 carries: a handful of those would head every refill for good and spend the whole share on records that are then
@@ -158,7 +167,7 @@ deploys itself on every push, so the map was empty several times a day. It now w
 `similarity_asks`, `similar_artists` and `artist_records` (0119) and answers from there while the answer
 is under a week old (`STORED_ANSWER_TTL_MS`) and asked for at least as many; the map stays in front of the
 neighbours. An empty answer is kept, so an act nobody knows is not asked about on every refill; an outage
-is not. A store that cannot be read or written costs the store and never the answer.
+is not, and the map believes one for a minute rather than a day (`FAILED_ANSWER_TTL_MS`). A store that cannot be read or written costs the store and never the answer.
 
 **A source that stops answering keeps what it said.** The answer is replaced whole when it is asked again,
 so until 2026-11-21 a source whose key was refused or whose service went away lost every name it had given
@@ -175,7 +184,7 @@ the station has asked about, a couple of hundred on the live station against 3,3
 artist nobody asked about before a source stopped answering never gets that source's names. So
 `similarity.fill_library` (`SimilarityFill`, every quarter hour inside an eleven-minute budget) asks, most
 played first, about each library artist that has no stored answer of at least `FILL_NEIGHBOURS` (twelve,
-the most any caller asks for). It owes an artist only until that first answer, whatever its age, so it
+as many as any caller but a route between two artists asks for). It owes an artist only until that first answer, whatever its age, so it
 never refreshes anything: that stays with the callers, and a filled library costs one query a run.
 
 **The store is drawn as a graph, and the drawing reads the store and nothing fresher.** `GET

@@ -4,6 +4,7 @@ options {
     }
     services: {
         ArtistListService: "#src/modules/schedule/artist.list.service.js"
+        ArtistListSuggester: "#src/modules/schedule/artist.list.suggestions.js"
     }
     security: {
         # The floor is the WRITE end, as on the festivals: a route added without its own block inherits
@@ -39,6 +40,22 @@ operation /artist-lists: {
                 application/json: ArtistLists
             }
             409:
+        }
+    }
+}
+
+operation /artist-lists/suggestions: {
+    post: { # Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it
+        name: Suggest artists for a list
+        service: ArtistListSuggester.suggest
+        # Manage rather than view, by the floor: an artist nobody has asked about is asked of somebody else's service.
+        request: {
+            application/json: ArtistListSuggestionsInput
+        }
+        response: {
+            200: {
+                application/json: ArtistListSuggestions
+            }
         }
     }
 }

@@ -4,6 +4,8 @@
 package com.maroonedsoftware.deadair.sdk.clients
 
 import com.maroonedsoftware.deadair.sdk.models.ArtistListInput
+import com.maroonedsoftware.deadair.sdk.models.ArtistListSuggestions
+import com.maroonedsoftware.deadair.sdk.models.ArtistListSuggestionsInput
 import com.maroonedsoftware.deadair.sdk.models.ArtistLists
 import com.maroonedsoftware.deadair.sdk.runtime.SdkHttp
 import io.ktor.http.HttpMethod
@@ -31,6 +33,18 @@ class ArtistListsClient(private val http: SdkHttp) {
     suspend fun addAnArtistList(body: ArtistListInput): ArtistLists {
         val response = http.execute(HttpMethod.Post) {
             path("artist-lists")
+            jsonBody(body, "application/json")
+        }
+        return http.decodeJson(response)
+    }
+
+    /**
+     * Suggest artists for a list
+     * Suggests artists who sound like the ones given, for somebody filling a list. Changes no list: to add one, save the list with them on it
+     */
+    suspend fun suggestArtistsForAList(body: ArtistListSuggestionsInput): ArtistListSuggestions {
+        val response = http.execute(HttpMethod.Post) {
+            path("artist-lists", "suggestions")
             jsonBody(body, "application/json")
         }
         return http.decodeJson(response)

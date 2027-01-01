@@ -76,6 +76,65 @@ public struct ArtistListPack: Codable, Equatable, Sendable {
     }
 }
 
+/// Who to suggest artists like
+public struct ArtistListSuggestionsInput: Codable, Equatable, Sendable {
+    /// Who is on the list so far, saved or not
+    public var artists: [String]
+
+    public init(artists: [String]) {
+        self.artists = artists
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case artists = "artists"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.artists = try container.decode([String].self, forKey: .artists)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.artists, forKey: .artists)
+    }
+}
+
+/// An artist who sounds like some of the ones given
+public struct ArtistListSuggestion: Codable, Equatable, Sendable {
+    public var name: String
+    /// Whether the library holds a record by them. One it does not plays only while the station may play records it does not own yet
+    public var held: Bool
+    /// Which of the artists given led to them
+    public var like: [String]
+
+    public init(name: String, held: Bool, like: [String]) {
+        self.name = name
+        self.held = held
+        self.like = like
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name = "name"
+        case held = "held"
+        case like = "like"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.held = try container.decode(Bool.self, forKey: .held)
+        self.like = try container.decode([String].self, forKey: .like)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.name, forKey: .name)
+        try container.encode(self.held, forKey: .held)
+        try container.encode(self.like, forKey: .like)
+    }
+}
+
 /// A named list of artists a show can play from, beside its brief or in place of one. Shared: one list can be used by any number of shows, and a change to it reaches them all
 public struct ArtistList: Codable, Equatable, Sendable {
     public var id: UUID
@@ -150,6 +209,41 @@ public struct ArtistListInput: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.name, forKey: .name)
         try container.encode(self.artists, forKey: .artists)
+    }
+}
+
+/// Artists who sound like the ones given. Whoever the most of them lead to comes first. Nobody already given is among them, and nobody the operator disliked or suspended
+public struct ArtistListSuggestions: Codable, Equatable, Sendable {
+    public var suggestions: [ArtistListSuggestion]
+    /// How many of the artists given nobody has looked up yet, because there was not time, no similarity source could be reached, or no plugin is on. Asking again carries on with them
+    public var unasked: Int
+    /// Whether a similarity plugin is on. Without one, suggestions come only from what one said before
+    public var canAsk: Bool
+
+    public init(suggestions: [ArtistListSuggestion], unasked: Int, canAsk: Bool) {
+        self.suggestions = suggestions
+        self.unasked = unasked
+        self.canAsk = canAsk
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case suggestions = "suggestions"
+        case unasked = "unasked"
+        case canAsk = "canAsk"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.suggestions = try container.decode([ArtistListSuggestion].self, forKey: .suggestions)
+        self.unasked = try container.decode(Int.self, forKey: .unasked)
+        self.canAsk = try container.decode(Bool.self, forKey: .canAsk)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.suggestions, forKey: .suggestions)
+        try container.encode(self.unasked, forKey: .unasked)
+        try container.encode(self.canAsk, forKey: .canAsk)
     }
 }
 

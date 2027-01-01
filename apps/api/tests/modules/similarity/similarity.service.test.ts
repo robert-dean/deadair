@@ -20,7 +20,7 @@ import {
     type StoredNeighbour,
     type StoredRecord,
 } from '../../../src/modules/similarity/similarity.store.repository.js';
-import { normalizeTags, STORED_ANSWER_TTL_MS, TAGGED_ASK } from '../../../src/modules/similarity/similarity.service.js';
+import { FAILED_ANSWER_TTL_MS, normalizeTags, STORED_ANSWER_TTL_MS, TAGGED_ASK } from '../../../src/modules/similarity/similarity.service.js';
 
 const LASTFM = 'deadair.lastfm';
 const OTHER = 'deadair.other';
@@ -279,6 +279,23 @@ describe('naming records by an artist', () => {
         const service = build([record(LASTFM, { artistTopTracks })]);
 
         expect((await service.topTracks({ name: 'Massive Attack' }, 5)).map(track => track.title)).toEqual(['Angel']);
+    });
+
+    it('asks again a minute after an outage, rather than believing it for a day', async () => {
+        vi.useFakeTimers();
+        try {
+            const source = vi.fn<() => Promise<SimilarArtist[]>>().mockRejectedValueOnce(new Error('down')).mockResolvedValue(named('Tricky'));
+            const service = build([record(LASTFM, { similarArtists: source })]);
+
+            expect(await service.similarTo({ name: 'Massive Attack' }, 5)).toEqual([]);
+            expect(await service.similarTo({ name: 'Massive Attack' }, 5)).toEqual([]);
+            expect(source).toHaveBeenCalledTimes(1);
+
+            vi.advanceTimersByTime(FAILED_ANSWER_TTL_MS);
+            expect((await service.similarTo({ name: 'Massive Attack' }, 5)).map(artist => artist.name)).toEqual(['Tricky']);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('answers with nothing when every source failed, rather than throwing at a refill', async () => {

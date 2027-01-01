@@ -1,7 +1,7 @@
 ---
 title: 'Change an occasion'
 sidebar_label: 'Change an occasion'
-sidebar_position: 16
+sidebar_position: 17
 mdx:
     format: 'md'
 ---

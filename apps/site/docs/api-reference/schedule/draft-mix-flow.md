@@ -1,7 +1,7 @@
 ---
 title: 'Draft mix flow'
 sidebar_label: 'Draft mix flow'
-sidebar_position: 25
+sidebar_position: 26
 mdx:
     format: 'md'
 ---

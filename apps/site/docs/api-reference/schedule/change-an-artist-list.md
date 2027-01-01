@@ -1,7 +1,7 @@
 ---
 title: 'Change an artist list'
 sidebar_label: 'Change an artist list'
-sidebar_position: 3
+sidebar_position: 4
 mdx:
     format: 'md'
 ---

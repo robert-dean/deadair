@@ -1,7 +1,7 @@
 ---
 title: 'Restart slot playlist'
 sidebar_label: 'Restart slot playlist'
-sidebar_position: 30
+sidebar_position: 31
 mdx:
     format: 'md'
 ---
